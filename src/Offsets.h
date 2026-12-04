@@ -3762,6 +3762,7 @@ enum Offsets {
     // *arg, bool)`. A name registered already keeps its value. Lua's
     // RegisterCVar passes (name, null, 0, value, null, 4, true, null, true).
     FUN_CVAR_REGISTER = 0x00767FC0,
+    OFF_CVAR_FLOAT_VALUE = 0x2C,
     OFF_CVAR_INT_VALUE = 0x30,
     CVAR_CATEGORY_GAME = 4,
 
@@ -4032,4 +4033,157 @@ enum Offsets {
     EVENT_MOUSE_DOWN = 0x400500C8,
     EVENT_MOUSE_UP = 0x400500C9,
     EVENT_MOUSE_MOVE = 0x400500CA,
+
+    // --- Soft targeting (src/target/, src/cursor/Hover, src/unit/Token*) ------------------
+    //
+    // The 3.80.2 Classic client's soft targeting on 3.3.5's own inputs. Verified
+    // in the decompiled client and the disassembly; research notes in
+    // ClassicAPI's docs/notes/soft-targeting-3802.md.
+
+    // Objects. The object resolver (FUN_OBJECT_RESOLVE_BY_GUID) is null-safe out
+    // of the world; the enumerator (FUN_CLNT_OBJ_MGR_ENUM_VISIBLE_OBJECTS) is not.
+    OBJ_FLAGS_OBJECT = 0x01,
+    OFF_CGOBJECT_TYPE_ID = 0x14, // 3 unit, 4 player, 5 game object
+    OBJECT_TYPE_UNIT = 3,
+    OBJECT_TYPE_PLAYER = 4,
+    OBJECT_TYPE_GAMEOBJECT = 5,
+    OBJECT_TYPE_CORPSE = 7,
+    // Virtuals, all `__thiscall`: facing `float()`, the true render scale
+    // (display scale times the object's) `float()`, CanHighlight `bool()` (the
+    // world cursor's gate), the model `CM2Model *()` (a mounted unit's mount),
+    // OnRightClick `void()` (what a right click in the world does).
+    OFF_CGOBJECT_VTBL_GET_FACING = 0x34,
+    OFF_CGOBJECT_VTBL_GET_TRUE_SCALE = 0x7C,
+    OFF_CGOBJECT_VTBL_CAN_HIGHLIGHT = 0xA4,
+    OFF_CGOBJECT_VTBL_ON_RIGHT_CLICK = 0xB0,
+    OFF_CGOBJECT_VTBL_GET_MODEL = 0xD4,
+    // CM2Model -> CM2Shared (+0x2C) flags (+0x08) bit 0: loaded. The bounding
+    // box read (FUN_M2MODEL_GET_BOUNDING_BOX) waits for a load otherwise.
+    OFF_M2MODEL_SHARED_PTR = 0x2C,
+    OFF_M2SHARED_FLAGS = 0x08,
+    M2SHARED_LOADED = 0x1,
+
+    // Unit descriptor fields, relative to `[unit + OFF_UNIT_DESCRIPTOR]`.
+    OFF_UNIT_FIELD_TARGET = 0x30,
+    OFF_UNIT_FIELD_STAND_STATE = 0x110, // u8, 7 = dead
+    OFF_UNIT_FIELD_DYNAMIC_FLAGS = 0x124,
+    OFF_UNIT_FIELD_PVP_FLAGS = 0x1D1, // u8, UNIT_FIELD_BYTES_2 byte 1
+    UNIT_STAND_STATE_DEAD = 7,
+    UNIT_DYNFLAG_DEAD = 0x20,
+    UNIT_FLAG_PET_IN_COMBAT = 0x800,
+    UNIT_FLAG_POSSESSED = 0x01000000,
+    UNIT_FLAG_NOT_SELECTABLE = 0x02000000,
+    UNIT_PVP_FLAG_PVP = 0x1,
+    UNIT_PVP_FLAG_FFA = 0x4,
+    // CGUnit_C members: the creature cache record (type flags +0x0C, boss 0x4),
+    // and the unit's melee victim (nonzero while it swings).
+    OFF_UNIT_CREATURE_CACHE = 0x964,
+    OFF_CREATURE_CACHE_TYPE_FLAGS = 0x0C,
+    CREATURE_TYPE_FLAG_BOSS = 0x4,
+    OFF_UNIT_MELEE_VICTIM = 0xA20,
+    // CGPlayerData (`[player + OFF_CGPLAYER_INFO]`): duel arbiter, flags, team.
+    OFF_PLAYER_DATA_DUEL_ARBITER = 0x00,
+    OFF_PLAYER_DATA_FLAGS = 0x08,
+    OFF_PLAYER_DATA_DUEL_TEAM = 0x20,
+    PLAYER_FLAG_PVP_DESIRED = 0x200,
+    PLAYER_FLAG_PVP_TIMER = 0x40000,
+    // The player, or the vehicle the player drives (CGUnit_C::s_activeMover).
+    VAR_ACTIVE_MOVER_GUID = 0x00CA1238,
+
+    // Relations, all `__thiscall` on the asking unit: CanAssist(other, bool
+    // ignoreFlags) ret 8; UnitReaction(other) ret 4 (>= 4 friendly);
+    // IsDuelingWith(other) ret 4; IsInMeleeRange(other) ret 4 (both reaches +
+    // 4/3, at least 5); FindRootVehicle(stop) ret 4 (the top vehicle, or null).
+    // CanAttack is FUN_UNIT_CAN_ATTACK.
+    FUN_UNIT_CAN_ASSIST = 0x007293D0,
+    FUN_UNIT_REACTION = 0x007251C0,
+    FUN_UNIT_IS_DUELING_WITH = 0x0071F5C0,
+    FUN_UNIT_IS_IN_MELEE_RANGE = 0x0071B820,
+    FUN_UNIT_FIND_ROOT_VEHICLE = 0x0074C650,
+    // CGGameUI::IsInParty / IsPartyMember (party or raid) — `BOOL __cdecl(const
+    // uint64 *)`; both answer true for the player too.
+    FUN_IS_IN_PARTY = 0x005129F0,
+    FUN_IS_IN_PARTY_OR_RAID = 0x00512A00,
+    // CreatureType.dbc, pointer-anchored (g_creatureTypeDB 0x00AD3590 + 0x18;
+    // read via FUN_DBC_GET_RECORD_PTR): flags +0x08, bit 0 = never
+    // tab-targeted (critters).
+    VAR_CREATURETYPE_DBC_ANCHOR = 0x00AD35A8,
+    OFF_CREATURETYPE_FLAGS = 0x08,
+    CREATURETYPE_FLAG_NO_TAB_TARGET = 0x1,
+
+    // Camera. The world frame, its camera (position +0x08, near clip +0x38,
+    // vtable +0x04 forward / +0x08 second row, both `__thiscall(cam, C3Vector
+    // *out)` ret 4) and its view-projection, applied to (point - camera, 0).
+    // C4Vector *__cdecl(out, v, m) transforms by it.
+    VAR_WORLD_FRAME = 0x00B7436C,
+    OFF_WORLD_FRAME_CAMERA = 0x7E20,
+    OFF_WORLD_FRAME_VIEW_PROJECTION = 0x340,
+    OFF_CAMERA_POSITION = 0x08,
+    OFF_CAMERA_NEAR_CLIP = 0x38,
+    VTBL_CAMERA_FORWARD = 0x04,
+    VTBL_CAMERA_LEFT = 0x08,
+    FUN_C44_TRANSFORM = 0x004C2270,
+    // World::Intersect — `int __cdecl(const C3Vector *start, const C3Vector
+    // *end, C3Vector *hit, float *t /* in 1.0 */, uint flags, void *debug)`,
+    // nonzero on a hit. 0x100111 = models, WMOs, terrain, object collision.
+    FUN_WORLD_INTERSECT = 0x0077F310,
+    WORLD_TRACE_LOS = 0x100111,
+
+    // CGGameUI statics: the mouseover object (any kind), the open interaction
+    // (the "npc" unit), the target.
+    VAR_MOUSEOVER_GUID = 0x00BD07A0,
+    VAR_INTERACT_TARGET_GUID = 0x00BD07A8,
+    VAR_TARGET_GUID = 0x00BD07B0,
+
+    // The world cursor's verdict. CGWorldFrame's per-type classifiers, all
+    // `void __stdcall(object)`, read only the object and the player and end in
+    // one of the three setters: CursorSetMode `void __cdecl(mode)`,
+    // CursorResetMode `void __cdecl()`, CursorSetFromName `int __cdecl(path)`
+    // (a named image, mode CURSOR_MODE_NAMED). A game object's mode comes
+    // from CanChangeCursor `uint __thiscall(go)` (0 none). Unable forms are
+    // mode + CURSOR_UNABLE_OFFSET.
+    FUN_CURSOR_SET_MODE = 0x00616800,
+    FUN_CURSOR_RESET_MODE = 0x00616920,
+    FUN_CURSOR_SET_FROM_NAME = 0x00616830,
+    FUN_CURSOR_TRACK_UNIT = 0x004F7A50,
+    FUN_CURSOR_TRACK_CORPSE = 0x004F8000,
+    FUN_GAMEOBJECT_CAN_CHANGE_CURSOR = 0x0070CE10,
+    // CGGameObject_C::GetCursorFile — `__thiscall(go, char *buf, uint size)`.
+    FUN_GAMEOBJECT_GET_CURSOR_FILE = 0x0070CEC0,
+    CURSOR_MODE_POINT = 1,
+    CURSOR_MODE_CAST = 2,
+    CURSOR_MODE_ATTACK = 4,
+    CURSOR_UNABLE_OFFSET = 26,
+    CURSOR_MODE_NAMED = 0x35,
+
+    // Script_GetGUIDFromToken's suffix walk — `bool __cdecl(const char *rest,
+    // uint64 *guid, CGPlayer_C *player)`: `target` / `-target` / `pet` hops.
+    // A known token naming nobody answers this sentinel, not false.
+    FUN_PARSE_TRAILING_TOKENS = 0x0060AAA0,
+    GUID_EMPTY_UNIT_TOKEN_LO = 0xFFFFFFFE,
+    GUID_EMPTY_UNIT_TOKEN_HI = 0xFFFFFFFF,
+
+    // A unit's field-change events (UNIT_HEALTH, …) need a nonzero watch mask
+    // (unit + 0xA90): RegisterScript / UnregisterScript `__thiscall(unit, uint
+    // bits)` ret 4 set and clear bits; UpdateScriptRegistration `__thiscall
+    // (unit)` recomputes the mask from the engine's own reasons and drops
+    // other bits. 0x10000 is free.
+    FUN_UNIT_REGISTER_SCRIPT = 0x007158C0,
+    FUN_UNIT_UNREGISTER_SCRIPT = 0x00715900,
+    FUN_UNIT_UPDATE_SCRIPT_REGISTRATION = 0x00720960,
+    UNIT_SCRIPT_REG_SOFT = 0x10000,
+
+    // The interact path. CGGameUI::ClosestObjectMatch — `uint64 __cdecl(const
+    // char *name, uint typeMask, int targetType, BOOL exact, float maxDist,
+    // BOOL ignoreHostileTotems)`: the token resolver first, then a name.
+    // OnSpriteRightClick — `int __cdecl(lo, hi)`: targets the object, then its
+    // OnRightClick. ShowBlockedActionFeedback — `void __cdecl(object, type)`.
+    FUN_CLOSEST_OBJECT_MATCH = 0x00520190,
+    FUN_ON_SPRITE_RIGHT_CLICK = 0x005277B0,
+    FUN_SHOW_BLOCKED_ACTION_FEEDBACK = 0x00513530,
+
+    // CGUIBindings::LoadBinding — `void __thiscall(bindings, const char *file,
+    // XMLNode *node, CStatus *status)`, ret 0xC. Reads the node's body once,
+    // and ignores a name already defined.
+    FUN_BINDINGS_LOAD_BINDING = 0x00564470,
 };

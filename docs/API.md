@@ -170,6 +170,14 @@ Conventions:
   - [`C_Reputation.GetLastStandingChange()`](#c_reputationgetlaststandingchange)
   - [`FACTION_STANDING_CHANGED` event](#faction_standing_changed-event)
   - [`FactionData` table shape](#factiondata-table-shape)
+- [Soft Targeting](#soft-targeting)
+  - [Soft interact (`softinteract` / `anyinteract`)](#soft-interact-softinteract--anyinteract)
+  - [Soft enemy and soft friend (`softenemy` / `softfriend` / `anyenemy` / `anyfriend`)](#soft-enemy-and-soft-friend-softenemy--softfriend--anyenemy--anyfriend)
+  - [`C_PlayerInteractionManager.InteractUnit(unit [, exactMatch [, looseTargeting]])`](#c_playerinteractionmanagerinteractunitunit--exactmatch--loosetargeting)
+  - [Bindings (`INTERACTTARGET` / `INTERACTMOUSEOVER`)](#bindings-interacttarget--interactmouseover)
+  - [`PLAYER_SOFT_ENEMY_CHANGED` / `PLAYER_SOFT_FRIEND_CHANGED` events](#player_soft_enemy_changed--player_soft_friend_changed-events)
+  - [`PLAYER_SOFT_INTERACT_CHANGED` event](#player_soft_interact_changed-event)
+  - [`PLAYER_SOFT_TARGET_INTERACTION` event](#player_soft_target_interaction-event)
 - [Sound](#sound)
   - [`PlaySound(soundKitID [, channel, forceNoDuplicates, runFinishCallback])`](#playsoundsoundkitid-channel-forcenoduplicates-runfinishcallback)
   - [`C_Sound.PlaySound(soundKitID [, channel, forceNoDuplicates, runFinishCallback])`](#c_soundplaysoundsoundkitid-channel-forcenoduplicates-runfinishcallback)
@@ -3038,6 +3046,228 @@ end)
 | `isChild` | boolean | A sub-faction under a header. |
 | `hasBonusRepGain` | boolean | Always `false`. |
 | `isAccountWide` | boolean | Always `false`. |
+
+---
+
+## Soft Targeting
+
+Soft targeting picks the best enemy, the best friendly unit and the best
+object to interact with near you, without changing your target. Each pick
+has a unit token. The **Interact With Target** key binding uses the picked
+object: this is the Interact Key.
+
+All three are off by default. To turn them on:
+
+```
+/console SoftTargetInteract 3
+/console SoftTargetEnemy 3
+/console SoftTargetFriend 3
+```
+
+The picks are made again 10 times each second. Between two picks, a soft
+target can only be removed, for example when it goes out of range. The
+best candidate is near the center of the view and near to you.
+
+### Soft interact (`softinteract` / `anyinteract`)
+
+**What it picks.** It picks only an object that shows an interact cursor
+when you put the mouse over it. For example: an NPC with a service, a
+corpse that you can loot or skin, a mailbox, a chest, or an herb or mining
+node. It does not pick an enemy that you can only attack, or a player's
+corpse. A game object or a dead unit must be within 16 yards. The object
+must be on the screen and inside the arc. While you fish, your bobber is
+picked first, wherever it is on the screen. When `SoftTargetMatchLocked`
+is `1` or `2`, your target is picked when you can interact with it now.
+The NPC whose window is open (gossip, vendor, loot and so on) is not
+picked, unless `SoftTargetWithLocked` is `2`.
+
+**Unit tokens.**
+
+- `"softinteract"` is the object that soft interact picked. It is empty
+  when nothing qualifies or when soft interact is off.
+- `"anyinteract"` is your target when you can interact with it now, also
+  when it is behind you. Otherwise it is `"softinteract"`. If
+  `"softinteract"` is empty, `"anyinteract"` is your target.
+- `"anyleftinteract"` is the same as `"anyinteract"`.
+
+Both tokens can point at a game object. `UnitGUID` returns the GUID of
+that object. Functions that read unit data, such as `UnitName`, return
+nothing for a game object.
+
+| cvar | default | values |
+|---|---|---|
+| `SoftTargetInteract` | `0` | `0` off, `1` gamepad, `2` keyboard and mouse, `3` always. Only `2` and `3` turn soft interact on. |
+| `SoftTargetInteractArc` | `0` | `0`: directly in front. The object is very near, or the center line of the camera or of your character goes through it. `1`: also inside a small cone in front of the camera. `2`: anywhere on the screen. |
+| `SoftTargetInteractRange` | `10` | The maximum distance in yards. A soft object farther away is removed. |
+| `SoftTargetInteractRangeIsHard` | `0` | `0`: an object that you can interact with now is kept also when it is past the range. `1`: the range always applies. |
+
+When the picked object changes,
+[`PLAYER_SOFT_INTERACT_CHANGED`](#player_soft_interact_changed-event)
+fires.
+
+```
+/dump UnitGUID("softinteract"), UnitGUID("anyinteract")
+```
+
+### Soft enemy and soft friend (`softenemy` / `softfriend` / `anyenemy` / `anyfriend`)
+
+**What they pick.** Soft enemy picks a living unit that you can attack.
+When you are not flagged for PvP, it does not pick a unit that is flagged
+for PvP, except in a duel, in free-for-all PvP, or on a battleground. Soft
+friend picks a living, friendly unit that you can assist, for example a
+party member. Neither picks you or a unit that you control. The unit must
+be on the screen, in line of sight (for an enemy that is not a player),
+not far behind you, and inside the arc. Units farther from where you and
+the camera face must be nearer: the full distance (51 yards) is allowed
+only near the front. A unit in melee range, a unit in the center of the
+camera, and an enemy that is in combat with you while you attack count for
+more. Critters count for much less.
+
+**PvP.** In a duel, in free-for-all PvP, or on a battleground, PvP units
+count for much more. A PvP player is a player that is flagged for PvP, in
+free-for-all PvP, or in a duel with you. `TargetPriorityPvp` sets which
+units count for more:
+
+- `1`: PvP players and bosses. They also count as enemies in combat with
+  you.
+- `2`: the same, and every other unit that is flagged for PvP.
+- `3`: PvP players only.
+- `0`: no unit.
+
+**Your target.** When `SoftTargetMatchLocked` is `1` or `2`, your target
+is the soft unit when it qualifies, also when another unit is better and
+also when that side is off. When `SoftTargetWithLocked` is `0`, there are
+no soft targets while you have a target. When you attack your target, it
+is not the soft enemy, unless `SoftTargetWithLocked` is `2`.
+
+**Unit tokens.**
+
+- `"softenemy"` is the unit that soft enemy picked. It is empty when
+  nothing qualifies or when soft enemy is off.
+- `"softfriend"` is the unit that soft friend picked, in the same way.
+- `"anyenemy"` is your target when your target is an enemy that soft enemy
+  accepts, or when there is no soft enemy. Otherwise it is `"softenemy"`.
+- `"anyfriend"` is the same, for `"softfriend"`.
+- `"anytarget"` is your target. With no target, it is the first of
+  `"softenemy"`, `"softfriend"` and `"softinteract"` that exists.
+
+Every soft and any token also takes the suffixes that `"target"` takes,
+for example `"softenemytarget"`.
+
+**Unit events.** Every unit event fires with `arg1 == "softenemy"` for the
+soft enemy, the same as it does for `"target"`. The same applies to
+`"softfriend"` and to a `"softinteract"` unit. This includes
+`UNIT_HEALTH`, `UNIT_AURA` and `UNIT_SPELLCAST_START`. A unit that is your
+target and your soft enemy fires each event two times: one time with
+`"target"` and one time with `"softenemy"`. The `"any…"` tokens fire no
+unit events.
+
+| cvar | default | values |
+|---|---|---|
+| `SoftTargetEnemy` | `0` | `0` off, `1` gamepad, `2` keyboard and mouse, `3` always. Only `2` and `3` turn soft enemy on. |
+| `SoftTargetFriend` | `0` | The same values, for soft friend. |
+| `SoftTargetEnemyArc` / `SoftTargetFriendArc` | `2` | `0`: directly in front. The unit is very near, or the center line of the camera or of your character goes through it. `1`: also inside a small cone in front of the camera. `2`: anywhere on the screen. |
+| `SoftTargetEnemyRange` / `SoftTargetFriendRange` | `45` | The maximum distance in yards. A soft unit farther away is removed. `0` turns that side off. |
+| `SoftTargetMatchLocked` | `1` | `1` or `2`: your target is the soft target when it qualifies. `0`: the soft target is always the best candidate. |
+| `SoftTargetWithLocked` | `1` | `0`: no soft targets while you have a target. `1`: they are picked also while you have a target. `2`: the same, and your attacked target can also be the soft enemy, and an NPC whose window is open can be the soft interact object. |
+| `TargetPriorityCombatLock` | `1` | `1`: while you attack, an enemy that is in combat counts for more. `2`: only an enemy in combat that attacks. |
+| `TargetPriorityCombatLockContextualRelaxation` | `1` | `1`: enemies in combat count for more only when one of them is in front of the camera. `0`: always. |
+| `TargetPriorityPvp` | `1` | In a duel, in free-for-all PvP, or on a battleground: `1` PvP players and bosses count for more, `2` also every unit that is flagged for PvP, `3` PvP players only, `0` no unit. |
+
+When a picked unit changes,
+[`PLAYER_SOFT_ENEMY_CHANGED` or `PLAYER_SOFT_FRIEND_CHANGED`](#player_soft_enemy_changed--player_soft_friend_changed-events)
+fires.
+
+```
+/dump UnitName("softenemy"), UnitName("anyenemy"), UnitName("softfriend")
+```
+
+### `C_PlayerInteractionManager.InteractUnit(unit [, exactMatch [, looseTargeting]])`
+
+Interacts with a unit or object. The result is the same as a right-click
+on it in the world. For example, it opens a vendor, loots a corpse, or
+opens a mailbox.
+
+- `unit` is a unit token, `"mouseover"` or a name. Use `"anyinteract"` for
+  the object that the Interact Key uses. `"mouseover"` is the unit or
+  object under the cursor, also a game object or a corpse. For other text
+  that is not a unit token, the function finds the nearest unit or object
+  with that name. A name that starts with the text is a match. If
+  `exactMatch` is true, only the full name is a match.
+- `looseTargeting` is `true` if you do not give it. When it is `true` and
+  you have a target, the interaction does not change your target. With no
+  target, the object becomes your target. A `"soft…"` or `"any…"` token
+  also fires
+  [`PLAYER_SOFT_TARGET_INTERACTION`](#player_soft_target_interaction-event).
+  When it is `false`, the object always becomes your target.
+- `"anyleftinteract"` does nothing and returns `false`.
+
+Returns `true` if the interaction ran, or `false` if nothing matched. The
+interaction can still fail, for example if you are too far away.
+
+This is a protected function. Only a key binding or Blizzard code can
+call it. A call from addon code returns `false` and shows "Interface
+action failed because of an AddOn". `/run` and `/dump` can count as addon
+code.
+
+```lua
+-- In a Bindings.xml binding:
+if not C_PlayerInteractionManager.InteractUnit("mouseover", false, false) then
+    C_PlayerInteractionManager.InteractUnit("anyinteract")
+end
+```
+
+### Bindings (`INTERACTTARGET` / `INTERACTMOUSEOVER`)
+
+The Key Bindings window shows **Interact With Target** and **Interact
+With Mouseover** in the Targeting group.
+
+- **Interact With Target** interacts with `"anyinteract"`. This is the
+  Interact Key. With soft interact off, it interacts with your target.
+- **Interact With Mouseover** interacts with the unit or object under the
+  cursor. If there is nothing under the cursor, it interacts with
+  `"anyinteract"`.
+
+### `PLAYER_SOFT_ENEMY_CHANGED` / `PLAYER_SOFT_FRIEND_CHANGED` events
+
+Fires when the `"softenemy"` or the `"softfriend"` unit changes to a
+different unit, or to nothing. The events have no arguments. Read the new
+unit through its token.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterEvent("PLAYER_SOFT_ENEMY_CHANGED")
+f:SetScript("OnEvent", function()
+    print("soft enemy:", UnitName("softenemy"))
+end)
+```
+
+### `PLAYER_SOFT_INTERACT_CHANGED` event
+
+Fires when the `"softinteract"` object changes to a different object, or
+to nothing, and when you become able or unable to interact with it from
+where you stand. In the second case, both arguments are the same GUID. It
+fires before `PLAYER_SOFT_ENEMY_CHANGED` and `PLAYER_SOFT_FRIEND_CHANGED`.
+
+- `arg1` is the GUID of the previous object, or `nil`.
+- `arg2` is the GUID of the new object, or `nil`.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterEvent("PLAYER_SOFT_INTERACT_CHANGED")
+f:SetScript("OnEvent", function(self, event, oldGUID, newGUID)
+    if newGUID then
+        print("soft interact:", newGUID)
+    end
+end)
+```
+
+### `PLAYER_SOFT_TARGET_INTERACTION` event
+
+Fires when
+[`C_PlayerInteractionManager.InteractUnit`](#c_playerinteractionmanagerinteractunitunit--exactmatch--loosetargeting)
+uses a `"soft…"` or `"any…"` token, for example when you press the
+Interact Key. It has no arguments.
 
 ---
 

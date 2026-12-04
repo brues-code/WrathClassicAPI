@@ -22,6 +22,9 @@ namespace {
 using LookupRegistered_t = Handle(__cdecl *)(const char *name);
 using Set_t = bool(__thiscall *)(Handle cvar, const char *value, bool setValue, bool setReset,
                                  bool setDefault, bool setNeedsSave);
+using Register_t = Handle(__cdecl *)(const char *name, const char *help, uint32_t flags,
+                                     const char *value, Callback callback, uint32_t category,
+                                     bool setCommand, void *arg, bool unk);
 
 const char *StringAt(Handle cvar, int offset) {
     const char *s = *reinterpret_cast<const char *const *>(cvar + offset);
@@ -66,6 +69,18 @@ bool IsBlocked(Handle cvar) {
 
 void Set(Handle cvar, const char *value, bool persist) {
     reinterpret_cast<Set_t>(Offsets::FUN_CVAR_SET)(cvar, value, true, false, false, persist);
+}
+
+int Int(Handle cvar) { return *reinterpret_cast<const int32_t *>(cvar + Offsets::OFF_CVAR_INT_VALUE); }
+
+float Float(Handle cvar) {
+    return *reinterpret_cast<const float *>(cvar + Offsets::OFF_CVAR_FLOAT_VALUE);
+}
+
+Handle Register(const char *name, const char *help, const char *value, Callback callback) {
+    // As Lua's RegisterCVar, with the engine's own help line and callback.
+    return reinterpret_cast<Register_t>(Offsets::FUN_CVAR_REGISTER)(
+        name, help, 0, value, callback, Offsets::CVAR_CATEGORY_GAME, true, nullptr, true);
 }
 
 } // namespace CVar

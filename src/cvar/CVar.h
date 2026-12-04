@@ -38,4 +38,19 @@ bool IsBlocked(Handle cvar);
 // marks the config for writing, as SetCVar does.
 void Set(Handle cvar, const char *value, bool persist);
 
+// The value as the engine parses it on every set (empty or non-numeric
+// reads 0).
+int Int(Handle cvar);
+float Float(Handle cvar);
+
+// A change callback: true accepts `value`. Registration runs the default
+// through it too.
+using Callback = bool(__cdecl *)(Handle cvar, const char *prev, const char *value, void *arg);
+
+// Registers a game cvar the way the engine registers its own, or returns the
+// one already registered (the value Config.wtf or this session set stays).
+// `name`, `help` and `value` must outlive the process (string literals).
+Handle Register(const char *name, const char *help, const char *value,
+                Callback callback = nullptr);
+
 } // namespace CVar

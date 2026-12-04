@@ -67,6 +67,7 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "cvar/CVar.h"
 #include "frame/Methods.h"
 #include "text/NumericFormatter.h"
 #include "texture/Load.h"
@@ -1130,14 +1131,9 @@ void __cdecl RegisterScriptMethods(void *L) {
 }
 
 void RegisterLuaFunctions() {
-    // As Lua's RegisterCVar registers one; a value already set (Config.wtf,
-    // or this session before a /reload) stays.
-    using Register_t = uint8_t *(__cdecl *)(const char *, const char *, uint32_t, const char *, void *, uint32_t, bool,
-                                            void *, bool);
-    reinterpret_cast<Register_t>(Offsets::FUN_CVAR_REGISTER)(
+    CVar::Register(
         "countdownForCooldowns",
-        "Whether to use number countdown instead of radial swipe for action button cooldowns or not.", 0, "0",
-        nullptr, Offsets::CVAR_CATEGORY_GAME, true, nullptr, true);
+        "Whether to use number countdown instead of radial swipe for action button cooldowns or not.", "0");
     using CreateMeta_t = int(__cdecl *)(void *, void(__cdecl *)(void *));
     g_metaTable = reinterpret_cast<CreateMeta_t>(Offsets::FUN_FRAMESCRIPT_CREATE_SCRIPT_META_TABLE)(
         Game::Lua::State(), &RegisterScriptMethods);
