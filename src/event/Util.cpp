@@ -37,7 +37,7 @@ bool IsKnownEventName(const char *name) {
 
 int __cdecl Script_IsEventValid(void *L) {
     if (Game::Lua::Type(L, 1) != Game::Lua::TYPE_STRING)
-        return Game::Lua::Error(L, "Usage: C_EventUtils.IsEventValid(eventName)");
+        return Game::Lua::ArgError(L, 1, "Usage: local valid = C_EventUtils.IsEventValid(eventName)");
     const char *name = Game::Lua::ToString(L, 1);
     if (name == nullptr || name[0] == 0) {
         Game::Lua::PushBool(L, false);

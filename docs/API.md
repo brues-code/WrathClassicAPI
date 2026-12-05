@@ -773,14 +773,29 @@ Attributes: `reverse`, `drawEdge`, `drawSwipe`, `drawBling`,
 Every `C_CVar` function is available on the login and character screens as
 well as in the world, except `RegisterCVar`, which is in the world only.
 
+A missing `name` or `index`, or one of the wrong type, raises the call's
+usage error, for example
+`bad argument #1 to '?' (Usage: local value = C_CVar.GetCVarBool(name))`.
+A name that isn't a cvar is not an error. A console command isn't a cvar.
+
 ### `C_CVar.GetCVar(name)` / `C_CVar.SetCVar(name, value [, scriptCVar])` / `C_CVar.GetCVarDefault(name)` / `C_CVar.RegisterCVar(name [, value])`
 
-The same as the global `GetCVar`, `SetCVar`, `GetCVarDefault` and
-`RegisterCVar`, under the modern namespace.
+`GetCVar` returns the cvar's value as a string, or `nil` when no cvar has
+that name. `GetCVarDefault` returns its default value, or nothing when no
+cvar has that name.
+
+`SetCVar` sets the value and returns `true`. A `nil` value sets `"0"`. It
+returns nothing, and changes nothing, for a name that isn't a cvar, a
+read-only cvar, and a protected cvar while protected actions aren't
+allowed (in combat). When `scriptCVar` is given, it also fires
+`CVAR_UPDATE(scriptCVar, value)`.
+
+`RegisterCVar` is the global `RegisterCVar` under the namespace.
 
 ```lua
-C_CVar.SetCVar("cameraDistanceMax", "25")
-C_CVar.GetCVar("cameraDistanceMax")   -- "25"
+C_CVar.SetCVar("cameraDistanceMax", "25")   -- true
+C_CVar.GetCVar("cameraDistanceMax")         -- "25"
+C_CVar.GetCVar("doesNotExist")              -- nil
 ```
 
 ### `C_CVar.GetCVarBool(name)`
@@ -812,12 +827,11 @@ local value, defaultValue, isStoredServerAccount, isStoredServerCharacter,
 | `defaultValue` | The value it started with. |
 | `isStoredServerAccount` | `true` when the server stores it for your account. |
 | `isStoredServerCharacter` | `true` when the server stores it for this character. |
-| `isLockedFromUser` | Always `false`: no cvar is locked. |
+| `isLockedFromUser` | `true` when the game locks it from change. `SetCVar` refuses to change it. |
 | `isSecure` | `true` when `SetCVar` can change it only while protected actions are allowed. |
-| `isReadOnly` | `true` when `SetCVar` refuses to change it. |
+| `isReadOnly` | `true` when it is read-only. `SetCVar` refuses to change it. |
 
-Returns `nil` for a name that isn't a cvar. A console command isn't a cvar,
-so its name returns `nil` too.
+Returns nothing for a name that isn't a cvar.
 
 ### `C_CVar.DoesCVarExist(name)`
 
@@ -829,8 +843,8 @@ C_CVar.DoesCVarExist("cameraDistanceMax")   -- true
 C_CVar.DoesCVarExist("doesNotExist")        -- false
 ```
 
-It's true exactly when `C_CVar.GetCVarInfo(name)` isn't `nil`, and `false`
-for anything that isn't a string.
+It's true exactly when `C_CVar.GetCVarInfo(name)` returns values, and
+`false` for anything that isn't a string.
 
 ### `C_CVar.AreCVarsLoaded()`
 
@@ -852,18 +866,21 @@ C_CVar.GetCVarBitfield("myAddonSeen", 4)   -- false
 ```
 
 The bits use the same format as the game's own Dungeon Finder settings, so
-`C_CVar.GetCVarBitfield("lfdSelectedDungeons", dungeonID)` tells you
+`C_CVar.GetCVarBitfield("lfdSelectedDungeons", dungeonID + 1)` tells you
 whether a dungeon is ticked in the Dungeon Finder. Store your own bits in a
 cvar you register for them. The value is no longer a readable number.
 
-The index may be 1 to 1523. `GetCVarBitfield` returns `nil` outside that
-range, or for a name that isn't a cvar, so "no such bit" stays apart from
-"the bit is off".
+The index may be 1 to 1524. An index below 1 raises the usage error.
+`GetCVarBitfield` returns `false` for an index above 1524, and `nil` for a
+name that isn't a cvar.
 
-`SetCVarBitfield` returns whether it worked. It returns `false` for an
-index out of range, a name that isn't a cvar, and a cvar `SetCVar` would
-refuse to change. A write is saved the same way `SetCVar` saves, and
-setting one bit leaves the others alone.
+`SetCVarBitfield` returns `true` when it wrote the bit. It returns nothing
+for an index above 1524, a name that isn't a cvar, and a cvar `SetCVar`
+would refuse to change. A write is saved the same way `SetCVar` saves, and
+setting one bit leaves the others alone. It takes an optional fourth
+argument, `scriptCVar`: when given, the write also fires
+`CVAR_UPDATE(scriptCVar, newValue)`, where `newValue` is the cvar's whole
+new value.
 
 ### `C_CVar.SetTempCVar(name, value)` / `C_CVar.RemoveTempCVar(name)`
 
@@ -1057,18 +1074,17 @@ local t = C_EncodingUtil.DeserializeCBOR(blob)
 
 ### `C_EventUtils.IsEventValid(eventName)`
 
-Returns `true` if `eventName` is a string the engine recognizes as a
-registerable event (i.e. `frame:RegisterEvent(eventName)` would
-succeed). Returns `false` for unknown / empty / non-string input.
+Returns `true` if `eventName` names an event a frame can register for
+(`frame:RegisterEvent(eventName)` would succeed), and `false` for an
+unknown or empty name. A non-string argument raises the usage error.
 
 ```lua
 C_EventUtils.IsEventValid("PLAYER_LOGIN")           -- true
-C_EventUtils.IsEventValid("GET_ITEM_INFO_RECEIVED") -- true (our custom event)
+C_EventUtils.IsEventValid("GET_ITEM_INFO_RECEIVED") -- true
 C_EventUtils.IsEventValid("NOT_A_REAL_EVENT")       -- false
 ```
 
-Calls into the engine's own event-name hash table, so it covers
-every stock event plus any custom event WrathClassicAPI has appended.
+It covers every game event and every event WrathClassicAPI adds.
 
 ### `Frame:RegisterUnitEvent(event, unit1 [, unit2, ...])`
 
@@ -1321,7 +1337,8 @@ Both are `false` after any other loading screen, and they are never both
 
 Payload: `isDefault, newCursorType, oldCursorType, oldCursorVirtualID`
 
-Fires when what the cursor holds changes, and says what it held before.
+Fires when the kind of thing the cursor holds changes, and says what it
+held before.
 
 ```lua
 local f = CreateFrame("Frame")
@@ -1341,7 +1358,7 @@ end)
 | `oldCursorVirtualID` | The previous content's number: an itemID, spellID, macro slot, merchant slot, equipment set ID, or a money amount in copper. `0` when the cursor was empty, and for a pet action or a stabled pet. |
 
 `Enum.UICursorType` holds every value from `Default` (0) to
-`PerksProgramVendorItem` (20). The cursor can hold these:
+`Outfit` (21). The cursor can hold these:
 
 | Value | Name | What's on the cursor |
 |---|---|---|
@@ -1365,10 +1382,9 @@ items: picking up money, a spell, a macro, a pet action, a stabled pet or
 an equipment set gives one `CURSOR_UPDATE` that describes an *empty*
 cursor, and nothing once the new content is in place.
 
-`CURSOR_CHANGED` fires once per real change and stays quiet otherwise.
-It arrives on the frame after the change. Picking up one of two
-identical stacks, dropping it and picking up the other reports each
-pickup separately.
+`CURSOR_CHANGED` fires only when the cursor type changes. Swapping one
+held item for another, or one spell for another, keeps the type and
+fires nothing. It arrives on the frame after the change.
 
 ### `WEAPON_SLOT_CHANGED` event
 
@@ -2680,20 +2696,18 @@ PlaySound(8959, "Master", nil, true)    -- SOUNDKIT_FINISHED when it ends
 An entry with several files plays one of them, picked the way the game
 picks for its own sounds.
 
-`willPlay` is `false`, and `soundHandle` is `nil`, when the sound can't
-start:
+It returns nothing when the sound can't start:
 
 - the id or name names no sound
 - sound is turned off in the sound options, or the channel's sounds
   are (for example, sound effects for `"SFX"`)
-- the same sound is already playing: a sound never plays a second copy
-  over itself
+- `forceNoDuplicates` is `true` and the same sound is already playing
 - its file is muted with `MuteSoundFile`
 
 | Argument | Meaning |
 |---|---|
 | `channel` | Which volume slider applies: `"SFX"` (the default), `"Music"`, `"Ambience"` or `"Master"` (the master volume only). `"Dialog"` and any other value play as `"SFX"`. |
-| `forceNoDuplicates` | Accepted and ignored: a sound never plays over itself. |
+| `forceNoDuplicates` | Pass `true` to not start the sound while it is already playing. Without it, a second copy plays over the first. |
 | `runFinishCallback` | Pass `true` to get [`SOUNDKIT_FINISHED`](#soundkit_finished-event) when this sound ends. |
 
 ### `C_Sound.PlaySound(soundKitID [, channel, forceNoDuplicates, runFinishCallback])`
@@ -2703,7 +2717,8 @@ The same as [`PlaySound`](#playsoundsoundkitid-channel-forcenoduplicates-runfini
 ### `C_Sound.PlaySoundWithOptions(params)`
 
 Plays a sound with its options in a table, and returns
-`success, soundHandle`. The sound plays on the `"SFX"` channel.
+`success, soundHandle`, or nothing when the sound can't start. The sound
+plays on the `"SFX"` channel.
 
 ```lua
 local ok, handle = C_Sound.PlaySoundWithOptions({
@@ -2718,8 +2733,8 @@ local ok, handle = C_Sound.PlaySoundWithOptions({
 | `soundKitID` | The sound to play. |
 | `volumeOverride` | Scales the sound's volume: `1` leaves it alone, `0` is silent. Leave it out for the sound's own volume. |
 | `runFinishCallback` | Pass `true` to get [`SOUNDKIT_FINISHED`](#soundkit_finished-event) when this sound ends. |
+| `forceNoDuplicates` | Pass `true` to not start the sound while it is already playing. |
 | `uiSoundSubType` | Accepted and ignored. |
-| `forceNoDuplicates` | Accepted and ignored. |
 | `overridePriority` | Accepted and ignored. |
 
 ### `C_Sound.IsPlaying(soundHandle)`
@@ -2737,7 +2752,7 @@ reports a different sound.
 ### `C_Sound.GetSoundScaledVolume(soundHandle)`
 
 Returns the volume a sound is playing at, from `0` to `1`: its own
-volume after `volumeOverride` and your volume settings. Returns `nil`
+volume after `volumeOverride` and your volume settings. Returns `0`
 once the sound has ended.
 
 ```lua

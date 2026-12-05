@@ -11,21 +11,21 @@
 // You should have received a copy of the GNU General Public License along with
 // WrathClassicAPI. If not, see <https://www.gnu.org/licenses/>.
 
-// The C_CVar namespace's core: GetCVar, SetCVar, GetCVarDefault and
-// RegisterCVar under the namespace, plus GetCVarBool, GetCVarInfo,
-// DoesCVarExist and AreCVarsLoaded. Ported from ClassicAPI's src/cvar/.
+// The C_CVar namespace's core: GetCVar, SetCVar, GetCVarDefault, GetCVarBool,
+// GetCVarInfo, RegisterCVar, DoesCVarExist and AreCVarsLoaded. Ported from
+// ClassicAPI's src/cvar/.
 //
-// GetCVar, SetCVar, GetCVarDefault and RegisterCVar are the client's own Lua
-// functions registered a second time under C_CVar, so the namespaced and
-// global forms behave identically. Each Lua state gets its own state's
-// functions; the login screen has no RegisterCVar.
-//
-// GetCVarBool and GetCVarInfo are native because the modern returns differ:
-// real booleans, and seven GetCVarInfo returns instead of four.
+// Native, on 3.80's contract: a missing name argument raises the usage error;
+// a cvar that doesn't exist or is hidden returns nothing (GetCVar and
+// GetCVarBool: nil); SetCVar returns true, or nothing when it refuses a
+// read-only cvar or a protected one while protected actions aren't allowed.
+// RegisterCVar is the client's own Lua function registered a second time; the
+// login screen has none.
 
 #include "Game.h"
 #include "Offsets.h"
 #include "cvar/CVar.h"
+#include "event/Custom.h"
 
 #include <cstdint>
 
@@ -35,16 +35,56 @@ namespace {
 
 using StringToBool_t = int(__cdecl *)(const char *value);
 
-Game::Lua::CFunction Engine(uintptr_t address) {
-    return reinterpret_cast<Game::Lua::CFunction>(address);
+// The cvar named by arg 1, raising `usage` when arg 1 isn't a string; nullptr
+// for a cvar that doesn't exist or is hidden.
+CVar::Handle Arg(void *L, const char *usage) {
+    if (!Game::Lua::IsString(L, 1)) {
+        Game::Lua::ArgError(L, 1, usage);
+        return nullptr;
+    }
+    return CVar::Find(Game::Lua::ToString(L, 1));
 }
 
-// C_CVar.GetCVarBool(name) — the value as a boolean, or nil for a name that
-// isn't a cvar. Same coercion as the global GetCVarBool.
+// C_CVar.GetCVar(name) — the value, or nil.
+int __cdecl Script_GetCVar(void *L) {
+    CVar::Handle cvar = Arg(L, "Usage: local value = C_CVar.GetCVar(name)");
+    if (cvar == nullptr) {
+        Game::Lua::PushNil(L);
+        return 1;
+    }
+    Game::Lua::PushString(L, CVar::Value(cvar));
+    return 1;
+}
+
+// C_CVar.SetCVar(name [, value, scriptCVar]) — true, or nothing when refused.
+// A nil value sets "0", as the global SetCVar does. With `scriptCVar`, fires
+// CVAR_UPDATE(scriptCVar, value).
+int __cdecl Script_SetCVar(void *L) {
+    CVar::Handle cvar = Arg(L, "Usage: local success = C_CVar.SetCVar(name [, value, scriptCVar])");
+    if (cvar == nullptr || CVar::IsReadOnly(cvar) || CVar::IsBlocked(cvar))
+        return 0;
+    const char *value = Game::Lua::IsString(L, 2) ? Game::Lua::ToString(L, 2) : "0";
+    CVar::Set(cvar, value, true);
+    if (Game::Lua::IsString(L, 3))
+        Event::Custom::Fire(Event::Custom::Lookup("CVAR_UPDATE"), "%s%s",
+                            Game::Lua::ToString(L, 3), value);
+    Game::Lua::PushBool(L, true);
+    return 1;
+}
+
+// C_CVar.GetCVarDefault(name) — the default value, or nothing.
+int __cdecl Script_GetCVarDefault(void *L) {
+    CVar::Handle cvar = Arg(L, "Usage: local defaultValue = C_CVar.GetCVarDefault(name)");
+    if (cvar == nullptr)
+        return 0;
+    Game::Lua::PushString(L, CVar::Default(cvar));
+    return 1;
+}
+
+// C_CVar.GetCVarBool(name) — the value as a boolean, or nil. Same coercion as
+// the global GetCVarBool.
 int __cdecl Script_GetCVarBool(void *L) {
-    if (!Game::Lua::IsString(L, 1))
-        return Game::Lua::Error(L, "Usage: C_CVar.GetCVarBool(\"cvar\")");
-    CVar::Handle cvar = CVar::Find(Game::Lua::ToString(L, 1));
+    CVar::Handle cvar = Arg(L, "Usage: local value = C_CVar.GetCVarBool(name)");
     if (cvar == nullptr) {
         Game::Lua::PushNil(L);
         return 1;
@@ -55,25 +95,22 @@ int __cdecl Script_GetCVarBool(void *L) {
 }
 
 // C_CVar.GetCVarInfo(name) — value, defaultValue, isStoredServerAccount,
-// isStoredServerCharacter, isLockedFromUser, isSecure, isReadOnly; nil for a
-// name that isn't a cvar. Every flag but isLockedFromUser is the client's
-// own; no flag locks a cvar from the user.
+// isStoredServerCharacter, isLockedFromUser, isSecure, isReadOnly; nothing for
+// a cvar that doesn't exist. Each flag is the cvar's own bit.
 int __cdecl Script_GetCVarInfo(void *L) {
-    if (!Game::Lua::IsString(L, 1))
-        return Game::Lua::Error(L, "Usage: C_CVar.GetCVarInfo(\"cvar\")");
-    CVar::Handle cvar = CVar::Find(Game::Lua::ToString(L, 1));
-    if (cvar == nullptr) {
-        Game::Lua::PushNil(L);
-        return 1;
-    }
+    CVar::Handle cvar = Arg(L,
+        "Usage: local value, defaultValue, isStoredServerAccount, isStoredServerCharacter, "
+        "isLockedFromUser, isSecure, isReadOnly = C_CVar.GetCVarInfo(name)");
+    if (cvar == nullptr)
+        return 0;
     const uint32_t flags = CVar::Flags(cvar);
     Game::Lua::PushString(L, CVar::Value(cvar));
     Game::Lua::PushString(L, CVar::Default(cvar));
     Game::Lua::PushBool(L, (flags & Offsets::CVAR_FLAG_ACCOUNT) != 0);
     Game::Lua::PushBool(L, (flags & Offsets::CVAR_FLAG_CHARACTER) != 0);
-    Game::Lua::PushBool(L, false);
+    Game::Lua::PushBool(L, (flags & Offsets::CVAR_FLAG_LOCKED_FROM_USER) != 0);
     Game::Lua::PushBool(L, (flags & Offsets::CVAR_FLAG_PROTECTED) != 0);
-    Game::Lua::PushBool(L, CVar::IsReadOnly(cvar));
+    Game::Lua::PushBool(L, (flags & Offsets::CVAR_FLAG_READ_ONLY) != 0);
     return 7;
 }
 
@@ -94,6 +131,9 @@ int __cdecl Script_AreCVarsLoaded(void *L) {
 }
 
 void RegisterNative() {
+    Game::Lua::RegisterTableFunction("C_CVar", "GetCVar", &Script_GetCVar);
+    Game::Lua::RegisterTableFunction("C_CVar", "SetCVar", &Script_SetCVar);
+    Game::Lua::RegisterTableFunction("C_CVar", "GetCVarDefault", &Script_GetCVarDefault);
     Game::Lua::RegisterTableFunction("C_CVar", "GetCVarBool", &Script_GetCVarBool);
     Game::Lua::RegisterTableFunction("C_CVar", "GetCVarInfo", &Script_GetCVarInfo);
     Game::Lua::RegisterTableFunction("C_CVar", "DoesCVarExist", &Script_DoesCVarExist);
@@ -102,26 +142,13 @@ void RegisterNative() {
 
 void RegisterLuaFunctions() {
     RegisterNative();
-    Game::Lua::RegisterTableFunction("C_CVar", "GetCVar", Engine(Offsets::FUN_SCRIPT_GET_CVAR));
-    Game::Lua::RegisterTableFunction("C_CVar", "SetCVar", Engine(Offsets::FUN_SCRIPT_SET_CVAR));
-    Game::Lua::RegisterTableFunction("C_CVar", "GetCVarDefault",
-                                     Engine(Offsets::FUN_SCRIPT_GET_CVAR_DEFAULT));
     Game::Lua::RegisterTableFunction("C_CVar", "RegisterCVar",
-                                     Engine(Offsets::FUN_SCRIPT_REGISTER_CVAR));
-}
-
-void RegisterGlueFunctions() {
-    RegisterNative();
-    Game::Lua::RegisterTableFunction("C_CVar", "GetCVar",
-                                     Engine(Offsets::FUN_GLUE_SCRIPT_GET_CVAR));
-    Game::Lua::RegisterTableFunction("C_CVar", "SetCVar",
-                                     Engine(Offsets::FUN_GLUE_SCRIPT_SET_CVAR));
-    Game::Lua::RegisterTableFunction("C_CVar", "GetCVarDefault",
-                                     Engine(Offsets::FUN_GLUE_SCRIPT_GET_CVAR_DEFAULT));
+                                     reinterpret_cast<Game::Lua::CFunction>(
+                                         Offsets::FUN_SCRIPT_REGISTER_CVAR));
 }
 
 const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};
-const Game::GlueModuleAutoRegister _glueAutoreg{&RegisterGlueFunctions};
+const Game::GlueModuleAutoRegister _glueAutoreg{&RegisterNative};
 
 } // namespace
 

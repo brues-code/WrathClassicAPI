@@ -11,8 +11,8 @@
 // You should have received a copy of the GNU General Public License along with
 // WrathClassicAPI. If not, see <https://www.gnu.org/licenses/>.
 
-// `CURSOR_CHANGED` — fires when what the cursor holds changes, carrying the
-// old and new cursor types:
+// `CURSOR_CHANGED` — fires when the type of what the cursor holds changes,
+// carrying the old and new cursor types:
 //
 //   CURSOR_CHANGED: isDefault, newCursorType, oldCursorType, oldCursorVirtualID
 //
@@ -57,7 +57,7 @@ const Game::Lua::EnumIntegerEntry kCursorTypeEntries[] = {
     {"Flyout", 14},        {"VoidItem", 15},
     {"BattlePet", 16},     {"Mount", 17},
     {"Toy", 18},           {"ConduitCollectionItem", 19},
-    {"PerksProgramVendorItem", 20},
+    {"PerksProgramVendorItem", 20}, {"Outfit", 21},
 };
 
 constexpr int UI_DEFAULT = 0;
@@ -153,7 +153,7 @@ State Decode(const Raw &raw) {
     }
 }
 
-// The cursor as of the last event we fired. Deliberately NOT reset on
+// The cursor as of the last frame. Deliberately NOT reset on
 // /reload: the engine's cursor globals outlive the reload, so a cursor
 // still holding something reports its real previous type rather than a
 // phantom change back from Default.
@@ -166,9 +166,13 @@ void OnTick() {
         return; // cursor untouched this frame — the common case
     g_lastRaw = raw;
 
+    // A swap within one type (item A for item B) keeps the type: no event,
+    // but the held content's ID still moves on.
     const State now = Decode(raw);
     const State previous = g_lastState;
     g_lastState = now;
+    if (now.uiType == previous.uiType)
+        return;
 
     Event::Custom::Fire(Event::Custom::Lookup(kCursorChanged), "%b%d%d%u",
                         now.uiType == UI_DEFAULT ? 1 : 0, now.uiType, previous.uiType,

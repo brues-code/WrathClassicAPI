@@ -21,13 +21,16 @@
 // write fires the change callback and marks the config for saving, exactly as
 // SetCVar does.
 //
-// The index is 1-based. The writer refuses a bit whose character wouldn't
-// fit in a cvar's 255 (bit i sits in character i / 6 + 1, which needs a
-// terminator after it), which caps it at kMaxIndex.
+// The index is 1-based: Lua index i is the array's bit i - 1, so
+// `lfdSelectedDungeons` holds dungeon N at index N + 1. The writer refuses a
+// bit whose character wouldn't fit in a cvar's 255 (bit b sits in character
+// b / 6 + 1, which needs a terminator after it), which caps the index at
+// kMaxIndex.
 
 #include "Game.h"
 #include "Offsets.h"
 #include "cvar/CVar.h"
+#include "event/Custom.h"
 
 #include <cstdint>
 
@@ -35,7 +38,7 @@ namespace CVar::Bitfield {
 
 namespace {
 
-constexpr int kMaxIndex = 6 * 254 - 1;
+constexpr int kMaxIndex = 6 * 254;
 
 struct ArrayWrapper {
     CVar::Handle cvar;
@@ -55,50 +58,56 @@ ArrayWrapper Wrap(CVar::Handle cvar) {
     return wrapper;
 }
 
-// The cvar and a valid index from args 1 and 2, or nullptr.
+// The cvar named by arg 1 and the 1-based index at arg 2, raising `usage`
+// when either is missing or the index is below 1. nullptr for a cvar that
+// doesn't exist or is hidden.
 CVar::Handle Resolve(void *L, const char *usage, int *index) {
-    if (!Game::Lua::IsString(L, 1) || Game::Lua::Type(L, 2) != Game::Lua::TYPE_NUMBER) {
-        Game::Lua::Error(L, usage);
+    if (!Game::Lua::IsString(L, 1) || Game::Lua::Type(L, 2) != Game::Lua::TYPE_NUMBER ||
+        Game::Lua::ToNumber(L, 2) < 1) {
+        Game::Lua::ArgError(L, 1, usage);
         return nullptr;
     }
     *index = static_cast<int>(Game::Lua::ToNumber(L, 2));
-    if (*index < 1 || *index > kMaxIndex)
-        return nullptr;
     return CVar::Find(Game::Lua::ToString(L, 1));
 }
 
-// C_CVar.GetCVarBitfield(name, index) — the bit, or nil for a name that
-// isn't a cvar or an index out of range.
+// C_CVar.GetCVarBitfield(name, index) — the bit; false past the last bit a
+// cvar can hold, nil for a cvar that doesn't exist.
 int __cdecl Script_GetCVarBitfield(void *L) {
     int index = 0;
-    CVar::Handle cvar = Resolve(L, "Usage: C_CVar.GetCVarBitfield(\"cvar\", index)", &index);
+    CVar::Handle cvar = Resolve(L, "Usage: local value = C_CVar.GetCVarBitfield(name, index)", &index);
     if (cvar == nullptr) {
         Game::Lua::PushNil(L);
         return 1;
     }
-    const ArrayWrapper wrapper = Wrap(cvar);
-    const bool bit = reinterpret_cast<ArrayGet_t>(Offsets::FUN_CVAR_ARRAY_GET)(
-        &wrapper, static_cast<uint32_t>(index));
+    bool bit = false;
+    if (index <= kMaxIndex) {
+        const ArrayWrapper wrapper = Wrap(cvar);
+        bit = reinterpret_cast<ArrayGet_t>(Offsets::FUN_CVAR_ARRAY_GET)(
+            &wrapper, static_cast<uint32_t>(index - 1));
+    }
     Game::Lua::PushBool(L, bit);
     return 1;
 }
 
-// C_CVar.SetCVarBitfield(name, index, value) — whether the bit was written.
-// False for an unknown cvar, an index out of range, and a cvar SetCVar
-// would refuse.
+// C_CVar.SetCVarBitfield(name, index, value [, scriptCVar]) — true, or nothing
+// for a cvar that doesn't exist, an index out of range, or a cvar SetCVar
+// would refuse. With `scriptCVar`, fires CVAR_UPDATE(scriptCVar, newValue).
 int __cdecl Script_SetCVarBitfield(void *L) {
     int index = 0;
-    CVar::Handle cvar =
-        Resolve(L, "Usage: C_CVar.SetCVarBitfield(\"cvar\", index, value)", &index);
-    if (cvar == nullptr || CVar::IsReadOnly(cvar) || CVar::IsBlocked(cvar)) {
-        Game::Lua::PushBool(L, false);
-        return 1;
-    }
+    CVar::Handle cvar = Resolve(
+        L, "Usage: local success = C_CVar.SetCVarBitfield(name, index, value [, scriptCVar])", &index);
+    if (cvar == nullptr || index > kMaxIndex || CVar::IsReadOnly(cvar) || CVar::IsBlocked(cvar))
+        return 0;
     const bool value = Game::Lua::ToBoolean(L, 3) != 0;
     ArrayWrapper wrapper = Wrap(cvar);
-    const bool ok = reinterpret_cast<ArraySet_t>(Offsets::FUN_CVAR_ARRAY_SET)(
-        &wrapper, static_cast<uint32_t>(index), value);
-    Game::Lua::PushBool(L, ok);
+    if (!reinterpret_cast<ArraySet_t>(Offsets::FUN_CVAR_ARRAY_SET)(
+            &wrapper, static_cast<uint32_t>(index - 1), value))
+        return 0;
+    if (Game::Lua::IsString(L, 4))
+        Event::Custom::Fire(Event::Custom::Lookup("CVAR_UPDATE"), "%s%s",
+                            Game::Lua::ToString(L, 4), CVar::Value(cvar));
+    Game::Lua::PushBool(L, true);
     return 1;
 }
 

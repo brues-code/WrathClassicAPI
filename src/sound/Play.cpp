@@ -18,9 +18,9 @@
 //
 // The stock PlaySound already plays a SoundKitID or a kit name through
 // SI2::PlayUISound, but returns nothing. Every form here goes through
-// SI2::PlaySoundKit with PlayUISound's settings (UI priority, no reverb, no
-// second copy of a kit while one plays), which also hands back the started
-// sound's id. That id is the handle: SESound ids come from a counter that only
+// SI2::PlaySoundKit with PlayUISound's settings (UI priority, no reverb),
+// which also hands back the started sound's id. A kit starts a second copy
+// over one already playing unless the caller passes forceNoDuplicates. That id is the handle: SESound ids come from a counter that only
 // goes up, so a handle never names a later sound. A live handle is looked up
 // with SE2::GetSoundFromID, which returns null once the sound is released.
 //
@@ -120,10 +120,12 @@ const Game::ReloadAutoRegister _reload{&PrepareForReload};
 struct PlayOptions {
     int group = Offsets::SOUND_GROUP_SFX;
     float volumeScale = 1.0f;
+    bool forceNoDuplicates = false;
     bool runFinishCallback = false;
 };
 
-// Starts `soundKitID` and pushes `willPlay, soundHandle`.
+// Starts `soundKitID` and pushes `willPlay, soundHandle`, or nothing when it
+// didn't start.
 int Play(void *L, int soundKitID, const PlayOptions &opts) {
     uint32_t id = 0;
     int result = -1;
@@ -133,21 +135,19 @@ int Play(void *L, int soundKitID, const PlayOptions &opts) {
         Write<int32_t>(props, Offsets::OFF_SOUND_KIT_PROPS_GROUP, opts.group);
         Write<float>(props, Offsets::OFF_SOUND_KIT_PROPS_VOLUME_SCALE, opts.volumeScale);
         Write<int32_t>(props, Offsets::OFF_SOUND_KIT_PROPS_PRIORITY, Offsets::SOUND_UI_PRIORITY);
-        Write<int32_t>(props, Offsets::OFF_SOUND_KIT_PROPS_SUPPRESSOR_MODE,
-                       Offsets::SOUND_SUPPRESSOR_NO_DUPLICATES);
+        if (opts.forceNoDuplicates)
+            Write<int32_t>(props, Offsets::OFF_SOUND_KIT_PROPS_SUPPRESSOR_MODE,
+                           Offsets::SOUND_SUPPRESSOR_NO_DUPLICATES);
         Write<int32_t>(props, Offsets::OFF_SOUND_KIT_PROPS_REVERB, 0);
         result = reinterpret_cast<PlaySoundKit_t>(Offsets::FUN_SI2_PLAY_SOUND_KIT)(
             soundKitID, nullptr, nullptr, props, 0, &id, 1, 0);
     }
-    const bool started = result == 0 && id != 0;
-    if (started && opts.runFinishCallback)
+    if (result != 0 || id == 0)
+        return 0;
+    if (opts.runFinishCallback)
         g_tracked.push_back(id);
-
-    Game::Lua::PushBool(L, started);
-    if (started)
-        Game::Lua::PushNumber(L, static_cast<double>(id));
-    else
-        Game::Lua::PushNil(L);
+    Game::Lua::PushBool(L, true);
+    Game::Lua::PushNumber(L, static_cast<double>(id));
     return 2;
 }
 
@@ -171,8 +171,8 @@ int GroupForChannel(void *L, int idx) {
 //           [, runFinishCallback]]]) -> willPlay, soundHandle
 //
 // Keys on the Lua type: a number is a SoundKitID, a string is a kit name
-// ("igMainMenuOpen"). forceNoDuplicates is accepted and ignored: a kit never
-// starts a second copy while one plays, as with the stock PlaySound.
+// ("igMainMenuOpen"). With forceNoDuplicates, a kit already playing doesn't
+// start a second copy.
 int PlayFromArgs(void *L, const char *usage) {
     int soundKitID = 0;
     if (Game::Lua::Type(L, 1) == Game::Lua::TYPE_NUMBER)
@@ -185,6 +185,7 @@ int PlayFromArgs(void *L, const char *usage) {
 
     PlayOptions opts;
     opts.group = GroupForChannel(L, 2);
+    opts.forceNoDuplicates = Game::Lua::ToBoolean(L, 3) != 0;
     opts.runFinishCallback = Game::Lua::ToBoolean(L, 4) != 0;
     return Play(L, soundKitID, opts);
 }
@@ -201,8 +202,8 @@ int __cdecl Script_C_Sound_PlaySound(void *L) {
 
 // C_Sound.PlaySoundWithOptions(params) -> success, soundHandle
 //
-// Honors soundKitID, volumeOverride (a scale on the kit's own volume) and
-// runFinishCallback; accepts and ignores uiSoundSubType, forceNoDuplicates
+// Honors soundKitID, volumeOverride (a scale on the kit's own volume),
+// forceNoDuplicates and runFinishCallback; accepts and ignores uiSoundSubType
 // and overridePriority.
 int __cdecl Script_PlaySoundWithOptions(void *L) {
     if (Game::Lua::Type(L, 1) != Game::Lua::TYPE_TABLE)
@@ -215,12 +216,15 @@ int __cdecl Script_PlaySoundWithOptions(void *L) {
     Game::Lua::GetField(L, 1, "volumeOverride");
     const bool hasVolume = Game::Lua::Type(L, -1) == Game::Lua::TYPE_NUMBER;
     const double volume = hasVolume ? Game::Lua::ToNumber(L, -1) : 1.0;
+    Game::Lua::GetField(L, 1, "forceNoDuplicates");
+    const bool forceNoDuplicates = Game::Lua::ToBoolean(L, -1) != 0;
     Game::Lua::GetField(L, 1, "runFinishCallback");
     const bool runFinishCallback = Game::Lua::ToBoolean(L, -1) != 0;
     Game::Lua::SetTop(L, 1);
 
     PlayOptions opts;
     opts.volumeScale = volume < 0.0 ? 0.0f : static_cast<float>(volume);
+    opts.forceNoDuplicates = forceNoDuplicates;
     opts.runFinishCallback = runFinishCallback;
     return Play(L, soundKitID, opts);
 }
@@ -238,19 +242,16 @@ int __cdecl Script_IsPlaying(void *L) {
     return 1;
 }
 
-// C_Sound.GetSoundScaledVolume(soundHandle) -> volume, or nil once released
+// C_Sound.GetSoundScaledVolume(soundHandle) -> volume, 0 once released
 int __cdecl Script_GetSoundScaledVolume(void *L) {
     float volume = 0.0f;
-    const bool alive = WithSound(HandleArg(L), [&](void *sound) {
+    WithSound(HandleArg(L), [&](void *sound) {
         void *internal = *static_cast<void **>(sound);
         if (internal != nullptr)
             volume = reinterpret_cast<GetScaledVolume_t>(
                 Offsets::FUN_SESOUND_INTERNAL_GET_SCALED_VOLUME)(internal);
     });
-    if (alive)
-        Game::Lua::PushNumber(L, static_cast<double>(volume));
-    else
-        Game::Lua::PushNil(L);
+    Game::Lua::PushNumber(L, static_cast<double>(volume));
     return 1;
 }
 

@@ -52,7 +52,7 @@ const char **ValueSlot(Handle cvar) {
 }
 
 bool IsReadOnly(Handle cvar) {
-    return (Flags(cvar) & (Offsets::CVAR_FLAG_READ_ONLY | Offsets::CVAR_FLAG_READ_ONLY_2)) != 0;
+    return (Flags(cvar) & (Offsets::CVAR_FLAG_READ_ONLY | Offsets::CVAR_FLAG_LOCKED_FROM_USER)) != 0;
 }
 
 bool IsBlocked(Handle cvar) {

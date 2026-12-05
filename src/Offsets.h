@@ -424,7 +424,7 @@ enum Offsets {
     CVAR_FLAG_ACCOUNT = 0x10,    // saved with the account's server-stored config
     CVAR_FLAG_CHARACTER = 0x20,  // saved with the character's
     CVAR_FLAG_HIDDEN = 0x40,     // every Lua getter treats it as missing
-    CVAR_FLAG_READ_ONLY_2 = 0x100,
+    CVAR_FLAG_LOCKED_FROM_USER = 0x100, // CONSOLE_READ_ONLY: SetCVar refuses it too
     // `CVar *__cdecl CVar::LookupRegistered(const char *name)` — the lookup
     // every Lua cvar function makes; null for a name Lua can't see.
     FUN_CVAR_LOOKUP_REGISTERED = 0x00767460,
@@ -462,16 +462,8 @@ enum Offsets {
     OFF_SIMPLE_TOP_MOUSE_POSITION = 0x1224,
     VAR_DDC_HEIGHT_SCALE = 0x00AC0CB8,
     OFF_SIMPLE_TOP_ALLOW_PROTECTED = 0x124C,
-    // The engine's own Lua cvar functions, registered again under C_CVar.
-    // In-game and glue each have their own (glue's GetCVar raises for an
-    // unknown name; in-game's returns nil).
-    FUN_SCRIPT_GET_CVAR = 0x00510040,
-    FUN_SCRIPT_SET_CVAR = 0x00514C10,
-    FUN_SCRIPT_GET_CVAR_DEFAULT = 0x00510150,
+    // The engine's in-game RegisterCVar, registered again as C_CVar.RegisterCVar.
     FUN_SCRIPT_REGISTER_CVAR = 0x0050FF30,
-    FUN_GLUE_SCRIPT_GET_CVAR = 0x004DDD10,
-    FUN_GLUE_SCRIPT_SET_CVAR = 0x004DCE70,
-    FUN_GLUE_SCRIPT_GET_CVAR_DEFAULT = 0x004DDE10,
 
     // --- Group membership (src/group/Info.cpp) ---
     //
