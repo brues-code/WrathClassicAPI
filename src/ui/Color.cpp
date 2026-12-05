@@ -20,20 +20,14 @@
 // provided snapshot (BC Classic 2.5.5 build 67323) and register the
 // function ourselves.
 //
-// Each returned row is `{ baseTag = "FOO_COLOR", color = {r,g,b,a} }`
-// where the inner color is a plain Lua table (not a `ColorMixin`).
-// ClassicAPI's same function tries to wrap via `CreateColor` if the
-// addon-side has already defined it; we don't bother here because:
-//   (a) consumers always re-wrap via `CreateColor(r,g,b,a)` anyway —
-//       the modern `Color.lua` loop does this on every row regardless
-//       of whether the inner value came in as a Mixin;
-//   (b) skipping the `CreateColor` call removes the dependency on a
-//       `lua_pcall` binding (would otherwise need a new offset).
-// `/dump C_UIColor.GetColors()[1].color` shows `{r=, g=, b=, a=}`
-// instead of a ColorMixin — a cosmetic difference only.
+// Each returned row is `{ baseTag = "FOO_COLOR", color = ColorMixin }`, as
+// 3.80 builds it (0x140E122B0): `color` carries r, g, b, a and ColorMixin's
+// methods, once ColorMixin exists (the addon's Color.lua defines it before it
+// calls this).
 
 #include "ColorData.h"
 #include "Game.h"
+#include "baselib/Mixin.h"
 
 #include <cstdint>
 
@@ -55,9 +49,14 @@ RGBA Decode(int32_t argb) {
     };
 }
 
-// Pushes a plain `{r=, g=, b=, a=}` table on top of the stack.
-void PushPlainColor(void *L, const RGBA &c) {
+// Pushes a `{r=, g=, b=, a=}` table carrying ColorMixin's methods.
+void PushColor(void *L, const RGBA &c) {
     Game::Lua::NewTable(L);
+    const int color = Game::Lua::GetTop(L);
+    Game::Lua::GetGlobal(L, "ColorMixin");
+    if (Game::Lua::Type(L, -1) == Game::Lua::TYPE_TABLE)
+        BaseLib::Mixin::Into(L, color, color + 1);
+    Game::Lua::SetTop(L, color);
     Game::Lua::SetFieldNumber(L, "r", c.r);
     Game::Lua::SetFieldNumber(L, "g", c.g);
     Game::Lua::SetFieldNumber(L, "b", c.b);
@@ -77,7 +76,7 @@ int __cdecl Script_GetColors(void *L) {
 
         Game::Lua::SetFieldString(L, "baseTag", entry.baseTag);
 
-        PushPlainColor(L, c);             // stack: [outer, inner, color]
+        PushColor(L, c);             // stack: [outer, inner, color]
         Game::Lua::SetField(L, -2, "color"); // inner.color = color; pops color.
 
         // outer[i+1] = inner. lua_rawseti would be ideal but we don't

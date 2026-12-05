@@ -17,17 +17,18 @@
 //
 // Conventions (as the modern ColorMixin in Color.lua expects them):
 //   - HSV/HSL hue is in DEGREES, [0, 360); saturation / value / lightness are
-//     [0, 1]. Achromatic (gray) inputs yield hue = -1 (a sentinel, not 0).
-//   - GenerateTextColorCode(color) returns the BARE 8-hex string "AARRGGBB"
-//     (e.g. red -> "ffff0000"), alpha forced to ff (the arg type is colorRGB,
-//     no alpha channel).
+//     [0, 1]. RGB->HSV gives hue = -1 for a gray (black is -1, 0, 0).
+//   - GenerateTextColorCode(color) returns the BARE 8-hex string "ffRRGGBB"
+//     (e.g. red -> "ffff0000"): alpha is always ff.
 //   - WrapTextInColorCode(text, code) returns "|c" .. code .. text .. "|r".
 //   - WrapTextInColor(text, color) = WrapTextInColorCode(text,
 //     GenerateTextColorCode(color)) -> "|cffff0000Hi|r".
 //
-// The color arg is a table read by raw r/g/b fields (ColorMixin-shaped); an
-// optional a field is honored (default 1.0) though the colorRGB type omits it —
-// for the documented no-alpha case both give ff.
+// As 3.80 reads them (0x140B0EF20 colorRGB, 0x140BC9570 RGB, 0x140BC91B0
+// HSV): a color is a table with numeric r, g and b (any alpha is ignored);
+// the unpacked forms are three numbers. Every component is clamped, hue to
+// [0, 360] and the rest to [0, 1], so a hue of -1 reads as 0. A missing or
+// non-numeric one raises the usage error.
 
 #include "Game.h"
 
@@ -77,13 +78,11 @@ void RgbToHsv(double r, double g, double b, double &h, double &s, double &v) {
 }
 
 void HsvToRgb(double h, double s, double v, double &r, double &g, double &b) {
-    if (s <= 0.0 || h < 0.0) { // achromatic (incl. the -1 sentinel)
+    if (s <= 0.0) { // achromatic
         r = g = b = v;
         return;
     }
-    h = std::fmod(h, 360.0);
-    if (h < 0.0)
-        h += 360.0;
+    h = std::fmod(h, 360.0); // 360 is 0
     const double hh = h / 60.0;
     const int i = static_cast<int>(std::floor(hh));
     const double f = hh - i;
@@ -101,7 +100,7 @@ void HsvToRgb(double h, double s, double v, double &r, double &g, double &b) {
 }
 
 void HsvToHsl(double h, double sv, double v, double &ho, double &sl, double &l) {
-    ho = h; // hue (incl. -1) passes through unchanged
+    ho = h; // hue passes through unchanged
     l = v * (1.0 - sv / 2.0);
     sl = (l <= 0.0 || l >= 1.0) ? 0.0 : (v - l) / MinLuma(l);
 }
@@ -113,13 +112,11 @@ void HslToHsv(double h, double sl, double l, double &ho, double &sv, double &v) 
 }
 
 void HslToRgb(double h, double s, double l, double &r, double &g, double &b) {
-    if (s <= 0.0 || h < 0.0) { // achromatic
+    if (s <= 0.0) { // achromatic
         r = g = b = l;
         return;
     }
-    h = std::fmod(h, 360.0);
-    if (h < 0.0)
-        h += 360.0;
+    h = std::fmod(h, 360.0); // 360 is 0
     const double c = (1.0 - std::fabs(2.0 * l - 1.0)) * s;
     const double hh = h / 60.0;
     const double x = c * (1.0 - std::fabs(std::fmod(hh, 2.0) - 1.0));
@@ -140,125 +137,107 @@ void HslToRgb(double h, double s, double l, double &r, double &g, double &b) {
 
 // --- Lua glue ----------------------------------------------------------
 
-// Read arg `n` as a number, or raise the usage error.
-double Arg(void *L, int n, const char *usage) {
-    if (!Game::Lua::IsNumber(L, n)) {
-        Game::Lua::Error(L, "%s", usage);
-        return 0.0; // unreachable
+double Clamp(double v, double hi) { return v < 0.0 ? 0.0 : (v > hi ? hi : v); }
+
+// Three unpacked components at args 1..3, the first clamped to [0, `firstMax`]
+// and the others to [0, 1]; raises `usage` unless all three are numbers.
+void Args3(void *L, const char *usage, double firstMax, double &x, double &y, double &z) {
+    for (int i = 1; i <= 3; ++i) {
+        if (!Game::Lua::IsNumber(L, i))
+            Game::Lua::ArgError(L, i, usage);
     }
-    return Game::Lua::ToNumber(L, n);
+    x = Clamp(Game::Lua::ToNumber(L, 1), firstMax);
+    y = Clamp(Game::Lua::ToNumber(L, 2), 1.0);
+    z = Clamp(Game::Lua::ToNumber(L, 3), 1.0);
 }
 
-// Read a numeric field from the color table at (absolute, positive) index
-// `idx`. Raw access — ColorMixin stores r/g/b/a as direct keys.
-double ColorField(void *L, int idx, const char *key, double dflt) {
-    Game::Lua::PushString(L, key);
-    Game::Lua::RawGet(L, idx);
-    const double v = Game::Lua::IsNumber(L, -1) ? Game::Lua::ToNumber(L, -1) : dflt;
-    Game::Lua::SetTop(L, -2); // pop the value
-    return v;
+int Push3(void *L, double x, double y, double z) {
+    Game::Lua::PushNumber(L, x);
+    Game::Lua::PushNumber(L, y);
+    Game::Lua::PushNumber(L, z);
+    return 3;
 }
 
-// "AARRGGBB" from a color table at `idx`, alpha default ff.
-std::string HexFromColor(void *L, int idx) {
-    const int a = ToByte(ColorField(L, idx, "a", 1.0));
-    const int r = ToByte(ColorField(L, idx, "r", 0.0));
-    const int g = ToByte(ColorField(L, idx, "g", 0.0));
-    const int b = ToByte(ColorField(L, idx, "b", 0.0));
+// "ffRRGGBB" for the color table at `idx`; raises `usage` unless it is a
+// table with numeric r, g and b.
+std::string HexFromColor(void *L, int idx, const char *usage) {
+    if (Game::Lua::Type(L, idx) != Game::Lua::TYPE_TABLE)
+        Game::Lua::ArgError(L, idx, usage);
+    int rgb[3];
+    const char *keys[3] = {"r", "g", "b"};
+    for (int i = 0; i < 3; ++i) {
+        Game::Lua::GetField(L, idx, keys[i]);
+        if (!Game::Lua::IsNumber(L, -1))
+            Game::Lua::ArgError(L, idx, usage);
+        rgb[i] = ToByte(Game::Lua::ToNumber(L, -1));
+        Game::Lua::SetTop(L, -2);
+    }
     char buf[9];
-    std::snprintf(buf, sizeof(buf), "%02x%02x%02x%02x", a, r, g, b);
+    std::snprintf(buf, sizeof(buf), "ff%02x%02x%02x", rgb[0], rgb[1], rgb[2]);
     return std::string(buf, 8);
 }
 
 int __cdecl Script_ConvertRGBToHSV(void *L) {
-    const double r = Arg(L, 1, "Usage: C_ColorUtil.ConvertRGBToHSV(r, g, b)");
-    const double g = Arg(L, 2, "Usage: C_ColorUtil.ConvertRGBToHSV(r, g, b)");
-    const double b = Arg(L, 3, "Usage: C_ColorUtil.ConvertRGBToHSV(r, g, b)");
-    double h, s, v;
+    double r, g, b, h, s, v;
+    Args3(L, "Usage: local h, s, v = C_ColorUtil.ConvertRGBToHSV(rgb)", 1.0, r, g, b);
     RgbToHsv(r, g, b, h, s, v);
-    Game::Lua::PushNumber(L, h);
-    Game::Lua::PushNumber(L, s);
-    Game::Lua::PushNumber(L, v);
-    return 3;
+    return Push3(L, h, s, v);
 }
 
 int __cdecl Script_ConvertHSVToRGB(void *L) {
-    const double h = Arg(L, 1, "Usage: C_ColorUtil.ConvertHSVToRGB(h, s, v)");
-    const double s = Arg(L, 2, "Usage: C_ColorUtil.ConvertHSVToRGB(h, s, v)");
-    const double v = Arg(L, 3, "Usage: C_ColorUtil.ConvertHSVToRGB(h, s, v)");
-    double r, g, b;
+    double h, s, v, r, g, b;
+    Args3(L, "Usage: local r, g, b = C_ColorUtil.ConvertHSVToRGB(hsv)", 360.0, h, s, v);
     HsvToRgb(h, s, v, r, g, b);
-    Game::Lua::PushNumber(L, r);
-    Game::Lua::PushNumber(L, g);
-    Game::Lua::PushNumber(L, b);
-    return 3;
+    return Push3(L, r, g, b);
 }
 
 int __cdecl Script_ConvertHSVToHSL(void *L) {
-    const double h = Arg(L, 1, "Usage: C_ColorUtil.ConvertHSVToHSL(h, s, v)");
-    const double s = Arg(L, 2, "Usage: C_ColorUtil.ConvertHSVToHSL(h, s, v)");
-    const double v = Arg(L, 3, "Usage: C_ColorUtil.ConvertHSVToHSL(h, s, v)");
-    double ho, sl, l;
+    double h, s, v, ho, sl, l;
+    Args3(L, "Usage: local h, s, l = C_ColorUtil.ConvertHSVToHSL(hsv)", 360.0, h, s, v);
     HsvToHsl(h, s, v, ho, sl, l);
-    Game::Lua::PushNumber(L, ho);
-    Game::Lua::PushNumber(L, sl);
-    Game::Lua::PushNumber(L, l);
-    return 3;
+    return Push3(L, ho, sl, l);
 }
 
 int __cdecl Script_ConvertHSLToHSV(void *L) {
-    const double h = Arg(L, 1, "Usage: C_ColorUtil.ConvertHSLToHSV(h, s, l)");
-    const double s = Arg(L, 2, "Usage: C_ColorUtil.ConvertHSLToHSV(h, s, l)");
-    const double l = Arg(L, 3, "Usage: C_ColorUtil.ConvertHSLToHSV(h, s, l)");
-    double ho, sv, v;
+    double h, s, l, ho, sv, v;
+    Args3(L, "Usage: local h, s, v = C_ColorUtil.ConvertHSLToHSV(hsl)", 360.0, h, s, l);
     HslToHsv(h, s, l, ho, sv, v);
-    Game::Lua::PushNumber(L, ho);
-    Game::Lua::PushNumber(L, sv);
-    Game::Lua::PushNumber(L, v);
-    return 3;
+    return Push3(L, ho, sv, v);
 }
 
+// A WrathClassicAPI addition, read like the others.
 int __cdecl Script_ConvertHSLToRGB(void *L) {
-    const double h = Arg(L, 1, "Usage: C_ColorUtil.ConvertHSLToRGB(h, s, l)");
-    const double s = Arg(L, 2, "Usage: C_ColorUtil.ConvertHSLToRGB(h, s, l)");
-    const double l = Arg(L, 3, "Usage: C_ColorUtil.ConvertHSLToRGB(h, s, l)");
-    double r, g, b;
+    double h, s, l, r, g, b;
+    Args3(L, "Usage: local r, g, b = C_ColorUtil.ConvertHSLToRGB(hsl)", 360.0, h, s, l);
     HslToRgb(h, s, l, r, g, b);
-    Game::Lua::PushNumber(L, r);
-    Game::Lua::PushNumber(L, g);
-    Game::Lua::PushNumber(L, b);
-    return 3;
+    return Push3(L, r, g, b);
 }
 
 int __cdecl Script_GenerateTextColorCode(void *L) {
-    if (Game::Lua::Type(L, 1) != Game::Lua::TYPE_TABLE) {
-        Game::Lua::Error(L, "Usage: C_ColorUtil.GenerateTextColorCode(color)");
-        return 0; // unreachable
-    }
-    const std::string hex = HexFromColor(L, 1);
+    const std::string hex =
+        HexFromColor(L, 1, "Usage: local textColorCode = C_ColorUtil.GenerateTextColorCode(color)");
     Game::Lua::PushString(L, hex.c_str());
     return 1;
 }
 
 int __cdecl Script_WrapTextInColor(void *L) {
-    const char *text = Game::Lua::ToString(L, 1);
-    if (text == nullptr || Game::Lua::Type(L, 2) != Game::Lua::TYPE_TABLE) {
-        Game::Lua::Error(L, "Usage: C_ColorUtil.WrapTextInColor(text, color)");
-        return 0; // unreachable
-    }
-    std::string out = "|c" + HexFromColor(L, 2) + text + "|r";
+    const char *usage = "Usage: local coloredText = C_ColorUtil.WrapTextInColor(text, color)";
+    if (!Game::Lua::IsString(L, 1))
+        return Game::Lua::ArgError(L, 1, usage);
+    const std::string out = "|c" + HexFromColor(L, 2, usage) + Game::Lua::ToString(L, 1) + "|r";
     Game::Lua::PushString(L, out.c_str());
     return 1;
 }
 
 int __cdecl Script_WrapTextInColorCode(void *L) {
-    const char *text = Game::Lua::ToString(L, 1);
-    const char *code = Game::Lua::ToString(L, 2);
-    if (text == nullptr || code == nullptr) {
-        Game::Lua::Error(L, "Usage: C_ColorUtil.WrapTextInColorCode(text, colorCode)");
-        return 0; // unreachable
+    const char *usage =
+        "Usage: local coloredText = C_ColorUtil.WrapTextInColorCode(text, textColorCode)";
+    for (int i = 1; i <= 2; ++i) {
+        if (!Game::Lua::IsString(L, i))
+            return Game::Lua::ArgError(L, i, usage);
     }
-    std::string out = std::string("|c") + code + text + "|r";
+    const std::string out = std::string("|c") + Game::Lua::ToString(L, 2) +
+                            Game::Lua::ToString(L, 1) + "|r";
     Game::Lua::PushString(L, out.c_str());
     return 1;
 }
