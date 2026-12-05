@@ -35,18 +35,17 @@ using GetItemRecord_t = const uint8_t *(__thiscall *)(void *cache, uint32_t item
                                                       const uint64_t *guid, void *callback,
                                                       void *param, int unique);
 
-// Two events fire on item-data arrival; they are **mutually exclusive**
-// based on what triggered the cache fill. Mirrors ClassicAPI's split:
+// Two completion events, one per kind of request. A load fires the event
+// of every kind of request made for the item while it was pending, so an
+// item asked for both ways fires both:
 //
-//   `GET_ITEM_INFO_RECEIVED(itemID, success)` — fires for **implicit /
-//       transparent** cache fills: `GetItemInfo` warmup, hyperlink
-//       hover, chat-link resolution, etc. The event most existing
-//       addons listen to.
+//   `GET_ITEM_INFO_RECEIVED(itemID, success)` — **implicit** requests: a
+//       cache miss in `GetItemInfo` or one of our `C_Item` getters, and
+//       the carried-item prefetch. Loads the engine starts for itself
+//       (tooltips, chat links) carry no request of ours and fire nothing.
 //
-//   `ITEM_DATA_LOAD_RESULT(itemID, success)`  — fires for **explicit**
-//       request paths only: `C_Item.RequestLoadItemData(ByID)` and
-//       friends. The completion event for callers who explicitly asked
-//       the modern Item-data API to load a specific item.
+//   `ITEM_DATA_LOAD_RESULT(itemID, success)`  — **explicit** requests:
+//       `C_Item.RequestLoadItemData(ByID)`.
 //
 // We inject them via `Event::Custom::AutoReserve` at static-init time;
 // they become live after the GameUI post-hook calls
@@ -64,13 +63,6 @@ void FireGetItemInfoReceived(int itemID, int success) {
 void FireItemDataLoadResult(int itemID, int success) {
     const int eventID = Event::Custom::Lookup(kItemDataLoadResult);
     Event::Custom::Fire(eventID, "%d%d", itemID, success);
-}
-
-void FireByTag(uint32_t itemID, bool success, bool implicit) {
-    if (implicit)
-        FireGetItemInfoReceived(static_cast<int>(itemID), success ? 1 : 0);
-    else
-        FireItemDataLoadResult(static_cast<int>(itemID), success ? 1 : 0);
 }
 
 // Item-load callback — `__cdecl(itemID, guid, param, success)`, 4 args /
@@ -119,8 +111,9 @@ bool InWorld() {
 //     existing entry and runs its callbacks.
 
 struct Request {
-    bool implicit; // true: fire GET_ITEM_INFO_RECEIVED; false: ITEM_DATA_LOAD_RESULT
-    bool sent;     // our callback is attached and the cache has the query
+    bool implicitRequest; // fire GET_ITEM_INFO_RECEIVED on completion
+    bool explicitRequest; // fire ITEM_DATA_LOAD_RESULT on completion
+    bool sent;            // our callback is attached and the cache has the query
 };
 
 std::unordered_map<uint32_t, Request> g_requests;
@@ -130,15 +123,19 @@ bool g_wasInWorld = false;
 // cache the bag and paperdoll UI shows "?" until something else asks.
 bool g_ownedPrefetched = false;
 
-// Fires and forgets the request for `itemID`, if we owe one. Erases before
-// firing, so an OnEvent handler that requests the item again starts fresh.
+// Fires and forgets the request for `itemID`, if we owe one: each event
+// whose kind of request was made. Erases before firing, so an OnEvent
+// handler that requests the item again starts fresh.
 void Complete(uint32_t itemID, bool success) {
     const auto it = g_requests.find(itemID);
     if (it == g_requests.end())
         return;
-    const bool implicit = it->second.implicit;
+    const Request request = it->second;
     g_requests.erase(it);
-    FireByTag(itemID, success, implicit);
+    if (request.implicitRequest)
+        FireGetItemInfoReceived(static_cast<int>(itemID), success ? 1 : 0);
+    if (request.explicitRequest)
+        FireItemDataLoadResult(static_cast<int>(itemID), success ? 1 : 0);
 }
 
 void __cdecl OnItemLoaded(uint32_t itemID, const uint64_t *guid, void *param, int success) {
@@ -167,12 +164,12 @@ void Track(uint32_t itemID, bool implicit) {
             FireItemDataLoadResult(static_cast<int>(itemID), 1);
         return;
     }
-    const auto [it, inserted] = g_requests.try_emplace(itemID, Request{implicit, false});
-    // An explicit request supersedes a pending implicit one so the explicit
-    // caller's ITEM_DATA_LOAD_RESULT is honored (one event per fill).
-    if (!implicit)
-        it->second.implicit = false;
-    if (!it->second.sent && InWorld())
+    Request &request = g_requests[itemID];
+    if (implicit)
+        request.implicitRequest = true;
+    else
+        request.explicitRequest = true;
+    if (!request.sent && InWorld())
         Send(itemID);
 }
 

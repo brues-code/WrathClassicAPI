@@ -127,6 +127,7 @@ Conventions:
   - [`C_Item.IsBound(itemLocation)`](#c_itemisbounditemlocation)
   - [`C_Item.GetItemSpell(item)`](#c_itemgetitemspellitem)
   - [`GetInventoryItemRepairCost(invSlot)`](#getinventoryitemrepaircostinvslot)
+  - [`ContinuableContainer`](#continuablecontainer)
 - [Macro](#macro)
   - [`GetMacroIcons` / `GetMacroItemIcons` / `GetLooseMacroIcons` / `GetLooseMacroItemIcons`](#getmacroicons--getmacroitemicons--getloosemacroicons--getloosemacroitemicons)
 - [Mixins](#mixins)
@@ -1087,15 +1088,20 @@ f:IsEventRegistered("UNIT_MANA")    -- false
 
 Payload: `itemID, success`
 
-Fires when the engine has just filled the item-stats cache from an
-`SMSG_ITEM_QUERY_SINGLE_RESPONSE` triggered by an **implicit** path —
-i.e. one of these:
+Fires when item data that a lookup asked for has loaded. A lookup asks
+for the data when it finds nothing cached:
 
-- `GetItemInfo(uncachedID)` (handled by our cache-warmup hook)
-- Hovering a hyperlink with `:SetHyperlink("item:...")`
-- The chat link-resolution path
-- Any other engine path that pulls item data without an explicit
-  `RequestLoadItemData(ByID)` call
+- `GetItemInfo(item)` and `C_Item.GetItemInfo(item)`
+- The `C_Item.Get*ByID(item)` getters
+- `C_Item.GetItemInfoInstant(item)` and `C_Item.DoesItemExistByID(item)`,
+  for an item the server adds that the client does not ship
+
+Your carried items are also requested on login, and the event fires for
+each one that was not cached. A lookup that finds the data cached fires
+nothing. `success` is `false` if the server has no such item.
+
+If an item is also requested with `C_Item.RequestLoadItemData(ByID)`
+while it loads, `ITEM_DATA_LOAD_RESULT` fires for it as well.
 
 ```lua
 local f = CreateFrame("Frame")
@@ -1109,11 +1115,14 @@ end)
 
 Payload: `itemID, success`
 
-Fires when the engine has just filled the cache for an **explicit**
-`C_Item.RequestLoadItemData(ByID)` call. A given cache fill fires
-exactly one of `GET_ITEM_INFO_RECEIVED` / `ITEM_DATA_LOAD_RESULT` —
-never both — depending on what initiated the request. Same split as
-modern WoW.
+Fires once for each `C_Item.RequestLoadItemData(ByID)` call, with
+`success` set to `false` if the server has no such item. For an item
+that is already cached it fires immediately, before the call returns.
+Otherwise it fires when the data loads. Several calls for the same item
+during one load fire it once.
+
+If a lookup such as `GetItemInfo` also asked for the item while it
+loads, `GET_ITEM_INFO_RECEIVED` fires for it as well.
 
 ### `QUEST_DATA_LOAD_RESULT` event
 
@@ -1927,10 +1936,9 @@ item. Does NOT trigger a network query — for that, use
 
 ### `C_Item.RequestLoadItemData(itemLocation)` / `RequestLoadItemDataByID(item)`
 
-Triggers an explicit cache fill if the item isn't cached. When the
-response arrives, `ITEM_DATA_LOAD_RESULT` fires (not
-`GET_ITEM_INFO_RECEIVED` — that's reserved for the implicit-warmup
-paths).
+Loads the item's data if it isn't cached. `ITEM_DATA_LOAD_RESULT`
+fires when the data is available — immediately if it is already
+cached. Returns `false` only for an argument that names no item.
 
 ### `C_Item.IsLocked(itemLocation)`
 
@@ -2001,6 +2009,38 @@ end
 Returns `0` for an empty slot and for an item that doesn't need or
 can't take repair. While a merchant window is open, the cost includes
 that merchant's reputation discount; otherwise it's the full price.
+
+### `ContinuableContainer`
+
+Waits for the data of several items to load, then runs one callback.
+Add `Item` objects (from `Item:CreateFromItemID`, `Item:CreateFromItemLink`,
+`Item:CreateFromBagAndSlot` and so on), then call `:ContinueOnLoad`. If
+all the data is already cached, the callback runs before `ContinueOnLoad`
+returns.
+
+```lua
+local container = ContinuableContainer:Create()
+for _, itemID in ipairs({ 6948, 2589, 33312 }) do
+    container:AddContinuable(Item:CreateFromItemID(itemID))
+end
+container:ContinueOnLoad(function()
+    for _, itemID in ipairs({ 6948, 2589, 33312 }) do
+        print(C_Item.GetItemNameByID(itemID))
+    end
+end)
+```
+
+| Method | Does |
+|---|---|
+| `ContinuableContainer:Create()` | Returns a new, empty container |
+| `container:AddContinuable(item)` | Adds an `Item` and requests its data |
+| `container:ContinueOnLoad(callback)` | Runs `callback` once every added item has loaded |
+| `container:Cancel()` | Drops the pending callback; it never runs |
+| `container:AreAnyLoadsOutstanding()` | `true` while any added item has not loaded yet |
+| `container:GetNumOutstandingLoads()` | The number of added items that have not loaded yet |
+
+If the server has no such item for one of the added items, the callback
+never runs.
 
 ---
 
