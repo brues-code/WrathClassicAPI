@@ -35,16 +35,13 @@ const uint8_t *PeekItemRecord(uint32_t itemID) {
     return fn(cache, itemID, &zeroGuid, nullptr, nullptr, 0);
 }
 
-// `C_Item.DoesItemExist(itemLocation)` — true iff the location resolves
-// to a populated inventory slot on the active player. Equipment-slot
-// locations check the character pane; bag-slot locations walk the
-// player's inventory manager. Empty slots and invalid tables return
-// false without raising.
+// `C_Item.DoesItemExist(emptiableItemLocation)` — true iff the location
+// resolves to a populated inventory slot on the active player. An empty slot
+// is false; a missing or malformed location raises the usage error.
 int __cdecl Script_C_Item_DoesItemExist(void *L) {
-    if (!Item::Location::IsLocationArg(L, 1)) {
-        Game::Lua::PushBool(L, false);
-        return 1;
-    }
+    if (!Item::Location::IsWellFormed(L, 1))
+        return Game::Lua::ArgError(
+            L, 1, "Usage: local itemExists = C_Item.DoesItemExist(emptiableItemLocation)");
     const uint8_t *item = Item::Location::Resolve(L, 1);
     Game::Lua::PushBool(L, item != nullptr);
     return 1;
@@ -59,10 +56,12 @@ int __cdecl Script_C_Item_DoesItemExist(void *L) {
 //
 // Accepts any of retail's item-arg forms via the shared resolver — item
 // ID, item GUID string, item link (or bare "item:NNN"), or an item name
-// (of a cached item). Returns false for any input we can't resolve to an
-// itemID; never raises.
+// (of a cached item). Returns false for an argument that names no item; a
+// missing or non-number/string argument raises the usage error.
 int __cdecl Script_C_Item_DoesItemExistByID(void *L) {
-    const int itemID = Item::Arg::ResolveItemID(L, 1);
+    const int itemID =
+        Item::Arg::Require(L, 1, "Usage: local itemExists = C_Item.DoesItemExistByID(itemInfo)")
+            .itemID;
     if (itemID <= 0) {
         Game::Lua::PushBool(L, false);
         return 1;

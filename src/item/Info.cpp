@@ -179,7 +179,11 @@ void BuildIconPath(uint32_t displayInfoID, char *out, size_t outSize) {
 }
 
 int __cdecl Script_C_Item_GetItemInfoInstant(void *L) {
-    const int itemID = Item::Arg::ResolveItemID(L, 1);
+    const int itemID =
+        Item::Arg::Require(L, 1,
+                           "Usage: local itemID, itemType, itemSubType, itemEquipLoc, icon, "
+                           "classID, subClassID = C_Item.GetItemInfoInstant(itemInfo)")
+            .itemID;
     if (itemID <= 0)
         return 0;
 
@@ -221,17 +225,16 @@ int __cdecl Script_C_Item_GetItemInfoInstant(void *L) {
 // Single-field accessor helpers shared by the C_Item.Get*ByID /
 // C_Item.Get*(itemLocation) pairs below. All of these follow the same
 // shape:
-//   * ByID variant accepts numeric itemID or `"item:NN..."` string,
-//     fires WarmCache on cache miss (so the follow-up call after
-//     GET_ITEM_INFO_RECEIVED returns the data), and returns 0 (= nil
-//     in Lua) on any failure.
-//   * Location variant accepts an itemLocation table, resolves to
-//     CGItem → itemID → cache record, and returns 0 on empty slot /
-//     invalid arg. No WarmCache because the engine already caches
+//   * ByID variant takes an itemInfo (itemID, link, GUID or name); a
+//     missing or non-number/string argument raises the usage error. Fires
+//     WarmCache on cache miss (so the follow-up call after
+//     GET_ITEM_INFO_RECEIVED returns the data) and returns nothing then.
+//   * Location variant takes an itemLocation; a malformed or empty location
+//     raises the usage error. No WarmCache because the engine already caches
 //     items the moment they land in inventory.
 
-const uint8_t *FetchByLuaArg(void *L) {
-    const int itemID = Item::Arg::ResolveItemID(L, 1);
+const uint8_t *FetchByLuaArg(void *L, const char *usage) {
+    const int itemID = Item::Arg::Require(L, 1, usage).itemID;
     if (itemID <= 0)
         return nullptr;
     const uint8_t *record = FetchItemRecord(static_cast<uint32_t>(itemID));
@@ -242,13 +245,25 @@ const uint8_t *FetchByLuaArg(void *L) {
     return record;
 }
 
-const uint8_t *FetchByLuaLocation(void *L) {
-    if (!Item::Location::IsLocationArg(L, 1))
-        return nullptr;
-    const int itemID = Item::ID::FromCGItem(Item::Location::Resolve(L, 1));
+const uint8_t *FetchByLuaLocation(void *L, const char *usage) {
+    const int itemID = Item::ID::FromCGItem(Item::Location::RequireItem(L, 1, usage));
     if (itemID <= 0)
         return nullptr;
     return FetchItemRecord(static_cast<uint32_t>(itemID));
+}
+
+// A held item's ITEM_FIELD_* value (relative to the item's field block).
+uint32_t ItemField(const uint8_t *item, int offset) {
+    auto *fields = *reinterpret_cast<const uint8_t *const *>(item + Offsets::OFF_ITEM_FIELD_BLOCK);
+    return *reinterpret_cast<const uint32_t *>(fields + offset);
+}
+
+// A held item's random-properties/suffix ID; 0 for a wrapped item, whose
+// name and link show the wrapping instead (CGItem_C::GetName).
+int ItemRandomPropertiesID(const uint8_t *item) {
+    if ((ItemField(item, Offsets::OFF_ITEM_FIELD_FLAGS) & Offsets::ITEM_FIELD_FLAG_WRAPPED) != 0)
+        return 0;
+    return static_cast<int>(ItemField(item, Offsets::OFF_ITEM_FIELD_RANDOM_PROPERTIES_ID));
 }
 
 int PushUint32FromRecord(void *L, const uint8_t *record, int offset) {
@@ -266,34 +281,20 @@ int PushIconFromRecord(void *L, const uint8_t *record) {
     return 1;
 }
 
-// Standard ITEM_QUALITY_COLORS hex, indexed by quality 0..7. Used to build item
-// links without the engine's link formatter (FUN_0061E290 reads extra hidden
-// stack args and isn't safe to call as a plain `(itemID)` function).
-const char *QualityColorHex(uint32_t quality) {
-    static const char *const kColors[] = {
-        "9d9d9d", // 0 Poor
-        "ffffff", // 1 Common
-        "1eff00", // 2 Uncommon
-        "0070dd", // 3 Rare
-        "a335ee", // 4 Epic
-        "ff8000", // 5 Legendary
-        "e6cc80", // 6 Artifact
-        "e6cc80", // 7 Heirloom (WotLK shares the artifact gold tone)
-    };
-    if (quality > 7)
-        quality = 1;
-    return kColors[quality];
-}
+using CreateItemLink_t = const char *(__cdecl *)(int itemID, uint32_t quality, int enchant,
+                                                 const int *gems, int randomPropertiesID,
+                                                 int seed);
+using InstanceHyperlink_t = const char *(__cdecl *)(const uint8_t *item);
 
-// Builds a quality-colored item hyperlink
-// "|cff<color>|Hitem:<id>:0:0:0:0:0:<suffix>:<seed>:0|h[<name>]|h|r". The suffix
-// and seed sit in the same fields the client encodes them in, so a random-enchant
-// item round-trips (0/0 collapses to a plain link). `name` may be null (rendered
-// as an empty label).
-void BuildItemLink(uint32_t itemID, uint32_t quality, const char *name,
-                   int suffix, int seed, char *out, size_t outSize) {
-    std::snprintf(out, outSize, "|cff%s|Hitem:%u:0:0:0:0:0:%d:%d:0|h[%s]|h|r",
-                  QualityColorHex(quality), itemID, suffix, seed, EmptyIfNull(name));
+// Builds the item link the stock `GetItemInfo` returns (CGTooltip::CreateItemLink):
+// quality colour, the name with any random suffix, the enchant/gem/suffix/seed
+// fields, and the player's level. Copied out of the engine's static buffer.
+void BuildItemLink(uint32_t itemID, uint32_t quality, const Item::Arg::Resolved &arg,
+                   char *out, size_t outSize) {
+    auto fn = reinterpret_cast<CreateItemLink_t>(Offsets::FUN_ITEM_CREATE_LINK);
+    const char *link = fn(static_cast<int>(itemID), quality, arg.enchant, arg.gems, arg.suffix,
+                          arg.seed);
+    std::snprintf(out, outSize, "%s", EmptyIfNull(link));
 }
 
 // Engine item-name builder (FUN_00706D70): writes the display name for
@@ -321,14 +322,16 @@ int PushNameFromRecord(void *L, const uint8_t *record) {
 // Quality
 
 int __cdecl Script_C_Item_GetItemQualityByID(void *L) {
-    const uint8_t *record = FetchByLuaArg(L);
+    const uint8_t *record =
+        FetchByLuaArg(L, "Usage: local itemQuality = C_Item.GetItemQualityByID(itemInfo)");
     if (record == nullptr)
         return 0;
     return PushUint32FromRecord(L, record, Offsets::OFF_ITEMSTATS_QUALITY);
 }
 
 int __cdecl Script_C_Item_GetItemQuality(void *L) {
-    const uint8_t *record = FetchByLuaLocation(L);
+    const uint8_t *record =
+        FetchByLuaLocation(L, "Usage: local itemQuality = C_Item.GetItemQuality(itemLocation)");
     if (record == nullptr)
         return 0;
     return PushUint32FromRecord(L, record, Offsets::OFF_ITEMSTATS_QUALITY);
@@ -338,14 +341,16 @@ int __cdecl Script_C_Item_GetItemQuality(void *L) {
 // Max stack size
 
 int __cdecl Script_C_Item_GetItemMaxStackSizeByID(void *L) {
-    const uint8_t *record = FetchByLuaArg(L);
+    const uint8_t *record =
+        FetchByLuaArg(L, "Usage: local stackSize = C_Item.GetItemMaxStackSizeByID(itemInfo)");
     if (record == nullptr)
         return 0;
     return PushUint32FromRecord(L, record, Offsets::OFF_ITEMSTATS_STACK_COUNT);
 }
 
 int __cdecl Script_C_Item_GetItemMaxStackSize(void *L) {
-    const uint8_t *record = FetchByLuaLocation(L);
+    const uint8_t *record = FetchByLuaLocation(
+        L, "Usage: local stackSize = C_Item.GetItemMaxStackSize(itemLocation)");
     if (record == nullptr)
         return 0;
     return PushUint32FromRecord(L, record, Offsets::OFF_ITEMSTATS_STACK_COUNT);
@@ -354,21 +359,27 @@ int __cdecl Script_C_Item_GetItemMaxStackSize(void *L) {
 // -----------------------------------------------------------------------------
 // Item level
 //
-// Modern WoW's `GetDetailedItemLevelInfo` returns three values
-// (effectiveLevel, isPreview, baseLevel) — none of those distinctions
-// exist in 3.3.5 (no scaling, no upgrades), so we just return the
-// single baseline integer. ItemUtil.lua already wraps the call in
-// parentheses to take only the first return, so single-value matches.
+// `GetDetailedItemLevelInfo` returns (actualItemLevel, previewLevel,
+// sparseItemLevel). Items have no scaling or upgrades here, so the actual and
+// base levels are the same and previewLevel is false.
 
 int __cdecl Script_C_Item_GetDetailedItemLevelInfo(void *L) {
-    const uint8_t *record = FetchByLuaArg(L);
+    const uint8_t *record = FetchByLuaArg(
+        L, "Usage: local actualItemLevel, previewLevel, sparseItemLevel = "
+           "C_Item.GetDetailedItemLevelInfo(itemInfo)");
     if (record == nullptr)
         return 0;
-    return PushUint32FromRecord(L, record, Offsets::OFF_ITEMSTATS_ITEM_LEVEL);
+    const double level = static_cast<double>(
+        *reinterpret_cast<const uint32_t *>(record + Offsets::OFF_ITEMSTATS_ITEM_LEVEL));
+    Game::Lua::PushNumber(L, level);
+    Game::Lua::PushBool(L, false);
+    Game::Lua::PushNumber(L, level);
+    return 3;
 }
 
 int __cdecl Script_C_Item_GetCurrentItemLevel(void *L) {
-    const uint8_t *record = FetchByLuaLocation(L);
+    const uint8_t *record = FetchByLuaLocation(
+        L, "Usage: local currentItemLevel = C_Item.GetCurrentItemLevel(itemLocation)");
     if (record == nullptr)
         return 0;
     return PushUint32FromRecord(L, record, Offsets::OFF_ITEMSTATS_ITEM_LEVEL);
@@ -378,14 +389,16 @@ int __cdecl Script_C_Item_GetCurrentItemLevel(void *L) {
 // Inventory type (the integer enum, not the InvType string)
 
 int __cdecl Script_C_Item_GetItemInventoryTypeByID(void *L) {
-    const uint8_t *record = FetchByLuaArg(L);
+    const uint8_t *record = FetchByLuaArg(
+        L, "Usage: local inventoryType = C_Item.GetItemInventoryTypeByID(itemInfo)");
     if (record == nullptr)
         return 0;
     return PushUint32FromRecord(L, record, Offsets::OFF_ITEMSTATS_INVENTORY_TYPE);
 }
 
 int __cdecl Script_C_Item_GetItemInventoryType(void *L) {
-    const uint8_t *record = FetchByLuaLocation(L);
+    const uint8_t *record = FetchByLuaLocation(
+        L, "Usage: local inventoryType = C_Item.GetItemInventoryType(itemLocation)");
     if (record == nullptr)
         return 0;
     return PushUint32FromRecord(L, record, Offsets::OFF_ITEMSTATS_INVENTORY_TYPE);
@@ -395,59 +408,61 @@ int __cdecl Script_C_Item_GetItemInventoryType(void *L) {
 // Icon path
 
 int __cdecl Script_C_Item_GetItemIconByID(void *L) {
-    const uint8_t *record = FetchByLuaArg(L);
+    const uint8_t *record =
+        FetchByLuaArg(L, "Usage: local icon = C_Item.GetItemIconByID(itemInfo)");
     if (record == nullptr)
         return 0;
     return PushIconFromRecord(L, record);
 }
 
 int __cdecl Script_C_Item_GetItemIcon(void *L) {
-    const uint8_t *record = FetchByLuaLocation(L);
+    const uint8_t *record =
+        FetchByLuaLocation(L, "Usage: local icon = C_Item.GetItemIcon(itemLocation)");
     if (record == nullptr)
         return 0;
     return PushIconFromRecord(L, record);
 }
 
 // -----------------------------------------------------------------------------
-// Plain name (no color codes / suffixes)
+// Name (no color codes). The ByID form is the item's base name; the location
+// form names the held instance, so a random-suffix item reads "… of the Bear".
 
 int __cdecl Script_C_Item_GetItemNameByID(void *L) {
-    const uint8_t *record = FetchByLuaArg(L);
+    const uint8_t *record =
+        FetchByLuaArg(L, "Usage: local itemName = C_Item.GetItemNameByID(itemInfo)");
     if (record == nullptr)
         return 0;
     return PushNameFromRecord(L, record);
 }
 
 int __cdecl Script_C_Item_GetItemName(void *L) {
-    const uint8_t *record = FetchByLuaLocation(L);
+    const uint8_t *item = Item::Location::RequireItem(
+        L, 1, "Usage: local itemName = C_Item.GetItemName(itemLocation)");
+    const int itemID = Item::ID::FromCGItem(item);
+    const uint8_t *record = FetchItemRecord(static_cast<uint32_t>(itemID));
     if (record == nullptr)
         return 0;
+    char name[128];
+    const int suffix = ItemRandomPropertiesID(item);
+    if (suffix != 0 && NameWithSuffix(static_cast<uint32_t>(itemID), suffix, name, sizeof(name))) {
+        Game::Lua::PushString(L, name);
+        return 1;
+    }
     return PushNameFromRecord(L, record);
 }
 
 // -----------------------------------------------------------------------------
-// Item link (full "|cff…|Hitem:…|h[Name]|h|r" string)
-//
-// Modern WoW's `C_Item.GetItemLink` takes an itemLocation. We resolve it to the
-// held item's cache record and build the quality-colored hyperlink ourselves
-// (see BuildItemLink) rather than call the engine's formatter, which reads
-// hidden stack args and isn't safe to invoke as a plain function.
+// Item link of a held item: the engine's own instance link (enchant, gems,
+// random suffix and seed included), the same string `GetContainerItemLink`
+// returns.
 
 int __cdecl Script_C_Item_GetItemLink(void *L) {
-    if (!Item::Location::IsLocationArg(L, 1))
+    const uint8_t *item = Item::Location::RequireItem(
+        L, 1, "Usage: local itemLink = C_Item.GetItemLink(itemLocation)");
+    auto fn = reinterpret_cast<InstanceHyperlink_t>(Offsets::FUN_ITEM_INSTANCE_HYPERLINK);
+    const char *link = fn(item);
+    if (link == nullptr || *link == '\0')
         return 0;
-    const int itemID = Item::ID::FromCGItem(Item::Location::Resolve(L, 1));
-    if (itemID <= 0)
-        return 0;
-    const uint8_t *record = FetchItemRecord(static_cast<uint32_t>(itemID));
-    if (record == nullptr)
-        return 0;
-    const uint32_t quality =
-        *reinterpret_cast<const uint32_t *>(record + Offsets::OFF_ITEMSTATS_QUALITY);
-    const char *name = *reinterpret_cast<const char *const *>(
-        record + Offsets::OFF_ITEMSTATS_NAME);
-    char link[320];
-    BuildItemLink(static_cast<uint32_t>(itemID), quality, name, 0, 0, link, sizeof(link));
     Game::Lua::PushString(L, link);
     return 1;
 }
@@ -475,7 +490,12 @@ int __cdecl Script_C_Item_GetItemLink(void *L) {
 // value lands on a retry after GET_ITEM_INFO_RECEIVED, matching the modern
 // async contract.
 int __cdecl Script_C_Item_GetItemInfo(void *L) {
-    const Item::Arg::Resolved arg = Item::Arg::Resolve(L, 1);
+    const Item::Arg::Resolved arg = Item::Arg::Require(
+        L, 1,
+        "Usage: local itemName, itemLink, itemQuality, itemLevel, itemMinLevel, itemType, "
+        "itemSubType, itemStackCount, itemEquipLoc, itemTexture, sellPrice, classID, subclassID, "
+        "bindType, expansionID, setID, isCraftingReagent, itemDescription = "
+        "C_Item.GetItemInfo(itemInfo)");
     const int itemID = arg.itemID;
     if (itemID <= 0)
         return 0;
@@ -517,9 +537,8 @@ int __cdecl Script_C_Item_GetItemInfo(void *L) {
     char iconPath[260] = {0};
     BuildIconPath(displayInfoID, iconPath, sizeof(iconPath));
 
-    char link[320];
-    BuildItemLink(static_cast<uint32_t>(itemID), quality, name, arg.suffix, arg.seed,
-                  link, sizeof(link));
+    char link[512];
+    BuildItemLink(static_cast<uint32_t>(itemID), quality, arg, link, sizeof(link));
 
     Game::Lua::PushString(L, EmptyIfNull(name));                         // 1  itemName
     Game::Lua::PushString(L, link);                                      // 2  itemLink
@@ -546,19 +565,15 @@ int __cdecl Script_C_Item_GetItemInfo(void *L) {
 }
 
 // -----------------------------------------------------------------------------
-// Lock state stub
-//
-// Modern WoW's `C_Item.IsLocked(itemLocation)` reads the transient
-// "item is locked" flag set during trade / mail / loot interactions
-// (ITEM_FIELD_FLAGS bit in the CGItem update fields). Mapping that
-// flag's exact bit on this build is deferred; for now we always return
-// false so the ItemUtil.lua `ItemMixin:IsItemLocked` path returns the
-// correct answer for the common case (non-locked items). The Lua
-// companion separately stubs `C_Item.LockItem` / `UnlockItem` as
-// no-ops via `or function() end`.
+// Lock state: the client's "locked by a pending move, trade or mail" flag, the
+// same one stock `GetContainerItemInfo` reports as `locked`.
 
 int __cdecl Script_C_Item_IsLocked(void *L) {
-    Game::Lua::PushBool(L, false);
+    const uint8_t *item = Item::Location::RequireItem(
+        L, 1, "Usage: local isLocked = C_Item.IsLocked(itemLocation)");
+    const uint32_t flags =
+        *reinterpret_cast<const uint32_t *>(item + Offsets::OFF_ITEM_CLIENT_FLAGS);
+    Game::Lua::PushBool(L, (flags & Offsets::ITEM_CLIENT_FLAG_LOCKED) != 0);
     return 1;
 }
 

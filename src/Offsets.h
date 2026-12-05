@@ -828,6 +828,32 @@ enum Offsets {
     // stack's free room as `maxStack - *(int *)(*(int *)(item + 0xD4) + 0x20)`.
     OFF_ITEM_FIELD_BLOCK = 0xD4,
     OFF_ITEM_FIELD_STACK_COUNT = 0x20,
+    // ITEM_FIELD_FLAGS (bit 3 = wrapped), ITEM_FIELD_PROPERTY_SEED and
+    // ITEM_FIELD_RANDOM_PROPERTIES_ID, relative to the field block. The link
+    // builder `CGTooltip::GetItemHyperlinkString` (FUN_0061E3A0) tests
+    // `flags >> 3 & 1` and `CGItem_C::BuildItemName`'s caller reads the
+    // random-properties ID only when the item isn't wrapped.
+    OFF_ITEM_FIELD_FLAGS = 0x3C,
+    ITEM_FIELD_FLAG_WRAPPED = 0x8,
+    OFF_ITEM_FIELD_PROPERTY_SEED = 0xD0,
+    OFF_ITEM_FIELD_RANDOM_PROPERTIES_ID = 0xD4,
+
+    // CGItem_C::m_itemFlags — client-side state. Bit 0 (ITEM_CLIENT_LOCKED) is
+    // the "locked by a pending move/trade/mail" flag stock
+    // `GetContainerItemInfo` returns as `locked`.
+    OFF_ITEM_CLIENT_FLAGS = 0x394,
+    ITEM_CLIENT_FLAG_LOCKED = 0x1,
+
+    // `const char *__cdecl CGTooltip::GetItemHyperlinkString(CGItem_C *item)`:
+    // the full link of a held item instance (enchant, gems, random suffix,
+    // seed, player level) — what stock `GetContainerItemLink` returns. Writes a
+    // static buffer; copy before the next call.
+    FUN_ITEM_INSTANCE_HYPERLINK = 0x0061E3A0,
+    // `const char *__cdecl CGTooltip::CreateItemLink(int itemID, uint quality,
+    // int enchant, const int *gems /*[3]*/, int randomPropertiesID, int seed)`:
+    // the stock `GetItemInfo` link — quality colour, suffixed name and the
+    // player's level in the level field. Same static buffer.
+    FUN_ITEM_CREATE_LINK = 0x0061E290,
 
     // CInventoryMgr layout: first dword is the live count of linear slots
     // the manager addresses (paperdoll + backpack + bank + keyring). The
@@ -960,6 +986,7 @@ enum Offsets {
     LUA_SET_FIELD     = 0x0084E900, // void lua_setfield(L, idx, name) — atomic pushstring+insert+settable
     LUA_RAW_SET       = 0x0084E970, // void lua_rawset(L, idx)
     LUAL_ERROR        = 0x0084F280, // int  luaL_error(L, fmt, ...) (cdecl, varargs)
+    LUAL_ARG_ERROR    = 0x0084F8B0, // int  luaL_argerror(L, narg, extramsg) — "bad argument #n to 'f' (msg)"
     LUA_TO_USERDATA   = 0x0084E1C0, // void *lua_touserdata(L, idx) — returns NULL for non-userdata
     LUA_TO_BOOLEAN    = 0x0084E0B0, // int   lua_toboolean(L, idx) — returns 0 for nil/false/missing, 1 otherwise
     LUA_PCALL         = 0x0084EC50, // int   lua_pcall(L, nargs, nresults, errfunc) — protected call

@@ -103,14 +103,8 @@ bool IsHeirloomByItemID(uint32_t itemID) {
 }
 
 int __cdecl Script_IsBound(void *L) {
-    if (!Item::Location::IsLocationArg(L, 1))
-        return Game::Lua::Error(L, "Usage: C_Item.IsBound(itemLocation)");
-
-    const uint8_t *item = Item::Location::Resolve(L, 1);
-    if (item == nullptr) {
-        Game::Lua::PushBool(L, false);
-        return 1;
-    }
+    const uint8_t *item = Item::Location::RequireItem(
+        L, 1, "Usage: local isBound = C_Item.IsBound(itemLocation)");
 
     bool bound = CallIsSoulbound(item);
     if (!bound)

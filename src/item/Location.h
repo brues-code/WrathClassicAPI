@@ -19,28 +19,25 @@ namespace Item::Location {
 
 // Resolves an item-location arg at Lua stack `idx` to a `CGItem *`
 // pointer (returned as raw bytes for use with the `OFF_*_INSTANCE_BLOCK`
-// offsets). Accepts location tables only in this build:
+// offsets). Accepts:
 //   - `{ equipmentSlotIndex = N }`     — paperdoll slot 1..19
-//   - `{ bagID = B, slotIndex = S }`   — bag (0=backpack, 1..4=bags) +
-//                                          slot (1-based)
+//   - `{ bagID = B, slotIndex = S }`   — see ResolveBagSlot for the bagIDs
+//   - an item GUID string (`"0xHHHHHHHHLLLLLLLL"`) of a held item
 //
 // Returns `nullptr` for missing/invalid args, empty slots, or
-// unsupported shapes. The GUID-string form (`"0xHHHHHHHHLLLLLLLL"`)
-// is **not yet supported** — needs the engine's CGItemMgr GUID
-// resolver re-derived for 3.3.5; deferred to a follow-up.
-//
-// Does not raise a Lua error — callers should validate the argument
-// type beforehand with `IsLocationArg` if they want a typed error.
-//
-// Bag-slot resolution stomps Lua stack positions 1 and 2 (the engine's
-// PackBagSlot helper reads them via lua_tonumber). Only safe to call
-// from inside a Lua callback.
+// unsupported shapes. Does not raise a Lua error.
 const uint8_t *Resolve(void *L, int idx);
 
-// Type-check helper: returns true if the value at `idx` could be a
-// valid location arg. In this build, that's a table (string GUID
-// form deferred). Does not dereference the value.
-bool IsLocationArg(void *L, int idx);
+// True if the value at `idx` is a well-formed location: a table carrying a
+// numeric `equipmentSlotIndex`, or numeric `bagID` and `slotIndex`, or an
+// item GUID string. Says nothing about whether the slot holds an item.
+bool IsWellFormed(void *L, int idx);
+
+// The item at the location argument `idx`. Raises `usage` as an argument
+// error ("bad argument #idx to 'f' (usage)") when the argument is missing,
+// malformed, or the location holds no item — the modern client's
+// itemLocation argument contract (3.80 FUN_140b3cea0).
+const uint8_t *RequireItem(void *L, int idx, const char *usage);
 
 // Resolves a 1-based character-pane equipment slot directly to a
 // `CGItem *`. Player-only — walks the local player's invMgr via

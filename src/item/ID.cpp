@@ -35,14 +35,11 @@ int FromCGItem(const uint8_t *item) {
 namespace {
 
 // `C_Item.GetItemID(itemLocation)` — itemID of the item at the given
-// equipment-pane or bag slot, or nil for an empty slot / invalid arg.
-// Routes through `Item::Location::Resolve` → CGItem → instance block
-// → itemID.
+// equipment-pane or bag slot. An empty or malformed location raises the usage
+// error.
 int __cdecl Script_C_Item_GetItemID(void *L) {
-    if (!Item::Location::IsLocationArg(L, 1))
-        return Game::Lua::Error(L, "Usage: C_Item.GetItemID(itemLocation)");
-
-    const int itemID = FromCGItem(Item::Location::Resolve(L, 1));
+    const int itemID = FromCGItem(Item::Location::RequireItem(
+        L, 1, "Usage: local itemID = C_Item.GetItemID(itemLocation)"));
     if (itemID == 0) {
         Game::Lua::PushNil(L);
         return 1;
@@ -54,19 +51,13 @@ int __cdecl Script_C_Item_GetItemID(void *L) {
 using Guid2HexString_t = void (__cdecl *)(uint32_t lo, uint32_t hi, char *buf);
 
 // `C_Item.GetItemGUID(itemLocation)` — stable per-instance identifier
-// as `"0xHHHHHHHHHHHHHHHH"` (engine GUID hex format), or nil for an
-// empty slot / invalid arg. Pairs with `Item::Location::Resolve`'s
+// as `"0xHHHHHHHHHHHHHHHH"` (engine GUID hex format). An empty or malformed
+// location raises the usage error. Pairs with `Item::Location::Resolve`'s
 // string-GUID branch so addons can capture a reference here and feed
 // it back to any `C_Item.*` accessor that takes an `itemLocation`.
 int __cdecl Script_C_Item_GetItemGUID(void *L) {
-    if (!Item::Location::IsLocationArg(L, 1))
-        return Game::Lua::Error(L, "Usage: C_Item.GetItemGUID(itemLocation)");
-
-    const uint8_t *item = Item::Location::Resolve(L, 1);
-    if (item == nullptr) {
-        Game::Lua::PushNil(L);
-        return 1;
-    }
+    const uint8_t *item = Item::Location::RequireItem(
+        L, 1, "Usage: local itemGUID = C_Item.GetItemGUID(itemLocation)");
     auto *instance = *reinterpret_cast<const uint8_t *const *>(
         item + Offsets::OFF_ITEM_INSTANCE_BLOCK);
     if (instance == nullptr) {

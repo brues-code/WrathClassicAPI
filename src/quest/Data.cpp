@@ -43,7 +43,7 @@ const Event::Custom::AutoReserve _reserve{kQuestDataLoadResult};
 
 void FireQuestDataLoadResult(int questID, int success) {
     const int eventID = Event::Custom::Lookup(kQuestDataLoadResult);
-    Event::Custom::Fire(eventID, "%d%d", questID, success);
+    Event::Custom::Fire(eventID, "%d%b", questID, success);
 }
 
 bool InWorld() {

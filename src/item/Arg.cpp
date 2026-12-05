@@ -82,6 +82,8 @@ Resolved Resolve(void *L, int idx) {
             ++colons;
             if (colons == 1) {
                 out.enchant = std::atoi(p + 1);
+            } else if (colons >= 2 && colons <= 4) {
+                out.gems[colons - 2] = std::atoi(p + 1);
             } else if (colons == 6) {
                 out.suffix = std::atoi(p + 1);
             } else if (colons == 7) {
@@ -108,6 +110,13 @@ Resolved Resolve(void *L, int idx) {
         out.name = s;
     }
     return out;
+}
+
+Resolved Require(void *L, int idx, const char *usage) {
+    const int t = Game::Lua::Type(L, idx);
+    if (t != Game::Lua::TYPE_NUMBER && t != Game::Lua::TYPE_STRING)
+        Game::Lua::ArgError(L, idx, usage);
+    return Resolve(L, idx);
 }
 
 int ResolveItemID(void *L, int idx) {

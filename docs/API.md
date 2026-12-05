@@ -1129,12 +1129,10 @@ loads, `GET_ITEM_INFO_RECEIVED` fires for it as well.
 
 Payload: `questID, success`
 
-Fires when the engine has filled the quest static-info cache for an
-**explicit** `C_QuestLog.RequestLoadQuestByID` call. `success` is
-`1` on a cache hit or successful `SMSG_QUEST_QUERY_RESPONSE`, `0` if
-the server rejected the query. Modern WoW (8.0+) addons listen for
-this to know when `C_QuestLog.GetTitleForQuestID(questID)` will
-return non-nil for a previously uncached quest.
+Fires when quest data asked for with `C_QuestLog.RequestLoadQuestByID` is
+available. `success` is `true` once the data has loaded, `false` if the
+server has no such quest. After it fires,
+`C_QuestLog.GetTitleForQuestID(questID)` returns the title.
 
 It fires for every request, including one for a quest that is
 already cached. Repeated requests for the same quest while its data
@@ -1739,14 +1737,20 @@ local channel = IsInRaid() and "RAID" or "PARTY"
 
 ## Item
 
-Every "ByID" call accepts a number, a `"item:N..."` string, or a full
-hyperlink. Every location-based call accepts an `itemLocation` table
-or a GUID string — see [Argument shapes](#argument-shapes) below.
+Every "ByID" call takes an `itemInfo`: an item ID, an item link or
+`"item:N..."` string, an item name (of a cached item), or an item GUID
+string. A missing argument, or one that is not a number or string, raises
+the call's usage error; an item that doesn't exist returns nothing.
+
+Every location-based call takes an `itemLocation` — see
+[Argument shapes](#argument-shapes) below. A missing or malformed location,
+or one that holds no item, raises the call's usage error (for example
+`bad argument #1 to 'GetItemID' (Usage: local itemID = C_Item.GetItemID(itemLocation))`).
+Check `C_Item.DoesItemExist` first when the slot may be empty.
 
 ### `C_Item.GetItemID(itemLocation)`
 
-Returns the integer `itemID` at the given inventory location, or
-`nil` for an empty slot / invalid arg.
+Returns the integer `itemID` at the given inventory location.
 
 ```lua
 C_Item.GetItemID({equipmentSlotIndex = 16})           -- main hand item ID
@@ -1758,8 +1762,7 @@ C_Item.GetItemID("0x4000000083ECA16C")                -- by GUID
 
 Returns the engine GUID string for the item at the given location,
 in the form `"0xHHHHHHHHHHHHHHHH"` (uppercase, 18 chars including
-the `0x` prefix). Returns `nil` for an empty slot / invalid arg.
-The returned string is stable across inventory moves and can be fed
+the `0x` prefix). The returned string is stable across inventory moves and can be fed
 back to any `C_Item.*` accessor that takes an `itemLocation`.
 
 ```lua
@@ -1772,38 +1775,32 @@ C_Item.GetItemQuality(guid)  -- works
 
 Inverse of `GetItemGUID`. Takes a GUID string
 (`"0xHHHHHHHHLLLLLLLL"`, with or without the `0x` prefix) and
-returns the `itemLocation` table for where that item currently
+returns an `ItemLocation` object for where that item currently
 lives in the player's inventory, or `nil` if it isn't held by the
 player.
 
 ```lua
 local guid = C_Item.GetItemGUID({bagID = 0, slotIndex = 1})
 local loc = C_Item.GetItemLocation(guid)
--- loc = { bagID = 0, slotIndex = 1 }
-C_Item.GetItemName(loc)  -- works on the returned table directly
+loc:GetBagAndSlot()      -- 0, 1
+C_Item.GetItemName(loc)  -- works on the returned object directly
 ```
 
-Returns:
+The object is an `ItemLocationMixin`, the same as
+`ItemLocation:CreateFromEquipmentSlot` / `CreateFromBagAndSlot` build:
 
-- `{ equipmentSlotIndex = N }` for items in character-pane slots 1..19
-- `{ bagID = B, slotIndex = S }` for items in backpack (`B=0`) or
-  equipped bags (`B=1..4`)
-- `nil` for unknown / malformed GUIDs, items the player doesn't own
-  (trade items, auction listings, etc.), or non-item GUIDs (units,
-  players)
+- `equipmentSlotIndex` for items in character-pane slots 1..19
+- `bagID` / `slotIndex` for items in the backpack (`0`), equipped bags
+  (`1..4`), the keyring (`-2`), and — while the bank is open — the bank
+  (`-1`) and bank bags (`5..11`)
 
-Implementation walks the player's equipment + backpack + bags
-comparing CGItem pointers — modern WoW returns an `ItemLocation`
-mixin object backed by the GUID itself, but our addon-side
-[`ItemLocationMixin`](https://warcraft.wiki.gg/wiki/ItemLocationMixin)
-only supports table-shape locations, so we resolve the GUID to a
-concrete `(bagID, slotIndex)` or `equipmentSlotIndex` at call
-time. Keyring / bank / mail / void-storage slots aren't covered
-(those use different inventory managers in 3.3.5).
+It returns `nil` for unknown or malformed GUIDs, non-item GUIDs, items the
+player doesn't hold (trade items, auction listings, mail), and equipped bags
+themselves.
 
 ### `C_Item.GetItemInfo(item)`
 
-Returns the full 18-value item info tuple, or `nil` if the item isn't cached
+Returns the full 18-value item info tuple, or nothing if the item isn't cached
 yet or doesn't exist:
 
 ```lua
@@ -1833,9 +1830,10 @@ Notes on the 3.3.5 mapping:
 - `expansionID` is `254` (the Classic sentinel), and `isCraftingReagent` is
   always `false` — 3.3.5's item data has no such flag.
 - `setID` is `nil` for an item that belongs to no set.
-- A **random-enchant** link (e.g. `"… of the Bear"`) resolves its suffix: the
-  returned `itemName` and the `[bracketed]` label carry the suffix, and the
-  returned `itemLink` keeps the suffix field. A bare item ID has no suffix.
+- `itemLink` is the same link the stock `GetItemInfo` returns. A link passed
+  in keeps its enchant, gems, random suffix and seed, and a **random-enchant**
+  link (e.g. `"… of the Bear"`) gives the suffixed `itemName` too. A bare item
+  ID has none of these.
 
 Sourced from the server-populated item-stats cache (the same record the stock
 `GetItemInfo` reads). On a cache miss it starts a background query and returns
@@ -1872,8 +1870,9 @@ after `GET_ITEM_INFO_RECEIVED` returns its data.
 ### `C_Item.DoesItemExist(itemLocation)` / `DoesItemExistByID(item)`
 
 `DoesItemExist` returns `true` iff the location resolves to a
-populated inventory slot on the active player. Empty slots and
-invalid tables return `false` without raising.
+populated inventory slot on the active player, and `false` for an empty
+slot. Unlike the other location calls it accepts an empty location; a
+missing or malformed one still raises the usage error.
 
 `DoesItemExistByID` returns `true` iff the item exists. Items that
 ship with the client return `true` right away, with no server query.
@@ -1886,20 +1885,23 @@ after `GET_ITEM_INFO_RECEIVED` lands the value.
 
 Returns the item quality (0 = poor / 1 = common / 2 = uncommon /
 3 = rare / 4 = epic / 5 = legendary / 6 = artifact / 7 = heirloom).
-Returns `nil` (= no values) for cache miss / invalid arg.
+The ByID form returns nothing while the item isn't cached.
 
 ### `C_Item.GetItemMaxStackSize(itemLocation)` / `GetItemMaxStackSizeByID(item)`
 
-Returns the item's maximum stack count. Returns `nil` for cache miss
-/ invalid arg.
+Returns the item's maximum stack count. The ByID form returns nothing
+while the item isn't cached.
 
 ### `C_Item.GetCurrentItemLevel(itemLocation)` / `GetDetailedItemLevelInfo(item)`
 
-Both return the item's base level. Modern WoW's `GetDetailedItemLevelInfo`
-returns three values (effective, isPreview, base); 3.3.5 has no
-scaling / upgrades, so we just return the single integer. Callers
-that wrap the call in parens — `local lvl = (C_Item.GetDetailedItemLevelInfo(x))` —
-work identically against modern and us.
+`GetCurrentItemLevel` returns the item's level.
+`GetDetailedItemLevelInfo` returns `actualItemLevel, previewLevel,
+sparseItemLevel`: the item's level, `false`, and its level again (items don't
+scale or upgrade, so the actual and base levels are always equal).
+
+```lua
+C_Item.GetDetailedItemLevelInfo(40395)  -- 226, false, 226
+```
 
 ### `C_Item.GetItemInventoryType(itemLocation)` / `GetItemInventoryTypeByID(item)`
 
@@ -1910,7 +1912,7 @@ Returns the integer `INVTYPE` enum value (0 = non-equip, 1 = head,
 ### `C_Item.GetItemIcon(itemLocation)` / `GetItemIconByID(item)`
 
 Returns the full icon texture path: `"Interface\Icons\<basename>"`.
-Returns `nil` for cache miss / invalid arg.
+The ByID form returns nothing while the item isn't cached.
 
 ```lua
 C_Item.GetItemIconByID(6948)
@@ -1919,15 +1921,17 @@ C_Item.GetItemIconByID(6948)
 
 ### `C_Item.GetItemName(itemLocation)` / `GetItemNameByID(item)`
 
-Returns the item's base name (no color codes, no suffixes). Returns
-`nil` for cache miss / invalid arg.
+Returns the item's name, without color codes. `GetItemName` names the
+item you hold, so a random-suffix item reads `"Ironspine Belt of the Bear"`;
+`GetItemNameByID` returns the base name. The ByID form returns nothing while
+the item isn't cached.
 
 ### `C_Item.GetItemLink(itemLocation)`
 
-Returns the full colored item link `"|cffXXXXXX|Hitem:…|h[Name]|h|r"`,
-with the local player's level baked into the link's level field —
-exactly what stock `GetItemInfo`'s second return produces for the
-same itemID. Returns `nil` for an empty slot / invalid arg.
+Returns the full colored link of the item you hold
+(`"|cffXXXXXX|Hitem:…|h[Name]|h|r"`), with its enchant, socketed gems and
+random suffix — the same string `GetContainerItemLink` and
+`GetInventoryItemLink` return for that slot.
 
 ### `C_Item.IsItemDataCached(itemLocation)` / `IsItemDataCachedByID(item)`
 
@@ -1939,26 +1943,24 @@ item. Does NOT trigger a network query — for that, use
 
 Loads the item's data if it isn't cached. `ITEM_DATA_LOAD_RESULT`
 fires when the data is available — immediately if it is already
-cached. Returns `false` only for an argument that names no item.
+cached. Returns nothing.
 
 ### `C_Item.IsLocked(itemLocation)`
 
-Returns whether the item is currently transient-locked (during
-trade / mail / loot interactions). **Currently a stub** that always
-returns `false` — the ITEM_FIELD_FLAGS bit hasn't been mapped on
-this build. Safe to use; just won't return `true` when the lock is
-actually set.
+Returns `true` while the item is locked: picked up on the cursor, being
+moved, or placed in a trade or mail window — the same state
+`GetContainerItemInfo` reports as `locked`.
 
 ### `C_Item.GetItemSpell(item)`
 
-Returns `(spellName, spellID)` for the item's first on-use spell,
-or `(nil, nil)` for items with no on-use spell or that aren't
-cached yet. `item` is `itemID | "item:N..." | itemLink | name`.
+Returns `spellName, spellID` for the item's first on-use spell, or
+nothing for an item with no on-use spell. For an item that isn't cached
+yet it returns nothing and requests the item, so a follow-up call after
+`GET_ITEM_INFO_RECEIVED` returns the spell.
 
 ```lua
 C_Item.GetItemSpell(6948)  -- "Hearthstone", 8690
-C_Item.GetItemSpell(33312) -- "Conjure Refreshment", 33312 (potion-style item)
-C_Item.GetItemSpell(2589)  -- nil, nil (Linen Cloth — no spell)
+C_Item.GetItemSpell(2589)  -- (nothing: Linen Cloth has no spell)
 ```
 
 3.3.5 already has the stock `GetItemSpell(item)` global, but it
@@ -1980,19 +1982,7 @@ C_Item.IsBound({equipmentSlotIndex = 16})  -- main hand: true once equipped
 C_Item.IsBound({bagID = 0, slotIndex = 1}) -- backpack slot 1
 ```
 
-Implementation: delegates to the engine's `CGItem::IsSoulbound`
-helper (the same predicate the tooltip builder uses to gate the
-bind-label line) which handles the per-instance soulbound bit
-plus the uncommon "enchantment bound the item" path. If that
-returns `false`, we additionally check the item-stats record for
-the `ITEM_FLAG_ACCOUNT_BOUND` proto flag (bit 27) so heirlooms
-register as bound too — modern `C_Item.IsBound` returns `true`
-for them since they can't leave the account.
-
-Returns `false` for empty slots, malformed `itemLocation`, and
-items whose stats record isn't cached yet (pair with
-`C_Item.RequestLoadItemData(itemLocation)` if you're querying a
-recently-seen item that might not be loaded).
+Heirlooms count as bound, since they can't leave the account.
 
 ### `GetInventoryItemRepairCost(invSlot)`
 
@@ -2541,7 +2531,7 @@ local function ReadyTitle(questID, callback)
     f:SetScript("OnEvent", function(_, _, id, success)
         if id == questID then
             f:UnregisterAllEvents()
-            callback(success == 1 and C_QuestLog.GetTitleForQuestID(id) or nil)
+            callback(success and C_QuestLog.GetTitleForQuestID(id) or nil)
         end
     end)
     C_QuestLog.RequestLoadQuestByID(questID)
@@ -4483,21 +4473,19 @@ GameTooltip:Show()
 
 ### `itemLocation`
 
-Three accepted forms for any `C_Item.*` call without the `ByID`
-suffix:
+Accepted forms for any `C_Item.*` call without the `ByID` suffix — an
+`ItemLocation` object or a plain table with the same fields, or an item
+GUID string:
 
 ```lua
-{ equipmentSlotIndex = N }       -- character-pane slot, 1..19
-{ bagID = 0, slotIndex = N }     -- backpack slot, 1..16
-{ bagID = 1..4, slotIndex = N }  -- equipped bag at INVSLOT_BAG1+bagID-1, slot 1..bag size
-"0xHHHHHHHHLLLLLLLL"             -- engine GUID string (with or without "0x" prefix)
+{ equipmentSlotIndex = N }        -- character-pane slot, 1..19
+{ bagID = 0, slotIndex = N }      -- backpack slot, 1..16
+{ bagID = 1..4, slotIndex = N }   -- equipped bag, slot 1..bag size
+{ bagID = -2, slotIndex = N }     -- keyring, 1..32
+{ bagID = -1, slotIndex = N }     -- bank, 1..28 (bank open)
+{ bagID = 5..11, slotIndex = N }  -- bank bag, slot 1..bag size (bank open)
+"0xHHHHHHHHLLLLLLLL"              -- item GUID string (with or without "0x" prefix)
 ```
 
-Non-supported in this build:
-
-- Negative `bagID` (keyring, bank) — these correspond to slots
-  outside the standard equipment+bag range and use different invMgr
-  paths in the engine. Add when an addon actually needs it.
-- Non-item GUIDs — `C_Item.*` calls type-check the GUID against
-  `TYPEMASK_ITEM | TYPEMASK_CONTAINER`, so a unit/player GUID
-  passed here returns `nil` (the wrong thing for the call type).
+Bank slots resolve only while the bank window is open. A GUID of something
+other than an item resolves to no item.

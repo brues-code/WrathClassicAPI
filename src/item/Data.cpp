@@ -57,12 +57,12 @@ const Event::Custom::AutoReserve _reserveItemDataLoadResult{kItemDataLoadResult}
 
 void FireGetItemInfoReceived(int itemID, int success) {
     const int eventID = Event::Custom::Lookup(kGetItemInfoReceived);
-    Event::Custom::Fire(eventID, "%d%d", itemID, success);
+    Event::Custom::Fire(eventID, "%d%b", itemID, success);
 }
 
 void FireItemDataLoadResult(int itemID, int success) {
     const int eventID = Event::Custom::Lookup(kItemDataLoadResult);
-    Event::Custom::Fire(eventID, "%d%d", itemID, success);
+    Event::Custom::Fire(eventID, "%d%b", itemID, success);
 }
 
 // Item-load callback — `__cdecl(itemID, guid, param, success)`, 4 args /
@@ -254,55 +254,45 @@ void PrepareForReload() {
 const Game::ReloadAutoRegister _reload{&PrepareForReload};
 
 int __cdecl Script_IsItemDataCachedByID(void *L) {
-    const int itemID = Item::Arg::ResolveItemID(L, 1);
+    const int itemID =
+        Item::Arg::Require(L, 1, "Usage: local isCached = C_Item.IsItemDataCachedByID(itemInfo)")
+            .itemID;
     const bool cached =
         (itemID > 0) && (CacheFetch(static_cast<uint32_t>(itemID), nullptr) != nullptr);
     Game::Lua::PushBool(L, cached);
     return 1;
 }
 
-// Resolves an itemLocation arg at stack idx to the itemID by walking
-// `Item::Location::Resolve` -> CGItem -> instance block (+0x08) -> itemID
-// (+0x0C). Returns 0 if the slot is empty or the table is malformed.
-int ResolveLocationToItemID(void *L, int idx) {
-    const uint8_t *item = Item::Location::Resolve(L, idx);
-    if (item == nullptr)
-        return 0;
-    auto *instance = *reinterpret_cast<const uint8_t *const *>(
-        item + Offsets::OFF_ITEM_INSTANCE_BLOCK);
-    if (instance == nullptr)
-        return 0;
-    return static_cast<int>(*reinterpret_cast<const uint32_t *>(
-        instance + Offsets::OFF_INSTANCE_BLOCK_ITEM_ID));
+// The itemID held at the location argument; raises `usage` when the argument
+// is malformed or the location is empty.
+int RequireLocationItemID(void *L, const char *usage) {
+    return Item::ID::FromCGItem(Item::Location::RequireItem(L, 1, usage));
 }
 
 int __cdecl Script_IsItemDataCached(void *L) {
-    if (!Item::Location::IsLocationArg(L, 1))
-        return Game::Lua::Error(L, "Usage: C_Item.IsItemDataCached(itemLocation)");
-    const int itemID = ResolveLocationToItemID(L, 1);
+    const int itemID =
+        RequireLocationItemID(L, "Usage: local isCached = C_Item.IsItemDataCached(itemLocation)");
     const bool cached =
         (itemID > 0) && (CacheFetch(static_cast<uint32_t>(itemID), nullptr) != nullptr);
     Game::Lua::PushBool(L, cached);
     return 1;
 }
 
-// Explicit-request path: completion fires ITEM_DATA_LOAD_RESULT. Returns
-// false only for an argument that names no item.
-int RequestExplicit(void *L, int itemID) {
+// Explicit-request path: completion fires ITEM_DATA_LOAD_RESULT.
+int RequestExplicit(int itemID) {
     if (itemID > 0)
         Track(static_cast<uint32_t>(itemID), /*implicit=*/false);
-    Game::Lua::PushBoolean(L, itemID > 0 ? 1 : 0);
-    return 1;
+    return 0;
 }
 
 int __cdecl Script_RequestLoadItemDataByID(void *L) {
-    return RequestExplicit(L, Item::Arg::ResolveItemID(L, 1));
+    return RequestExplicit(
+        Item::Arg::Require(L, 1, "Usage: C_Item.RequestLoadItemDataByID(itemInfo)").itemID);
 }
 
 int __cdecl Script_RequestLoadItemData(void *L) {
-    if (!Item::Location::IsLocationArg(L, 1))
-        return Game::Lua::Error(L, "Usage: C_Item.RequestLoadItemData(itemLocation)");
-    return RequestExplicit(L, ResolveLocationToItemID(L, 1));
+    return RequestExplicit(
+        RequireLocationItemID(L, "Usage: C_Item.RequestLoadItemData(itemLocation)"));
 }
 
 void RegisterLuaFunctions() {
@@ -314,8 +304,6 @@ void RegisterLuaFunctions() {
                                      &Script_IsItemDataCached);
     Game::Lua::RegisterTableFunction("C_Item", "RequestLoadItemData",
                                      &Script_RequestLoadItemData);
-    // String GUID variants (`"0xHHHHHHHHLLLLLLLL"`) deferred — needs
-    // the engine's CGItemMgr GUID resolver re-derived for 3.3.5.
 }
 
 const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};

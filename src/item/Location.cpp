@@ -177,9 +177,24 @@ int GetBagNumSlots(int bagID) {
 
 void *PlayerInventoryManager() { return ResolvePlayerInvMgr(); }
 
-bool IsLocationArg(void *L, int idx) {
+bool IsWellFormed(void *L, int idx) {
     const int t = Game::Lua::Type(L, idx);
-    return t == Game::Lua::TYPE_TABLE || t == Game::Lua::TYPE_STRING;
+    if (t == Game::Lua::TYPE_STRING)
+        return true;
+    if (t != Game::Lua::TYPE_TABLE)
+        return false;
+    int value = 0;
+    if (TryReadIntField(L, idx, "equipmentSlotIndex", &value))
+        return true;
+    return TryReadIntField(L, idx, "bagID", &value) &&
+           TryReadIntField(L, idx, "slotIndex", &value);
+}
+
+const uint8_t *RequireItem(void *L, int idx, const char *usage) {
+    const uint8_t *item = IsWellFormed(L, idx) ? Resolve(L, idx) : nullptr;
+    if (item == nullptr)
+        Game::Lua::ArgError(L, idx, usage);
+    return item;
 }
 
 const uint8_t *ResolveGuidString(const char *guidStr) {

@@ -11,22 +11,16 @@
 // You should have received a copy of the GNU General Public License along with
 // WrathClassicAPI. If not, see <https://www.gnu.org/licenses/>.
 
-// `C_Item.GetItemSpell(item)` — namespaced version of the stock
+// `C_Item.GetItemSpell(itemInfo)` — namespaced version of the stock
 // `GetItemSpell` global that returns the modern `(name, spellID)`
 // shape rather than 3.3.5's `(name, rank)`. The stock global is
-// left untouched.
-//
-// Used both by addons that want a modern-shaped call and
-// internally by `C_Container.PlayerHasHearthstone` /
-// `UseHearthstone`, which match items by spellID (hearthstone
-// spellID 8690) rather than by hardcoded itemIDs — so any item
-// the engine considers a hearthstone-equivalent (e.g. the
-// Hearthstone Toy, custom-server reskinned hearthstones)
-// counts.
+// left untouched. Returns nothing for an item with no use spell, or one
+// whose data isn't cached yet (the query is started, as GetItemInfo does).
 
 #include "Game.h"
 #include "Offsets.h"
 #include "item/Arg.h"
+#include "item/Data.h"
 #include "spell/Lookup.h"
 
 #include <cstdint>
@@ -46,17 +40,15 @@ uint32_t ResolveOnUseSpellID(uint32_t itemID) {
 }
 
 int __cdecl Script_GetItemSpell(void *L) {
-    const int itemID = Item::Arg::ResolveItemID(L, 1);
-    if (itemID <= 0) {
-        Game::Lua::PushNil(L);
-        Game::Lua::PushNil(L);
-        return 2;
-    }
+    const int itemID =
+        Item::Arg::Require(L, 1, "Usage: local spellName, spellID = C_Item.GetItemSpell(itemInfo)")
+            .itemID;
+    if (itemID <= 0)
+        return 0;
     const uint32_t spellID = ResolveOnUseSpellID(static_cast<uint32_t>(itemID));
     if (spellID == 0) {
-        Game::Lua::PushNil(L);
-        Game::Lua::PushNil(L);
-        return 2;
+        Item::Data::WarmCache(static_cast<uint32_t>(itemID));
+        return 0;
     }
     const char *name = ::Spell::Lookup::NameForSpell(spellID);
     Game::Lua::PushString(L, name);

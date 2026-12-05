@@ -12,14 +12,14 @@
 // WrathClassicAPI. If not, see <https://www.gnu.org/licenses/>.
 
 // `C_Item.GetItemLocation(itemGUID)` — modern WoW's lookup that
-// goes from a GUID string back to an `ItemLocation` table. The
+// goes from a GUID string back to an `ItemLocation` object. The
 // engine's `ObjectMgr::Get` resolves the GUID to the CGItem
 // pointer (handled by our existing `Item::Location::Resolve`'s
 // string branch); we then walk the local player's inventory
 // slots comparing pointer identity to find where that item lives,
-// and emit the matching `{equipmentSlotIndex = N}` or
-// `{bagID, slotIndex}` table that mirrors the other modern
-// `C_Item.*` accessors.
+// and return an `ItemLocationMixin` object holding
+// `equipmentSlotIndex` or `bagID`/`slotIndex`, as
+// `ItemLocation:CreateFromEquipmentSlot` / `CreateFromBagAndSlot` build.
 //
 // Returns nil if:
 //   * the GUID string is malformed / resolves to nothing
@@ -32,6 +32,7 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "baselib/Mixin.h"
 #include "item/Location.h"
 
 #include <cstdint>
@@ -40,14 +41,24 @@ namespace Item::GetLocation {
 
 namespace {
 
-void PushEquipmentSlot(void *L, int slot1Based) {
+// Pushes a new table carrying ItemLocationMixin's methods.
+void PushItemLocation(void *L) {
     Game::Lua::NewTable(L);
+    const int obj = Game::Lua::GetTop(L);
+    Game::Lua::GetGlobal(L, "ItemLocationMixin");
+    if (Game::Lua::Type(L, -1) == Game::Lua::TYPE_TABLE)
+        BaseLib::Mixin::Into(L, obj, obj + 1);
+    Game::Lua::SetTop(L, obj);
+}
+
+void PushEquipmentSlot(void *L, int slot1Based) {
+    PushItemLocation(L);
     Game::Lua::SetFieldNumber(L, "equipmentSlotIndex",
                               static_cast<double>(slot1Based));
 }
 
 void PushBagSlot(void *L, int bagID, int slotIndex) {
-    Game::Lua::NewTable(L);
+    PushItemLocation(L);
     Game::Lua::SetFieldNumber(L, "bagID", static_cast<double>(bagID));
     Game::Lua::SetFieldNumber(L, "slotIndex",
                               static_cast<double>(slotIndex));
@@ -75,11 +86,12 @@ int __cdecl Script_GetItemLocation(void *L) {
         }
     }
 
-    // Backpack (bagID 0, 16 slots) + four equipped bags (bagID 1..4).
-    // GetBagNumSlots returns 0 for empty bag slots, which short-
-    // circuits the inner loop and avoids the engine's bounds-check
-    // overhead for slots we know don't exist.
-    for (int bagID = 0; bagID <= 4; ++bagID) {
+    // Backpack and bags (0..4), keyring (-2), bank (-1) and bank bags
+    // (5..11). GetBagNumSlots returns 0 for an empty bag slot, which
+    // short-circuits the inner loop; bank slots only resolve while the
+    // bank is open.
+    static const int kBagIDs[] = {0, 1, 2, 3, 4, -2, -1, 5, 6, 7, 8, 9, 10, 11};
+    for (const int bagID : kBagIDs) {
         const int n = Item::Location::GetBagNumSlots(bagID);
         for (int slotIndex = 1; slotIndex <= n; ++slotIndex) {
             if (Item::Location::ResolveBagSlot(bagID, slotIndex) == target) {

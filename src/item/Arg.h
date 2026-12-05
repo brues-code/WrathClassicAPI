@@ -32,6 +32,8 @@ struct Resolved {
     // The permanent enchant (SpellItemEnchantment ID) from an item link's
     // field 2, 0 for none.
     int enchant = 0;
+    // The three socketed gems (link fields 3..5), 0 for an empty socket.
+    int gems[3] = {0, 0, 0};
 };
 
 // Resolves a Lua arg at 1-based stack `idx` to an item reference, matching
@@ -45,6 +47,12 @@ struct Resolved {
 //   - any other string       → returned via `name` for name-match callers
 // Returns `{0, nullptr}` for nil, tables, or unresolved input.
 Resolved Resolve(void *L, int idx);
+
+// The itemInfo argument at `idx`: raises `usage` as an argument error unless it
+// is a number or a string (the modern client's itemInfo contract, 3.80
+// FUN_140b0bde0), then resolves it as Resolve does. An unknown item still
+// resolves to itemID 0 without raising.
+Resolved Require(void *L, int idx, const char *usage);
 
 // Convenience: itemID only, dropping any name info. Equivalent to
 // `Resolve(L, idx).itemID`. Suitable for callers that don't support
