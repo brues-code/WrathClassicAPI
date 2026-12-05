@@ -258,7 +258,7 @@ Conventions:
   - [`mixin="Name, ..."`](#mixinname-)
   - [`<KeyValues>`](#keyvalues)
   - [`<Scripts>` `method="Name"`](#scripts-methodname)
-  - [`C_XMLUtil.DoesTemplateExist(templateName)`](#c_xmlutildoestemplateexisttemplatename)
+  - [`DoesTemplateExist(templateName)` / `C_XMLUtil.DoesTemplateExist(templateName)`](#doestemplateexisttemplatename--c_xmlutildoestemplateexisttemplatename)
   - [`C_XMLUtil.GetTemplateInfo(templateName)`](#c_xmlutilgettemplateinfotemplatename)
   - [`C_XMLUtil.GetTemplates()`](#c_xmlutilgettemplates)
 - [Globals](#globals)
@@ -4485,13 +4485,15 @@ The functions below look up the virtual frame templates
 (`<Frame virtual="true">` and others) that `inherits=` and the template
 argument of `CreateFrame` use.
 
-### `C_XMLUtil.DoesTemplateExist(templateName)`
+### `DoesTemplateExist(templateName)` / `C_XMLUtil.DoesTemplateExist(templateName)`
 
 Returns `true` if a virtual frame template of that name is registered,
-`false` otherwise. Case-insensitive.
+`false` otherwise. Case-insensitive. A `templateName` that is not a
+string raises `Usage: DoesTemplateExist("template")` (the
+`C_XMLUtil` form: `Usage: C_XMLUtil.DoesTemplateExist("name")`).
 
 ```lua
-C_XMLUtil.DoesTemplateExist("UIPanelButtonTemplate")  -- true
+DoesTemplateExist("UIPanelButtonTemplate")            -- true
 C_XMLUtil.DoesTemplateExist("NopeNotReal")            -- false
 ```
 

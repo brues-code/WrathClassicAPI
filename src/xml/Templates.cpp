@@ -16,7 +16,8 @@
 //
 //   GetTemplates()          -> { { name, type }, ... } over every registered template
 //   GetTemplateInfo("name") -> { type, width, height, keyValues, inherits } or nil
-//   DoesTemplateExist("name") -> bool
+//   DoesTemplateExist("name") -> bool, also the global DoesTemplateExist (3.80
+//                               0x1428D9A90)
 //
 // The engine keeps virtual templates in a Storm hash table (see the Virtual XML
 // templates block in Offsets.h). The by-name calls go through the engine's own
@@ -162,22 +163,29 @@ int __cdecl Script_GetTemplateInfo(void *L) {
     return 1;
 }
 
-// `C_XMLUtil.DoesTemplateExist(name)` -> bool.
-int __cdecl Script_DoesTemplateExist(void *L) {
-    if (!Game::Lua::IsString(L, 1)) {
-        Game::Lua::Error(L, "Usage: C_XMLUtil.DoesTemplateExist(\"name\")");
-        return 0;
-    }
+// DoesTemplateExist(name) -> bool; raises `usage` unless `name` is a string.
+int DoesTemplateExist(void *L, const char *usage) {
+    if (!Game::Lua::IsString(L, 1))
+        return Game::Lua::Error(L, "%s", usage);
     const char *name = Game::Lua::ToString(L, 1);
     const uint8_t *node = (name != nullptr) ? LookupRegistryNode(name) : nullptr;
     Game::Lua::PushBool(L, node != nullptr);
     return 1;
 }
 
+int __cdecl Script_DoesTemplateExist(void *L) {
+    return DoesTemplateExist(L, "Usage: DoesTemplateExist(\"template\")");
+}
+
+int __cdecl Script_C_XMLUtil_DoesTemplateExist(void *L) {
+    return DoesTemplateExist(L, "Usage: C_XMLUtil.DoesTemplateExist(\"name\")");
+}
+
 void RegisterLuaFunctions() {
     Game::Lua::RegisterTableFunction("C_XMLUtil", "GetTemplates", &Script_GetTemplates);
     Game::Lua::RegisterTableFunction("C_XMLUtil", "GetTemplateInfo", &Script_GetTemplateInfo);
-    Game::Lua::RegisterTableFunction("C_XMLUtil", "DoesTemplateExist", &Script_DoesTemplateExist);
+    Game::Lua::RegisterTableFunction("C_XMLUtil", "DoesTemplateExist", &Script_C_XMLUtil_DoesTemplateExist);
+    Game::Lua::RegisterGlobalFunction("DoesTemplateExist", &Script_DoesTemplateExist);
 }
 
 const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};
