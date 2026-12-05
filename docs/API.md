@@ -3505,73 +3505,82 @@ local value = FrameDeltaLerp(current, target, 0.25)  -- eases toward target
 
 ### `C_DateAndTime.GetCurrentCalendarTime()`
 
-Returns a fresh `CalendarTime` table for the current server time:
+Returns a `CalendarTime` table for the current server time:
 
 ```lua
 C_DateAndTime.GetCurrentCalendarTime()
--- { year = 2026, month = 5, monthDay = 23, weekday = 6, hour = 14, minute = 37 }
+-- { year = 2026, month = 5, monthDay = 23, weekday = 6, day = 0, hour = 14, minute = 37 }
 ```
 
-CalendarTime field conventions (matching Blizzard's modern
-`TimeDocumentation.lua`):
+A `CalendarTime` table has these fields:
 
-| Field      | Range  | Notes                              |
-|------------|--------|------------------------------------|
-| `year`     | full   | e.g. 2026                          |
-| `month`    | 1..12  | Lua-indexed (Jan = 1)              |
-| `monthDay` | 1..31  | Lua-indexed                        |
-| `weekday`  | 1..7   | Lua-indexed (Sunday = 1)           |
-| `hour`     | 0..23  |                                    |
-| `minute`   | 0..59  |                                    |
+| Field      | Range  | Notes                    |
+|------------|--------|--------------------------|
+| `year`     | full   | For example `2026`       |
+| `month`    | 1..12  | January is `1`           |
+| `monthDay` | 1..31  |                          |
+| `weekday`  | 1..7   | Sunday is `1`            |
+| `day`      | 0      | Always `0`               |
+| `hour`     | 0..23  |                          |
+| `minute`   | 0..59  |                          |
 
 Returns `nil` before login.
 
+Every call below that takes a `CalendarTime` needs all its fields except
+`day` as numbers. A missing field, or an argument that isn't a table,
+raises the call's usage error, for example
+`bad argument #1 to '?' (Usage: local newDate = C_DateAndTime.AdjustTimeByDays(date, days))`.
+
 ### `C_DateAndTime.GetCalendarTimeFromEpoch(epoch)`
 
-Inverse — decomposes a Unix epoch into a CalendarTime table.
+Returns the `CalendarTime` for `epoch`, a time in **microseconds** since
+1970-01-01 UTC, in your computer's time zone.
 
 ```lua
-C_DateAndTime.GetCalendarTimeFromEpoch(1716123456)
--- { year=2024, month=5, monthDay=19, weekday=1, hour=14, minute=17 }
+C_DateAndTime.GetCalendarTimeFromEpoch(GetServerTime() * 1000000)
 ```
 
 ### `C_DateAndTime.AdjustTimeByDays(t, days)` / `AdjustTimeByMinutes(t, minutes)`
 
-Returns a new CalendarTime table that's `days` (or `minutes`)
-offset from `t`. Negative deltas walk backwards. The math goes
-through epoch conversion, so month/year rollover is handled
-correctly.
+Returns a new `CalendarTime` that is `days` (or `minutes`) after `t`. A
+negative number goes back. Month and year changes are handled, and the
+new `weekday` is correct for the new date.
 
 ```lua
+local now = C_DateAndTime.GetCurrentCalendarTime()
 local tomorrow = C_DateAndTime.AdjustTimeByDays(now, 1)
 local fiveMinAgo = C_DateAndTime.AdjustTimeByMinutes(now, -5)
 ```
 
 ### `C_DateAndTime.CompareCalendarTime(lhs, rhs)`
 
-Returns `-1` / `0` / `1` for `lhs < rhs` / `==` / `>`. Compares via
-epoch so normalization is consistent — `{month=13, monthDay=1}`
-compares correctly as "January next year".
+Returns `1` when `lhs` is earlier than `rhs`, `-1` when it is later, and
+`0` when they are the same.
+
+```lua
+local now = C_DateAndTime.GetCurrentCalendarTime()
+C_DateAndTime.CompareCalendarTime(now, C_DateAndTime.AdjustTimeByDays(now, 1))   -- 1
+```
+
+The fields are compared in this order: `year`, `month`, `monthDay`,
+`weekday`, `hour`, `minute`. A field is skipped when either side has it
+below its range (a `year` before 2000, a `month`, `monthDay` or `weekday`
+below `1`, a negative `hour` or `minute`). Out-of-range values are not
+corrected: `{month = 13}` is not January of the next year.
 
 ### `C_DateAndTime.GetSecondsUntilDailyReset()`
 
-Returns seconds until the next daily reset, using the engine's own
-reset clock (the same value `GetQuestResetTime` returns). That clock
-is populated by a server-broadcast calendar packet, so it respects
-the actual reset schedule the server uses — 3am server-local on
-retail Wrath, arbitrary on private servers.
+Returns the seconds until the next daily reset, on the reset schedule
+the server uses. This is the same value `GetQuestResetTime` returns.
 
 ```lua
 local s = C_DateAndTime.GetSecondsUntilDailyReset()
-print(string.format("Daily reset in %dh %dm", s/3600, (s%3600)/60))
+print(string.format("Daily reset in %dh %dm", s / 3600, (s % 3600) / 60))
 ```
 
-Returns `nil` if the server hasn't broadcast a reset epoch yet
-(pre-login or very early in the session).
-
-`C_DateAndTime.GetSecondsUntilWeeklyReset` is **not** implemented —
-3.3.5 has no analogous server-broadcast weekly clock. Compute your
-own from the daily reset if you need it.
+Returns `0` before the server has sent its reset time.
+`C_DateAndTime.GetSecondsUntilWeeklyReset` is not available, because the
+server sends no weekly reset time.
 
 ### `C_DateAndTime.GetServerTimeLocal()`
 
