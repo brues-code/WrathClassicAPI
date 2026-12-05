@@ -986,6 +986,7 @@ enum Offsets {
     LUA_REMOVE        = 0x0084DC50, // void lua_remove(L, idx)
     LUA_PUSH_VALUE    = 0x0084DE50, // void lua_pushvalue(L, idx)
     LUA_TYPE          = 0x0084DEB0, // int  lua_type(L, idx)
+    LUA_TYPE_NAME     = 0x0084DED0, // const char *lua_typename(L, t)
     LUA_IS_NUMBER     = 0x0084DF20, // int  lua_isnumber(L, idx)
     LUA_IS_STRING     = 0x0084DF60, // int  lua_isstring(L, idx)
     LUA_TO_NUMBER     = 0x0084E030, // double lua_tonumber(L, idx)
@@ -1001,6 +1002,7 @@ enum Offsets {
     LUA_RAW_SET       = 0x0084E970, // void lua_rawset(L, idx)
     LUAL_ERROR        = 0x0084F280, // int  luaL_error(L, fmt, ...) (cdecl, varargs)
     LUAL_ARG_ERROR    = 0x0084F8B0, // int  luaL_argerror(L, narg, extramsg) — "bad argument #n to 'f' (msg)"
+    LUAL_CHECK_LSTRING = 0x0084F9F0, // const char *luaL_checklstring(L, narg, len*) — "string expected, got x"
     LUA_TO_USERDATA   = 0x0084E1C0, // void *lua_touserdata(L, idx) — returns NULL for non-userdata
     LUA_TO_BOOLEAN    = 0x0084E0B0, // int   lua_toboolean(L, idx) — returns 0 for nil/false/missing, 1 otherwise
     LUA_PCALL         = 0x0084EC50, // int   lua_pcall(L, nargs, nresults, errfunc) — protected call

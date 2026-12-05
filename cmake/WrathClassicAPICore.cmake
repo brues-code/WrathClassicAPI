@@ -45,18 +45,6 @@ elseif(WRATHCLASSICAPI_TAG)
     "Invalid WRATHCLASSICAPI_TAG: ${WRATHCLASSICAPI_TAG} (expected vMAJOR.MINOR.PATCH)")
 endif()
 
-# tinycbor (vendored, external/tinycbor) — the C sources for C_EncodingUtil's
-# CBOR serializer, compiled straight into the front-end DLL. picojson
-# (external/picojson) is header-only, so the JSON serializer needs no sources.
-set(WRATHCLASSICAPI_TINYCBOR_SOURCES
-    "${WRATHCLASSICAPI_CORE_ROOT}/external/tinycbor/src/cborencoder.c"
-    "${WRATHCLASSICAPI_CORE_ROOT}/external/tinycbor/src/cborencoder_close_container_checked.c"
-    "${WRATHCLASSICAPI_CORE_ROOT}/external/tinycbor/src/cborencoder_float.c"
-    "${WRATHCLASSICAPI_CORE_ROOT}/external/tinycbor/src/cborparser.c"
-    "${WRATHCLASSICAPI_CORE_ROOT}/external/tinycbor/src/cborparser_dup_string.c"
-    "${WRATHCLASSICAPI_CORE_ROOT}/external/tinycbor/src/cborparser_float.c"
-    "${WRATHCLASSICAPI_CORE_ROOT}/external/tinycbor/src/cborerrorstrings.c")
-
 # Adds the core's sources, generated inputs, include directories and version
 # define to an already-created front-end target.
 function(wrathclassicapi_add_core target)
@@ -78,14 +66,12 @@ function(wrathclassicapi_add_core target)
 
     target_sources(${target} PRIVATE
         ${_core_sources}
-        ${_core_headers}
-        ${WRATHCLASSICAPI_TINYCBOR_SOURCES})
+        ${_core_headers})
 
     target_include_directories(${target} PRIVATE
         "${WRATHCLASSICAPI_CORE_ROOT}/src"
         "${CMAKE_BINARY_DIR}/generated"
-        "${WRATHCLASSICAPI_CORE_ROOT}/external"
-        "${WRATHCLASSICAPI_CORE_ROOT}/external/tinycbor/src")
+        "${WRATHCLASSICAPI_CORE_ROOT}/external/rapidjson/include")
 
     target_compile_definitions(${target} PRIVATE
         WRATHCLASSICAPI_VERSION_VALUE=${WRATHCLASSICAPI_VERSION_VALUE})

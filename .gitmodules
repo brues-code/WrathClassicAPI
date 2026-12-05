@@ -1,9 +1,7 @@
 [submodule "external/minhook"]
 	path = external/minhook
 	url = https://github.com/TsudaKageyu/minhook.git
-[submodule "external/picojson"]
-	path = external/picojson
-	url = https://github.com/kazuho/picojson.git
-[submodule "external/tinycbor"]
-	path = external/tinycbor
-	url = https://github.com/intel/tinycbor.git
+[submodule "external/rapidjson"]
+	path = external/rapidjson
+	url = https://github.com/Tencent/rapidjson.git
+	shallow = true

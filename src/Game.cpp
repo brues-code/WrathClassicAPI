@@ -43,6 +43,8 @@ namespace Lua {
     F(GetTop,      lua_gettop,      LUA_GET_TOP)      \
     F(SetTop,      lua_settop,      LUA_SET_TOP)      \
     F(Type,        lua_type,        LUA_TYPE)         \
+    F(TypeName,    lua_typename,    LUA_TYPE_NAME)    \
+    F(CheckLString,luaL_checklstring,LUAL_CHECK_LSTRING)\
     F(ToUserdata,  lua_touserdata,  LUA_TO_USERDATA)  \
     F(ToBoolean,   lua_toboolean,   LUA_TO_BOOLEAN)   \
     F(Error,       luaL_error,      LUAL_ERROR)       \
