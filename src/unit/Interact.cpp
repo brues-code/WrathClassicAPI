@@ -18,13 +18,16 @@
 // It resolves the unit as the engine's own InteractUnit does (Script_
 // InteractUnit 0x00527F00): "mouseover" is the hovered object of any kind,
 // anything else goes through CGGameUI::ClosestObjectMatch (a token first,
-// then a name). Then the engine's own world right-click:
-//   - looseTargeting false: CGGameUI::OnSpriteRightClick, which targets the
-//     object and runs its OnRightClick (vendor, loot, gossip, mailbox, …);
-//   - looseTargeting true (the default): the same while there is no target;
-//     with one, only the object's OnRightClick, so the chosen target stays.
-//     For a `soft` / `any` token it fires PLAYER_SOFT_TARGET_INTERACTION
-//     first, as the 3.80.2 client's InteractUnit does (FUN_1417409e0).
+// then a name). Then the engine's own world right-click,
+// CGGameUI::OnSpriteRightClick, which targets the object and runs its
+// OnRightClick (vendor, loot, gossip, mailbox, …):
+//   - looseTargeting false: as a click, so the object becomes the target;
+//   - looseTargeting true (the default): its select runs for a loose reason
+//     (Target::Reason::SelectFor), InteractKey for a `soft` / `any` token and
+//     Auto for any other, as the 3.80.2 client's InteractUnit sets them
+//     (FUN_1417409e0). So a chosen target stays, and with none (or a loose
+//     one) the object becomes the target. A `soft` / `any` token fires
+//     PLAYER_SOFT_TARGET_INTERACTION first.
 // `anyleftinteract` is refused, as 3.80.2 refuses it. Tainted code gets the
 // blocked-action feedback, as with the engine's InteractUnit.
 
@@ -32,6 +35,7 @@
 #include "Offsets.h"
 #include "event/Custom.h"
 #include "object/Object.h"
+#include "target/Reason.h"
 #include "unit/Player.h"
 
 #include <cfloat>
@@ -45,7 +49,6 @@ namespace {
 using ClosestObjectMatch_t = uint64_t(__cdecl *)(const char *name, uint32_t typeMask, int targetType, int exact,
                                                  float maxDistance, int ignoreHostileTotems);
 using OnSpriteRightClick_t = int(__cdecl *)(uint32_t guidLo, uint32_t guidHi);
-using OnRightClick_t = void(__thiscall *)(void *object);
 using BlockedFeedback_t = void(__cdecl *)(void *object, int type);
 
 constexpr const char kInteraction[] = "PLAYER_SOFT_TARGET_INTERACTION";
@@ -74,15 +77,13 @@ bool Interact(void *L, const char *token, bool loose) {
     }
     if (!loose)
         return SpriteRightClick(guid);
-    void *object = Object::ByGuid(guid, Offsets::OBJ_FLAGS_OBJECT);
-    if (object == nullptr || Unit::LocalPlayer() == nullptr)
+    if (Object::ByGuid(guid, Offsets::OBJ_FLAGS_OBJECT) == nullptr || Unit::LocalPlayer() == nullptr)
         return false;
-    if (_strnicmp(token, "soft", 4) == 0 || _strnicmp(token, "any", 3) == 0)
+    const bool soft = _strnicmp(token, "soft", 4) == 0 || _strnicmp(token, "any", 3) == 0;
+    if (soft)
         Event::Custom::Fire(Event::Custom::Lookup(kInteraction), "");
-    if (Object::ReadGlobal<uint64_t>(Offsets::VAR_TARGET_GUID) == 0)
-        return SpriteRightClick(guid);
-    Object::Virtual<OnRightClick_t>(object, Offsets::OFF_CGOBJECT_VTBL_ON_RIGHT_CLICK)(object);
-    return true;
+    const Target::Reason::SelectFor why{soft ? Target::Reason::InteractKey : Target::Reason::Auto};
+    return SpriteRightClick(guid);
 }
 
 int __cdecl Script_InteractUnit(void *L) {

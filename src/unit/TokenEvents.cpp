@@ -28,13 +28,15 @@
 // for unit events (Script_SendUnitSignal fires each event once per token).
 // A post-hook returns the engine's tokens plus the soft ones, from buffers of
 // our own: the engine's holds eight, and other client mods that hook the
-// same function append into whatever array it returns.
+// same function append into whatever array it returns. For a SoftTargetForce
+// target it drops `target` (Target::Reason::Hidden).
 
 #include "unit/TokenEvents.h"
 
 #include "Game.h"
 #include "Offsets.h"
 #include "object/Object.h"
+#include "target/Reason.h"
 #include "target/SoftInteract.h"
 #include "target/SoftUnit.h"
 
@@ -86,14 +88,23 @@ void Append(int &n, uint64_t guid, uint64_t soft, const char *token) {
 
 char **__cdecl TokenIds_h(const uint64_t *guid, int *count) {
     char **engine = g_tokenIdsOriginal(guid, count);
-    if (engine == nullptr || guid == nullptr || !HasSoftToken(*guid))
+    if (engine == nullptr || guid == nullptr)
         return engine;
-    int n = *count < kSlots ? *count : kSlots;
+    // A SoftTargetForce target is no one's `target`.
+    const bool hidden = Target::Reason::Hidden() && *guid == Target::Reason::Selection();
+    if (!hidden && !HasSoftToken(*guid))
+        return engine;
+    const int total = *count < kSlots ? *count : kSlots;
     for (int i = 0; i < kSlots; ++i)
         g_tokens[i] = g_buffers[i];
-    for (int i = 0; i < n; ++i)
-        if (engine[i] != g_tokens[i])
-            strncpy_s(g_tokens[i], kTokenSize, engine[i], _TRUNCATE);
+    int n = 0;
+    for (int i = 0; i < total; ++i) {
+        if (hidden && _stricmp(engine[i], "target") == 0)
+            continue;
+        if (engine[i] != g_tokens[n])
+            strncpy_s(g_tokens[n], kTokenSize, engine[i], _TRUNCATE);
+        ++n;
+    }
     using Target::SoftUnit::Side;
     Append(n, *guid, Target::SoftUnit::Get(Side::Enemy), "softenemy");
     Append(n, *guid, Target::SoftUnit::Get(Side::Friend), "softfriend");

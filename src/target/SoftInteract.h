@@ -25,9 +25,9 @@ uint64_t Get();
 // (its cursor is not an Unable form).
 bool Usable();
 
-// The `anyinteract` GUID: the soft object, or the target when it is an
-// interact candidate the player can use right now, or the target when there
-// is no soft object.
+// The `anyinteract` GUID: the soft object, or a chosen (not loose) target
+// when it is an interact candidate the player can use right now, or the
+// target when there is no soft object.
 uint64_t GetAny();
 
 // The soft driver's (Target::SoftUnit) steps: the pick on a rebuild of the

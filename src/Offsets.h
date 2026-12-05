@@ -4050,12 +4050,10 @@ enum Offsets {
     OBJECT_TYPE_CORPSE = 7,
     // Virtuals, all `__thiscall`: facing `float()`, the true render scale
     // (display scale times the object's) `float()`, CanHighlight `bool()` (the
-    // world cursor's gate), the model `CM2Model *()` (a mounted unit's mount),
-    // OnRightClick `void()` (what a right click in the world does).
+    // world cursor's gate), the model `CM2Model *()` (a mounted unit's mount).
     OFF_CGOBJECT_VTBL_GET_FACING = 0x34,
     OFF_CGOBJECT_VTBL_GET_TRUE_SCALE = 0x7C,
     OFF_CGOBJECT_VTBL_CAN_HIGHLIGHT = 0xA4,
-    OFF_CGOBJECT_VTBL_ON_RIGHT_CLICK = 0xB0,
     OFF_CGOBJECT_VTBL_GET_MODEL = 0xD4,
     // CM2Model -> CM2Shared (+0x2C) flags (+0x08) bit 0: loaded. The bounding
     // box read (FUN_M2MODEL_GET_BOUNDING_BOX) waits for a load otherwise.
@@ -4269,4 +4267,54 @@ enum Offsets {
     VTBL_LAYOUT_SET_HEIGHT = 0x20,
     FRAMEPOINT_TOP = 1,
     FRAMEPOINT_BOTTOM = 7,
+
+    // --- Target reasons (src/target/Reason, NameplateDim) -------------------------------
+
+    // CGGameUI::Target — `void __cdecl(WOWGUID guid)` (by value, 8 bytes). 0
+    // saves the target as the last one and clears it; any other GUID: the
+    // taint, charm and awaiting-spell gates (Spell_C_IsTargeting `bool
+    // __cdecl()`: the click binds the spell instead), nothing for the same
+    // target, then last = target (also when it is 0), ClearTarget(old, 0),
+    // the new target, PLAYER_TARGET_CHANGED through FrameScript_SignalEvent
+    // `void __cdecl(int index, const char *format, ...)`, and the melee
+    // attack carried to it. It lights the new target (highlight type 0)
+    // while the interface shows or unitHighlights is on.
+    FUN_GAMEUI_TARGET = 0x00524BF0,
+    FUN_SPELL_IS_TARGETING = 0x007FD620,
+    FUN_FRAMESCRIPT_SIGNAL_EVENT_VARARGS = 0x0081B530,
+    VAR_LAST_TARGET_GUID = 0x00BD07B8,
+    HIGHLIGHT_TARGET = 0,
+
+    // CGGameUI::ClearTarget — `void __cdecl(WOWGUID guid, BOOL send)`: clears
+    // the target when it is `guid` (or for 0); with `send` it also tells the
+    // server and fires PLAYER_TARGET_CHANGED. Target calls it with 0 before
+    // it sets the new one; every other clear (ClearTarget, a deselect click,
+    // a party or raid member leaving, an object going away) sends.
+    FUN_GAMEUI_CLEAR_TARGET = 0x005241B0,
+
+    // TargetAttacker — `void __cdecl(const WOWGUID *attacker)`: the engine's
+    // own auto-target, Target(attacker) while there is no target. Called when
+    // a unit attacks the player or starts a spell on them.
+    FUN_TARGET_ATTACKER = 0x00755020,
+
+    // Script_ClearTarget — `int __cdecl(lua_State *)`: clears the target and
+    // returns 1, or nil when there was none.
+    FUN_SCRIPT_CLEAR_TARGET = 0x00525FC0,
+
+    // The target's circle, CGUnit_C::RenderTargetSelection —
+    // `void __thiscall(unit)` (vtable +0x6C), drawn by
+    // FUN_WORLDFRAME_RENDER_TRACKED for the target only.
+    FUN_UNIT_RENDER_TARGET_SELECTION = 0x00725980,
+
+    // CGNamePlateFrame::OnLayerUpdate — `void __thiscall(plate, float
+    // elapsedSec)`: first the plate's frame level, then its alpha through
+    // CSimpleFrame::SetFrameAlpha `void __thiscall(frame, uint8_t)`: 0xFF
+    // with no target or for the target's plate, else 0x7F. Then the frame's
+    // own OnLayerUpdate, which runs the plate's Lua OnUpdate. The plate's
+    // unit GUID is at +0x2A8.
+    FUN_NAMEPLATE_ON_LAYER_UPDATE = 0x0098E9F0,
+    FUN_FRAME_SET_FRAME_ALPHA = 0x0048EA10,
+    OFF_NAMEPLATE_GUID = 0x2A8,
+    NAMEPLATE_ALPHA_DIM = 0x7F,
+    NAMEPLATE_ALPHA_FULL = 0xFF,
 };

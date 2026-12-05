@@ -28,10 +28,14 @@
 // (0x004F6F90), inside the world render, before the target's own. A soft
 // unit that is also the target gets only the target's circle. Units only:
 // a game object has no selection circle.
+//
+// A loose target (Target::Reason: the SoftTargetForce target among them) is
+// not a chosen one, so its circle is the soft one too.
 
 #include "Game.h"
 #include "Offsets.h"
 #include "object/Object.h"
+#include "target/Reason.h"
 #include "target/SoftInteract.h"
 #include "target/SoftUnit.h"
 
@@ -109,6 +113,22 @@ void __fastcall RenderTracked_h(void *worldFrame) {
 
 const Game::HookAutoRegister _hook{Offsets::FUN_WORLDFRAME_RENDER_TRACKED, reinterpret_cast<void *>(&RenderTracked_h),
                                    reinterpret_cast<void **>(&g_original)};
+
+using RenderTarget_t = void(__fastcall *)(void *unit, void *edx);
+RenderTarget_t g_targetOriginal = nullptr;
+
+void __fastcall RenderTarget_h(void *unit, void *edx) {
+    if (Reason::IsLoose()) {
+        if (Object::ReadGlobal<int>(Offsets::VAR_UI_VISIBLE) != 0)
+            DrawSoftCircle(unit);
+    } else {
+        g_targetOriginal(unit, edx);
+    }
+}
+
+const Game::HookAutoRegister _targetHook{Offsets::FUN_UNIT_RENDER_TARGET_SELECTION,
+                                         reinterpret_cast<void *>(&RenderTarget_h),
+                                         reinterpret_cast<void **>(&g_targetOriginal)};
 
 } // namespace
 

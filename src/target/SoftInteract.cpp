@@ -23,8 +23,8 @@
 //     game objects within 16 yd, that the cursor over them would show an
 //     interact mode for (the engine's own verdict, Cursor::Hover);
 //   - the pick, on a rebuild (FUN_1405e1410 / 1280): the target, when it is
-//     an interact candidate the player can use right now and
-//     SoftTargetMatchLocked matches it; else, with the player's own channel
+//     a chosen (not loose) interact candidate the player can use right now
+//     and SoftTargetMatchLocked matches it; else, with the player's own channel
 //     object (the fishing bobber) a candidate, the best of those anywhere on
 //     screen; else the best interact candidate in view inside
 //     SoftTargetInteractArc. The object the player is already interacting
@@ -48,6 +48,7 @@
 #include "event/Custom.h"
 #include "object/Object.h"
 #include "target/Priority.h"
+#include "target/Reason.h"
 #include "target/SoftTarget.h"
 #include "target/SoftUnit.h"
 #include "unit/TokenEvents.h"
@@ -116,10 +117,10 @@ bool Usable() { return g_soft != 0 && g_now; }
 
 // 3.80.2's ActionTarget for interact (FUN_1405dd580 with 0x100).
 uint64_t GetAny() {
-    const uint64_t target = SoftUnit::Selection();
+    const uint64_t target = Reason::Selection();
     if (g_soft == 0)
         return target;
-    if (target == 0 || g_soft == target || !Priority::Has(target, Priority::Interact))
+    if (target == 0 || g_soft == target || Reason::IsLoose() || !Priority::Has(target, Priority::Interact))
         return g_soft;
     return ReachOf(target) == Reach::Now ? target : g_soft;
 }
@@ -129,7 +130,8 @@ void Pick(uint32_t lockedFlags, uint64_t target) {
         g_soft = 0;
         return;
     }
-    if ((lockedFlags & Priority::Interact) != 0 && !Busy(target) && ReachOf(target) == Reach::Now) {
+    if ((lockedFlags & Priority::Interact) != 0 && !Reason::IsLoose() && !Busy(target) &&
+        ReachOf(target) == Reach::Now) {
         g_soft = target;
         return;
     }

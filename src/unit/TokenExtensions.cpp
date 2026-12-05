@@ -28,9 +28,14 @@
 // whose rest does not parse is left to the engine, which tries it as a name.
 // softinteract / anyinteract can name a game object; UnitGUID answers it,
 // the unit readers answer nil.
+//
+// A SoftTargetForce target (Target::Reason::Hidden) is the engine's target
+// but no one's `target`: `target`, `targettarget` and every longer `target`
+// chain name nobody while it is.
 
 #include "Game.h"
 #include "Offsets.h"
+#include "target/Reason.h"
 #include "target/SoftInteract.h"
 #include "target/SoftUnit.h"
 #include "unit/Player.h"
@@ -67,8 +72,22 @@ const Soft kSoft[] = {
 constexpr uint64_t kEmptyToken =
     (static_cast<uint64_t>(Offsets::GUID_EMPTY_UNIT_TOKEN_HI) << 32) | Offsets::GUID_EMPTY_UNIT_TOKEN_LO;
 
+// `token` is `target` once or more, nothing else.
+bool IsTargetChain(const char *token) {
+    if (*token == '\0')
+        return false;
+    for (; *token != '\0'; token += 6)
+        if (_strnicmp(token, "target", 6) != 0)
+            return false;
+    return true;
+}
+
 bool __cdecl Resolve_h(const char *token, uint64_t *guid, bool defaultToTarget) {
     if (token != nullptr && guid != nullptr) {
+        if (Target::Reason::Hidden() && IsTargetChain(token)) {
+            *guid = kEmptyToken;
+            return true;
+        }
         for (const Soft &soft : kSoft) {
             if (_strnicmp(token, soft.prefix, soft.len) != 0)
                 continue;

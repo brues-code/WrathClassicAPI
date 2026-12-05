@@ -173,6 +173,8 @@ Conventions:
 - [Soft Targeting](#soft-targeting)
   - [Soft interact (`softinteract` / `anyinteract`)](#soft-interact-softinteract--anyinteract)
   - [Soft enemy and soft friend (`softenemy` / `softfriend` / `anyenemy` / `anyfriend`)](#soft-enemy-and-soft-friend-softenemy--softfriend--anyenemy--anyfriend)
+  - [Loose targets and `SoftTargetForce`](#loose-targets-and-softtargetforce)
+    - [`IsTargetLoose()`](#istargetloose)
   - [Soft-target visuals](#soft-target-visuals)
   - [`C_PlayerInteractionManager.InteractUnit(unit [, exactMatch [, looseTargeting]])`](#c_playerinteractionmanagerinteractunitunit--exactmatch--loosetargeting)
   - [Bindings (`INTERACTTARGET` / `INTERACTMOUSEOVER`)](#bindings-interacttarget--interactmouseover)
@@ -3053,9 +3055,11 @@ end)
 ## Soft Targeting
 
 Soft targeting picks the best enemy, the best friendly unit and the best
-object to interact with near you, without changing your target. Each pick
-has a unit token. The **Interact With Target** key binding uses the picked
-object: this is the Interact Key.
+object to interact with near you. Each pick has a unit token. The
+**Interact With Target** key binding uses the picked object: this is the
+Interact Key. A target that you chose never changes because of soft
+targeting. The soft enemy can become a hidden target for your spells: see
+[Loose targets and `SoftTargetForce`](#loose-targets-and-softtargetforce).
 
 All three are off by default. To turn them on:
 
@@ -3078,7 +3082,8 @@ node. It does not pick an enemy that you can only attack, or a player's
 corpse. A game object or a dead unit must be within 16 yards. The object
 must be on the screen and inside the arc. While you fish, your bobber is
 picked first, wherever it is on the screen. When `SoftTargetMatchLocked`
-is `1` or `2`, your target is picked when you can interact with it now.
+is `1` or `2`, a target that you chose is picked when you can interact
+with it now.
 The NPC whose window is open (gossip, vendor, loot and so on) is not
 picked, unless `SoftTargetWithLocked` is `2`.
 
@@ -3086,9 +3091,10 @@ picked, unless `SoftTargetWithLocked` is `2`.
 
 - `"softinteract"` is the object that soft interact picked. It is empty
   when nothing qualifies or when soft interact is off.
-- `"anyinteract"` is your target when you can interact with it now, also
-  when it is behind you. Otherwise it is `"softinteract"`. If
-  `"softinteract"` is empty, `"anyinteract"` is your target.
+- `"anyinteract"` is your target when you chose it and you can interact
+  with it now, also when it is behind you. Otherwise it is
+  `"softinteract"`. If `"softinteract"` is empty, `"anyinteract"` is your
+  target.
 - `"anyleftinteract"` is the same as `"anyinteract"`.
 
 Both tokens can point at a game object. `UnitGUID` returns the GUID of
@@ -3135,9 +3141,9 @@ units count for more:
 - `3`: PvP players only.
 - `0`: no unit.
 
-**Your target.** When `SoftTargetMatchLocked` is `1` or `2`, your target
-is the soft unit when it qualifies, also when another unit is better and
-also when that side is off. When `SoftTargetWithLocked` is `0`, there are
+**Your target.** When `SoftTargetMatchLocked` is `1` or `2`, a target
+that you chose is the soft unit when it qualifies, also when another unit
+is better and also when that side is off. When `SoftTargetWithLocked` is `0`, there are
 no soft targets while you have a target. When you attack your target, it
 is not the soft enemy, unless `SoftTargetWithLocked` is `2`.
 
@@ -3146,11 +3152,13 @@ is not the soft enemy, unless `SoftTargetWithLocked` is `2`.
 - `"softenemy"` is the unit that soft enemy picked. It is empty when
   nothing qualifies or when soft enemy is off.
 - `"softfriend"` is the unit that soft friend picked, in the same way.
-- `"anyenemy"` is your target when your target is an enemy that soft enemy
-  accepts, or when there is no soft enemy. Otherwise it is `"softenemy"`.
+- `"anyenemy"` is your target when you chose it and it is an enemy that
+  soft enemy accepts, or when there is no soft enemy. Otherwise it is
+  `"softenemy"`.
 - `"anyfriend"` is the same, for `"softfriend"`.
-- `"anytarget"` is your target. With no target, it is the first of
-  `"softenemy"`, `"softfriend"` and `"softinteract"` that exists.
+- `"anytarget"` is your target when you chose it. With no target or a
+  loose target, it is the first of `"softenemy"` and `"softfriend"` that
+  exists. With no target and neither of them, it is `"softinteract"`.
 
 Every soft and any token also takes the suffixes that `"target"` takes,
 for example `"softenemytarget"`.
@@ -3181,6 +3189,64 @@ fires.
 
 ```
 /dump UnitName("softenemy"), UnitName("anyenemy"), UnitName("softfriend")
+```
+
+### Loose targets and `SoftTargetForce`
+
+Each target remembers why it was set. A target that you chose, for
+example with a click, Tab or `TargetUnit`, is locked. A target that the
+game set is loose:
+
+- `SoftTargetForce` set it.
+- The Interact Key, or `C_PlayerInteractionManager.InteractUnit` with
+  `looseTargeting`, set it.
+- The game set it when a unit attacked you while you had no target, and
+  `TargetAutoLock` is `0`.
+
+A loose target never replaces a locked target. A loose target is removed
+when it leaves your view or your range. In combat, a loose enemy in melee
+range stays. When you choose a loose target again, for example with a
+click, it becomes locked.
+
+**`SoftTargetForce`.** While you have no target or a loose target, the
+soft enemy becomes your target. When the loose target before it came from
+the Interact Key, the new target shows as usual. Otherwise it is hidden:
+
+- The `"target"` token and every `"target…target"` chain name nobody.
+  `UnitExists("target")` is false, and the target frame does not show.
+- `PLAYER_TARGET_CHANGED` does not fire, and unit events do not fire with
+  `"target"`.
+
+Your spells and your attacks still use it. A spell that needs a target and
+has no unit given lands on the soft enemy. When you attack, the attack
+moves to the new soft enemy.
+
+When there is no soft enemy and `SoftTargetEnemyArc` is `0`, the hidden
+target is removed. The same rules apply to the soft friend with
+`SoftTargetForce` `2`.
+
+**What you see.** A loose target has the smaller, paler circle of a soft
+target, not the circle of your target. It does not glow. Other nameplates
+are not dimmed while your target is loose, and the nameplates of the soft
+targets are never dimmed.
+
+**`ClearTarget()`** returns `nil` when your target is a loose soft target
+and you are not attacking. So Escape opens the game menu instead of
+clearing that target. The target is cleared, and `SoftTargetForce` sets it
+again in the next frame.
+
+| cvar | default | values |
+|---|---|---|
+| `SoftTargetForce` | `1` | `1`: the soft enemy becomes your hidden target. `2`: the soft friend. `0`: off. |
+| `TargetAutoLock` | `1` | `1`: a target that the game sets when a unit attacks you is locked. `0`: it is loose. |
+
+#### `IsTargetLoose()`
+
+Returns `true` when your target is loose. Returns `false` when your target
+is locked, or when you have no target.
+
+```
+/dump IsTargetLoose(), UnitExists("target"), UnitName("softenemy")
 ```
 
 ### Soft-target visuals
@@ -3238,10 +3304,10 @@ opens a mailbox.
   that is not a unit token, the function finds the nearest unit or object
   with that name. A name that starts with the text is a match. If
   `exactMatch` is true, only the full name is a match.
-- `looseTargeting` is `true` if you do not give it. When it is `true` and
-  you have a target, the interaction does not change your target. With no
-  target, the object becomes your target. A `"soft…"` or `"any…"` token
-  also fires
+- `looseTargeting` is `true` if you do not give it. When it is `true`, a
+  target that you chose does not change. With no target or a
+  [loose target](#loose-targets-and-softtargetforce), the object becomes a
+  loose target. A `"soft…"` or `"any…"` token also fires
   [`PLAYER_SOFT_TARGET_INTERACTION`](#player_soft_target_interaction-event).
   When it is `false`, the object always becomes your target.
 - `"anyleftinteract"` does nothing and returns `false`.

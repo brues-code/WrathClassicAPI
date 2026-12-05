@@ -32,11 +32,11 @@
 //      player; the soft enemy is also dropped when it is the target and the
 //      player is attacking it (unless SoftTargetWithLocked 2). Between
 //      rebuilds a soft unit can only be dropped, never replaced;
-//   4. the events of the sides that changed: interact, enemy, friend.
-// A side is on with SoftTarget<Side> 2 or 3 and a range above 0.
-//
-// Every target counts as chosen (3.80.2's "locked"): the reasons a target
-// was set, and the loose targets they make, are not tracked.
+//   4. SoftTargetForce (Target::Reason);
+//   5. the events of the sides that changed: interact, enemy, friend.
+// Around them, Target::Reason drops a loose target whose object is gone
+// (first) and expires a loose target that left the list (last, on a
+// rebuild). A side is on with SoftTarget<Side> 2 or 3 and a range above 0.
 
 #include "target/SoftUnit.h"
 
@@ -46,6 +46,7 @@
 #include "event/Custom.h"
 #include "object/Object.h"
 #include "target/Priority.h"
+#include "target/Reason.h"
 #include "target/SoftInteract.h"
 #include "target/SoftTarget.h"
 #include "tick/FrameTick.h"
@@ -90,7 +91,7 @@ uint64_t Pick(const State &st, uint32_t lockedFlags, uint64_t target) {
 
 // FUN_1405e1410's locked-target match.
 uint32_t LockedFlags(uint64_t target) {
-    return target != 0 && CVar::Int(g_matchLocked) != 0 ? Priority::FlagsOf(target) : 0;
+    return target != 0 && CVar::Int(g_matchLocked) != 0 && !Reason::IsLoose() ? Priority::FlagsOf(target) : 0;
 }
 
 bool PlayerAttacking() {
@@ -104,7 +105,7 @@ void Validate(State &st, uint64_t target) {
         return;
     bool keep = (Priority::FlagsOf(st.soft) & (st.type | Priority::Critter)) == st.type &&
                 SoftTarget::WithinRange(st.soft, Offsets::OBJ_FLAGS_UNIT, st.range);
-    if (keep && &st == &g_enemy && st.soft == target && CVar::Int(g_withLocked) != 2)
+    if (keep && &st == &g_enemy && st.soft == target && !Reason::IsLoose() && CVar::Int(g_withLocked) != 2)
         keep = !PlayerAttacking();
     if (!keep)
         st.soft = 0;
@@ -127,15 +128,18 @@ void ClearAll() {
 }
 
 void OnFrameTick() {
+    Reason::DropVanished();
     const uint64_t oldEnemy = g_enemy.soft;
     const uint64_t oldFriend = g_friend.soft;
+    bool rebuilt = false;
     if (!Object::InWorld() || g_withLocked == nullptr) {
         Priority::Invalidate();
         ClearAll();
     } else {
-        const bool rebuilt = Priority::Update();
-        const uint64_t target = Selection();
-        if (target != 0 && CVar::Int(g_withLocked) == 0) {
+        rebuilt = Priority::Update();
+        const uint64_t target = Reason::Selection();
+        const bool allowed = target == 0 || CVar::Int(g_withLocked) != 0;
+        if (!allowed) {
             ClearAll();
             Priority::Invalidate();
         } else if (rebuilt) {
@@ -147,10 +151,14 @@ void OnFrameTick() {
         SoftInteract::Validate();
         Validate(g_enemy, target);
         Validate(g_friend, target);
+        if (allowed)
+            Reason::ApplyForce();
     }
     SoftInteract::Notify();
     Changed(g_enemy, oldEnemy);
     Changed(g_friend, oldFriend);
+    if (rebuilt)
+        Reason::Expire();
 }
 
 const Tick::FrameTick::AutoSubscribe _tick{&OnFrameTick};
@@ -180,33 +188,35 @@ const Game::ModuleAutoRegister _autoreg{&Register};
 
 uint64_t Get(Side side) { return Of(side).soft; }
 
-uint64_t Selection() { return Object::ReadGlobal<uint64_t>(Offsets::VAR_TARGET_GUID); }
-
 int WithLocked() { return g_withLocked != nullptr ? CVar::Int(g_withLocked) : 1; }
 
 bool Enabled(Side side) { return Of(side).enable != nullptr && On(Of(side)); }
 
+int Arc(Side side) { return Of(side).arc != nullptr ? CVar::Int(Of(side).arc) : 0; }
+
 // 3.80.2's ActionTarget (FUN_1405dd580).
 uint64_t GetAny(Side side) {
     const State &st = Of(side);
-    const uint64_t target = Selection();
+    const uint64_t target = Reason::Selection();
     if (st.soft == 0)
         return target;
-    if (target == 0 || st.soft == target)
+    if (target == 0 || st.soft == target || Reason::IsLoose())
         return st.soft;
     return Priority::Has(target, st.type) ? target : st.soft;
 }
 
 // 3.80.2's AnyTarget (FUN_1405dd690).
 uint64_t AnyTarget() {
-    const uint64_t target = Selection();
-    if (target != 0)
-        return target;
-    if (g_enemy.soft != 0)
-        return g_enemy.soft;
-    if (g_friend.soft != 0)
-        return g_friend.soft;
-    return SoftInteract::Get();
+    const uint64_t target = Reason::Selection();
+    if (target == 0 || Reason::IsLoose()) {
+        if (g_enemy.soft != 0)
+            return g_enemy.soft;
+        if (g_friend.soft != 0)
+            return g_friend.soft;
+        if (target == 0)
+            return SoftInteract::Get();
+    }
+    return target;
 }
 
 } // namespace Target::SoftUnit

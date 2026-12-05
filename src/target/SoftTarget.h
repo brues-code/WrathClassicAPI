@@ -42,4 +42,13 @@ inline bool WithinRange(uint64_t guid, int typeMask, CVar::Handle range) {
     return dx * dx + dy * dy + dz * dz <= r * r;
 }
 
+// The engine lights the target and the mouseover (0x00513CF0) while the
+// interface shows or the unitHighlights cvar is on.
+inline bool HighlightsAllowed() {
+    if (Object::ReadGlobal<int>(Offsets::VAR_UI_VISIBLE) != 0)
+        return true;
+    const auto cvar = Object::ReadGlobal<CVar::Handle>(Offsets::VAR_CVAR_UNIT_HIGHLIGHTS);
+    return cvar != nullptr && CVar::Int(cvar) != 0;
+}
+
 } // namespace Target::SoftTarget

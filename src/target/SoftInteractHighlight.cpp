@@ -31,9 +31,9 @@
 
 #include "Game.h"
 #include "Offsets.h"
-#include "cvar/CVar.h"
 #include "object/Object.h"
 #include "target/SoftInteract.h"
+#include "target/SoftTarget.h"
 #include "tick/FrameTick.h"
 
 #include <cstdint>
@@ -49,20 +49,12 @@ constexpr char kType = Offsets::HIGHLIGHT_SOFT_INTERACT;
 // The lit GUID, 0 for none.
 uint64_t g_lit = 0;
 
-// 0x00513CF0's test.
-bool Allowed() {
-    if (Object::ReadGlobal<int>(Offsets::VAR_UI_VISIBLE) != 0)
-        return true;
-    const auto cvar = Object::ReadGlobal<CVar::Handle>(Offsets::VAR_CVAR_UNIT_HIGHLIGHTS);
-    return cvar != nullptr && CVar::Int(cvar) != 0;
-}
-
 void OnFrameTick() {
     if (!Object::InWorld()) {
         g_lit = 0;
         return;
     }
-    const uint64_t lit = SoftInteract::Usable() && Allowed() ? SoftInteract::Get() : 0;
+    const uint64_t lit = SoftInteract::Usable() && SoftTarget::HighlightsAllowed() ? SoftInteract::Get() : 0;
     if (lit != g_lit) {
         if (void *old = g_lit != 0 ? Object::ByGuid(g_lit, Offsets::OBJ_FLAGS_OBJECT) : nullptr)
             reinterpret_cast<Highlight_t>(Offsets::FUN_CGOBJECT_HIDE_HIGHLIGHT)(old, kType);
