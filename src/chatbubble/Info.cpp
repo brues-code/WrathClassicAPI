@@ -25,7 +25,8 @@
 // FontString holding the spoken text (bubble + 0x2A4, created with the
 // bubble as its parent) shows up in `bubble:GetRegions()`, so the modern
 // "iterate GetRegions, find the FontString, read GetText()" idiom works
-// unchanged.
+// unchanged. The same FontString is also set as `bubble.String`, the key
+// the modern bubble template gives it; the bubble has no child frames.
 //
 // The engine keeps active bubbles on an intrusive Storm TSList whose head
 // is `VAR_CHAT_BUBBLE_LIST_HEAD`; each node's forward link sits at
@@ -57,6 +58,12 @@ int __cdecl Script_GetAllChatBubbles(void *L) {
     int index = 1;
     while (node != 0 && (node & 1) == 0) {
         UI::FrameObject::Push(L, reinterpret_cast<void *>(node)); // [t, wrapper]
+        void *text = *reinterpret_cast<void *const *>(
+            node + Offsets::OFF_CHAT_BUBBLE_FONT_STRING);
+        if (text != nullptr) {
+            UI::FrameObject::Push(L, text);                       // [t, wrapper, fs]
+            Game::Lua::SetField(L, -2, "String");                 // wrapper.String=fs; pops
+        }
         Game::Lua::RawSetI(L, -2, index++);                       // t[index]=wrapper; pops
         node = *reinterpret_cast<const uintptr_t *>(
             node + Offsets::OFF_CHAT_BUBBLE_NEXT_LINK);

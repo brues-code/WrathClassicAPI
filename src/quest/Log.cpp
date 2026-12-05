@@ -18,16 +18,28 @@
 // quests AND category headers; helpers below skip headers (`+0x08
 // != 0`) so callers see modern questID-keyed semantics.
 
+#include "quest/Log.h"
+
 #include "Game.h"
 #include "Offsets.h"
 
 #include <cstdint>
 
-namespace {
-using IsQuestCompletable_t = bool(__cdecl *)(uint32_t logIndex0, char strict);
-}
-
 namespace Quest::Log {
+
+bool IsReadyForTurnIn(uint32_t questID) {
+    using GetQuestIndex_t = int(__cdecl *)(int questID);
+    using IsQuestCompleteEx_t = int(__cdecl *)(uint32_t logIndex0, int requireObjectives);
+    using HasNoObjectives_t = bool(__cdecl *)(uint32_t logIndex0);
+
+    const int index1 = reinterpret_cast<GetQuestIndex_t>(
+        Offsets::FUN_QUEST_LOG_GET_QUEST_INDEX)(static_cast<int>(questID));
+    if (index1 <= 0)
+        return false;
+    const uint32_t index0 = static_cast<uint32_t>(index1 - 1);
+    return reinterpret_cast<IsQuestCompleteEx_t>(Offsets::FUN_QUEST_IS_COMPLETE_EX)(index0, 1) != 0 ||
+           reinterpret_cast<HasNoObjectives_t>(Offsets::FUN_QUEST_HAS_NO_OBJECTIVES)(index0);
+}
 
 namespace {
 
@@ -51,7 +63,7 @@ inline bool IsHeader(const uint8_t *entry) {
 
 int __cdecl Script_GetQuestIDForLogIndex(void *L) {
     if (!Game::Lua::IsNumber(L, 1))
-        return Game::Lua::Error(L,
+        return Game::Lua::ArgError(L, 1,
             "Usage: C_QuestLog.GetQuestIDForLogIndex(questLogIndex)");
     const int index1 = static_cast<int>(Game::Lua::ToNumber(L, 1));
     const int index0 = index1 - 1;
@@ -70,47 +82,15 @@ int __cdecl Script_GetQuestIDForLogIndex(void *L) {
     return 1;
 }
 
-// `C_QuestLog.ReadyForTurnIn(questID)` — returns true iff the
-// quest is in the player's log AND ready to hand in. Two-step check:
-// first the inline "server marked complete" flag (`+0x0C`); for
-// quests where that flag never fires (zero-objective "talk to NPC"
-// style), fall back to the engine's `IsQuestCompletable` helper
-// with `strict=0`. The engine itself uses strict=1 inside
-// `Script_GetQuestLogTitle` because it only wants to *display*
-// the completion icon for server-confirmed quests, but our
-// `ReadyForTurnIn` matches retail semantics: would-this-quest-
-// hand-in-now, which strict=0 evaluates via objective progress.
+// `C_QuestLog.ReadyForTurnIn(questID)` — true when the quest is in the
+// log and ready to hand in, by the same test the quest giver's own panels
+// use; false for a failed or expired quest or one not in the log.
 int __cdecl Script_ReadyForTurnIn(void *L) {
     if (!Game::Lua::IsNumber(L, 1))
-        return Game::Lua::Error(L,
+        return Game::Lua::ArgError(L, 1,
             "Usage: C_QuestLog.ReadyForTurnIn(questID)");
-    const int questID = static_cast<int>(Game::Lua::ToNumber(L, 1));
-    if (questID <= 0) {
-        Game::Lua::PushBool(L, false);
-        return 1;
-    }
-
-    const int count = EntryCount();
-    for (int i = 0; i < count; ++i) {
-        const uint8_t *entry = EntryAt(i);
-        if (IsHeader(entry))
-            continue;
-        const uint32_t entryID =
-            *reinterpret_cast<const uint32_t *>(entry + Offsets::OFF_QUEST_LOG_QUEST_ID);
-        if (static_cast<int>(entryID) != questID)
-            continue;
-        const uint32_t isComplete =
-            *reinterpret_cast<const uint32_t *>(entry + Offsets::OFF_QUEST_LOG_IS_COMPLETE);
-        if (isComplete != 0) {
-            Game::Lua::PushBool(L, true);
-            return 1;
-        }
-        auto fn = reinterpret_cast<IsQuestCompletable_t>(Offsets::FUN_QUEST_IS_COMPLETABLE);
-        const bool completable = fn(static_cast<uint32_t>(i), 0);
-        Game::Lua::PushBool(L, completable);
-        return 1;
-    }
-    Game::Lua::PushBool(L, false);
+    const double questID = Game::Lua::ToNumber(L, 1);
+    Game::Lua::PushBool(L, questID > 0 && IsReadyForTurnIn(static_cast<uint32_t>(questID)));
     return 1;
 }
 

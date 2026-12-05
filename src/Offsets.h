@@ -514,10 +514,18 @@ enum Offsets {
     OFF_FACTION_DESCRIPTION = 0x60,             // record: description (char*)
 
     // Displayed-list category headers. HEADER_LIST is the array itself (not a
-    // ptr); COLLAPSED_BITMASK bit i SET = header i expanded, CLEAR = collapsed.
-    VAR_FACTION_HEADER_LIST = 0x00C23370,       // array of header factionIDs
+    // ptr) of `FactionHeader *`, each holding its factionID at +0x00 (0 for
+    // the "Other" row, -1 for "Inactive"); COLLAPSED_BITMASK bit i SET =
+    // header i expanded, CLEAR = collapsed. Verified in GetFactionInfoHelper
+    // (FUN_005D0DA0).
+    VAR_FACTION_HEADER_LIST = 0x00C23370,       // FactionHeader *[64]
+    OFF_FACTION_HEADER_ID = 0x00,
     VAR_FACTION_HEADER_COUNT = 0x00C23470,
     VAR_FACTION_COLLAPSED_BITMASK = 0x00AD0AE4,
+    // `const char *__cdecl FrameScript_GetText(const char *name, int count,
+    // int gender)` — a localized global string ("FACTION_OTHER", ...);
+    // GetFactionInfoHelper passes (name, -1, 0).
+    FUN_FRAMESCRIPT_GET_TEXT = 0x00819D40,
     MAX_FACTION_HEADERS = 64,
 
     // Player reputation slots, indexed by the record's rep-list index (0..127).
@@ -1665,31 +1673,36 @@ enum Offsets {
     // `Script_SelectGossipOption` helper (FUN_0058AF10) also caps
     // `param_1 < 0x20`, confirming `GOSSIP_OPTIONS_MAX = 32`.
     //
-    // Entry fields (verified across `Script_GetGossipOptions` and
-    // `Script_SelectGossipOption`):
-    //   +0x00  const char *name    — option text, pushed verbatim
-    //   +0x04  uint32 moneyCost    — gold the option charges (3.3.5
-    //                                added; 1.12 didn't have option-
-    //                                level money). Engine errors with
-    //                                "%d%s%d" if non-zero and caller
-    //                                passes copperCost=0.
+    // Entry fields (`GossipOption`, verified across
+    // `Script_GetGossipOptions` and the select helper FUN_0058AF10):
+    //   +0x00  const char *text    — option text, pushed verbatim
+    //   +0x04  const char *boxText — confirm-popup text, or null; when
+    //                                set and the select is unconfirmed,
+    //                                the helper fires GOSSIP_CONFIRM
     //   +0x08  int32  gossipOptionID  (sentinel -1 = empty)
-    //   +0x0C  uint32 flags        — bit 0 = boxCoded (password required)
-    //   +0x10  uint32 requiredMoney
-    //   +0x14  uint32 icon         — gossip-type ID (0..N indexing into
-    //                                the engine's string table at
-    //                                &PTR_s_gossip_00ACEF20 for the
-    //                                "gossip"/"vendor"/etc. names)
+    //   +0x0C  uint8  coded        — bit 0 = needs a typed code
+    //   +0x10  uint32 boxMoney     — copper the option charges
+    //   +0x14  int32  type         — gossip type, indexing the engine's
+    //                                name table at VAR_GOSSIP_TYPE_NAMES
     VAR_GOSSIP_OPTIONS                = 0x00C00BF0,
     GOSSIP_OPTIONS_STRIDE             = 0x18,
     GOSSIP_OPTIONS_MAX                = 32,
     OFF_GOSSIP_OPTION_NAME            = 0x00,
-    OFF_GOSSIP_OPTION_MONEY_COST      = 0x04,
     OFF_GOSSIP_OPTION_INDEX           = 0x08,
-    OFF_GOSSIP_OPTION_FLAGS           = 0x0C,
-    OFF_GOSSIP_OPTION_REQUIRED_MONEY  = 0x10,
-    OFF_GOSSIP_OPTION_ICON            = 0x14,
-    GOSSIP_OPTION_FLAG_BOX_CODED      = 0x1,
+    OFF_GOSSIP_OPTION_BOX_MONEY       = 0x10,
+    OFF_GOSSIP_OPTION_TYPE            = 0x14,
+    // `const char *[22]` — "gossip", "vendor", "taxi", "trainer", "healer",
+    // "binder", "banker", "petition", "tabard", "battlemaster",
+    // "auctioneer", then "gossip" or null for the rest. GetGossipOptions
+    // pushes the entry for each option's type.
+    VAR_GOSSIP_TYPE_NAMES             = 0x00ACEF20,
+    GOSSIP_TYPE_NAMES_COUNT           = 22,
+    // `bool __thiscall CGUnit_C::IsForceGossip()` — the creature's
+    // force-gossip type flag; ForceGossip() reads it for the gossip NPC.
+    FUN_UNIT_IS_FORCE_GOSSIP          = 0x00715E10,
+    // `BOOL __cdecl CGQuestInfo::IsLowLevel(int questLevel)` — the trivial
+    // (grey) test the engine applies to gossip and greeting quests.
+    FUN_QUEST_IS_LOW_LEVEL            = 0x0058ABA0,
 
     // **Greeting text** — inline char buffer immediately after the
     // options array. `Script_GetGossipText` (FUN_0058A900) is just
@@ -1705,18 +1718,15 @@ enum Offsets {
     //   `entry[+0x00] == 0`  → end of list
     //   `entry[+0x10] in {3, 4}` → ACTIVE quest (in player's log)
     //   `entry[+0x10] otherwise` → AVAILABLE quest (offered, not taken)
-    // `entry[+0x10] == 4` specifically = "ready to turn in" — the
-    // bit we surface as `isComplete` in the modern shape.
+    // The icon byte is the server's quest-list type; it does not say
+    // whether an active quest is complete (the engine asks the quest log).
     //
-    // Entry fields:
+    // Entry fields (`GossipQuestInfo`):
     //   +0x00  uint32 questID    — sentinel 0 = end of list
     //   +0x04  int32  questLevel
-    //   +0x08  uint32 flags      — bit 0x1000 = repeatable
-    //   +0x0C  uint32 extraFlag  — non-zero on some entries; 3.3.5-
-    //                              specific, exposed by the engine's
-    //                              5th return value but unnamed
-    //   +0x10  uint32 status     — 3 = ACTIVE, 4 = ACTIVE_COMPLETE,
-    //                              otherwise AVAILABLE
+    //   +0x08  uint32 flags      — quest template flags; 0x1000 = daily
+    //   +0x0C  uint32 repeatable — non-zero for a repeatable quest
+    //   +0x10  uint32 status     — 3 or 4 = ACTIVE, otherwise AVAILABLE
     //   +0x14  char title[N]     — inline null-terminated string
     //                              (stride leaves ~0x200 bytes here)
     VAR_GOSSIP_QUESTS                 = 0x00BFC968,
@@ -1725,16 +1735,19 @@ enum Offsets {
     OFF_GOSSIP_QUEST_ID               = 0x00,
     OFF_GOSSIP_QUEST_LEVEL            = 0x04,
     OFF_GOSSIP_QUEST_FLAGS            = 0x08,
+    OFF_GOSSIP_QUEST_REPEATABLE       = 0x0C,
     OFF_GOSSIP_QUEST_STATUS           = 0x10,
     OFF_GOSSIP_QUEST_TITLE            = 0x14,
-    GOSSIP_QUEST_FLAG_REPEATABLE      = 0x1000,
+    QUEST_FLAG_DAILY                  = 0x1000,
     GOSSIP_QUEST_STATUS_ACTIVE        = 3,
-    GOSSIP_QUEST_STATUS_COMPLETE      = 4,
+    GOSSIP_QUEST_STATUS_ACTIVE_ALT    = 4,
 
     // Engine selectors — call directly, skipping the Lua-stack stomp
     // of going through `Script_SelectGossip*`.
     //
-    // SelectOption: `__cdecl(uint slot0Based, const char *password, int copperCost)`.
+    // SelectOption: `__cdecl(int slot0Based, const char *code, BOOL confirmed)`.
+    // An unconfirmed option with confirm text fires GOSSIP_CONFIRM; a coded
+    // option with no code fires GOSSIP_ENTER_CODE; both pass slot + 1.
     // SelectAvailable/ActiveQuest: `__cdecl(int filteredIdx0Based)` —
     // index is into the FILTERED list (status != 3,4 for available;
     // status in {3,4} for active), not the raw slot.
@@ -1770,9 +1783,11 @@ enum Offsets {
     VAR_GREETING_NPC_GUID             = 0x00C9D548,
 
     // Greeting quest arrays: available (offered) and active (in-log), 32
-    // entries each, stride 0x214. Per-entry: questID @+0x00, level @+0x04,
-    // title (char[0x200]) @+0x0C. Counts are separate ints. Confirmed via
-    // GetAvailableTitle (FUN_0058BE30) / GetActiveTitle (FUN_0058BED0).
+    // entries each, stride 0x214. Per-entry (`QuestGiverQuest`): questID
+    // @+0x00, level @+0x04, template flags @+0x08, title (char[0x200])
+    // @+0x0C, repeatable @+0x210. Counts are separate ints. Confirmed via
+    // GetAvailableTitle (FUN_0058BE30) / GetActiveTitle (FUN_0058BED0) and
+    // GetAvailableQuestInfo (FUN_0058DBC0).
     VAR_GREETING_AVAILABLE_ENTRIES    = 0x00C05AE8,
     VAR_GREETING_ACTIVE_ENTRIES       = 0x00C01868,
     VAR_GREETING_AVAILABLE_COUNT      = 0x00C0D69C,
@@ -1781,7 +1796,9 @@ enum Offsets {
     GREETING_QUESTS_MAX               = 32,
     OFF_GREETING_QUEST_ID             = 0x00,
     OFF_GREETING_QUEST_LEVEL          = 0x04,
+    OFF_GREETING_QUEST_FLAGS          = 0x08,
     OFF_GREETING_QUEST_TITLE          = 0x0C,
+    OFF_GREETING_QUEST_REPEATABLE     = 0x210,
 
     // Greeting greeting-text buffer (char[0x800]) — GetGreetingText
     // (FUN_0058BD30) pushes it.
@@ -1792,10 +1809,6 @@ enum Offsets {
     // workers validate the questgiver GUID + busy flag internally.
     FUN_GREETING_SELECT_AVAILABLE_QUEST = 0x0058CC20,
     FUN_GREETING_SELECT_ACTIVE_QUEST    = 0x0058CCB0,
-    // `int __cdecl(uint activeIdx0Based)` -> 1 when the active greeting
-    // quest at that index is complete / ready to turn in (the 2nd return
-    // of GetActiveTitle). Used for the greeting `isComplete` field.
-    FUN_GREETING_ACTIVE_IS_COMPLETE     = 0x0058BCB0,
 
     // Quest log entry array. Populated by SMSG_QUEST_QUERY_RESPONSE and
     // friends; read by every `Script_GetQuestLog*` that takes a log
@@ -1805,57 +1818,31 @@ enum Offsets {
     //   if ((&DAT_00c237b8)[uVar7 * 4] != 0) "is header" → bail
     //   questID = (&DAT_00c237b0)[uVar7 * 4]
     //
-    // Entry stride 0x10 (4 dwords). Layout:
+    // Entry stride 0x10 (4 dwords, `QuestLogEntry`). Layout:
     //   +0x00  questID
-    //   +0x04  (level — `(&DAT_00c237b4)[uVar7 * 4]`, used as suggestedGroup
-    //          source elsewhere; not needed for questID-only path)
+    //   +0x04  player quest-log slot
     //   +0x08  isHeader sentinel (non-zero = category header, not a real quest)
-    //   +0x0C  isComplete flag (`(&DAT_00c237bc)[uVar7 * 4]`)
+    //   +0x0C  expired — set when a timed quest runs out
     VAR_QUEST_LOG_ENTRIES              = 0x00C237B0,
     VAR_QUEST_LOG_COUNT                = 0x00C23AD0,
     QUEST_LOG_ENTRY_STRIDE             = 0x10,
     OFF_QUEST_LOG_QUEST_ID             = 0x00,
     OFF_QUEST_LOG_IS_HEADER            = 0x08,
-    // Inline "active-complete" flag — non-zero = objectives done,
-    // ready for turn-in. Verified in `Script_GetQuestLogTitle`
-    // (FUN_005E5CC0) at the `(&DAT_00c237bc)[uVar7 * 4] != 0` test
-    // that gates the "complete" return value. Same semantic as
-    // gossip's `GOSSIP_QUEST_STATUS_COMPLETE = 4`.
-    //
-    // NOTE: this flag is only set when the *server* has marked the
-    // quest complete (e.g. SMSG_QUESTUPDATE_COMPLETE landed). It is
-    // NOT set for quests that are "intrinsically complete" — quests
-    // with no objectives ("talk to NPC X", auto-complete quests). For
-    // those, fall through to `FUN_QUEST_IS_COMPLETABLE` below.
-    OFF_QUEST_LOG_IS_COMPLETE          = 0x0C,
 
-    // `bool __cdecl IsQuestCompletable(uint32_t logIndex0, char strict)`
-    // — engine helper used by `Script_GetQuestLogTitle` (FUN_005E5CC0)
-    // as the second "completable" probe after the inline `+0x0C` flag.
-    //
-    // Walks the quest cache record (via FUN_DBCACHE_QUEST_GET_RECORD)
-    // for the quest at `logIndex0`, then checks objective satisfaction
-    // (item counts in inventory, monster kill counts, money earned)
-    // against the live progress data on the log entry.
-    //
-    // The `strict` arg controls a fast-path bail (verified at 0x005E0FC7
-    // in disassembly): when strict=1 AND the quest has zero declared
-    // objectives AND no required money, the function returns false
-    // immediately. `Script_GetQuestLogTitle` passes strict=1 because it
-    // only wants to display "complete" for explicitly-marked quests.
-    //
-    // For `ReadyForTurnIn` semantics — "is this quest ready to hand in
-    // right now?" — pass **strict=0** so the function falls through to
-    // the objective-progress evaluation. For zero-objective quests with
-    // no required money, the final compare `progress_money (0) >=
-    // required_money (0)` returns true, matching what the user expects
-    // ("talk to NPC X"-style quests are immediately turn-in-able).
-    //
-    // Returns false unconditionally for: out-of-range index, headers,
-    // local-player resolve failure, or any quest whose cache record
-    // isn't yet loaded — so callers may need to pre-warm the quest
-    // cache (see [[Quest::Cache]]).
-    FUN_QUEST_IS_COMPLETABLE           = 0x005E0EA0,
+    // The engine's "ready to turn in" test, as GetGossipActiveQuests,
+    // GetActiveTitle and the quest POIs apply it:
+    //   i = GetQuestIndex(questID); i > 0 &&
+    //   (IsQuestCompleteEx(i - 1, 1) || HasNoObjectives(i - 1))
+    // GetQuestIndex: `int __cdecl(int questID)` -> 1-based log index, 0
+    //   when the quest is not in the log.
+    // IsQuestCompleteEx: `BOOL __cdecl(uint logIndex0, BOOL requireObjectives)`
+    //   -> objectives met; 0 for a failed or expired quest, a header, or a
+    //   quest whose cache record is not loaded yet.
+    // HasNoObjectives: `bool __cdecl(uint logIndex0)` -> nothing to do but
+    //   hand the quest in.
+    FUN_QUEST_LOG_GET_QUEST_INDEX      = 0x005DEEB0,
+    FUN_QUEST_IS_COMPLETE_EX           = 0x005E0EA0,
+    FUN_QUEST_HAS_NO_OBJECTIVES        = 0x005E10B0,
 
     // Engine event registry. The "table" at VAR_EVENT_TABLE is a
     // hash-bucketed name → entry map, not a flat array (different
@@ -2411,6 +2398,7 @@ enum Offsets {
     // +0x318 link; 3.3.5 differs.
     VAR_CHAT_BUBBLE_LIST_HEAD = 0x00ACE600,
     OFF_CHAT_BUBBLE_NEXT_LINK = 0x2A0,
+    OFF_CHAT_BUBBLE_FONT_STRING = 0x2A4, // CSimpleFontString *
 
     // --- zlib (src/encoding/Compress.cpp) ---
     //

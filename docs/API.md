@@ -75,7 +75,6 @@ Conventions:
   - [`QUEST_TURNED_IN` event](#quest_turned_in-event)
   - [`QUEST_REMOVED` event](#quest_removed-event)
   - [`BAG_UPDATE_DELAYED` event](#bag_update_delayed-event)
-  - [`FACTION_STANDING_CHANGED` event](#faction_standing_changed-event)
   - [`PLAYER_SWING` event](#player_swing-event)
   - [`PLAYER_SWING_RANGE_UPDATE` event](#player_swing_range_update-event)
   - [`SOUNDKIT_FINISHED` event](#soundkit_finished-event)
@@ -102,8 +101,8 @@ Conventions:
   - [`C_GossipInfo.GetOptions()`](#c_gossipinfogetoptions)
   - [`C_GossipInfo.GetAvailableQuests()` / `GetActiveQuests()`](#c_gossipinfogetavailablequests--getactivequests)
   - [`C_GossipInfo.GetNumOptions()` / `GetNumAvailableQuests()` / `GetNumActiveQuests()`](#c_gossipinfogetnumoptions--getnumavailablequests--getnumactivequests)
-  - [`C_GossipInfo.SelectOption(gossipOptionID[, text[, copperCost]])`](#c_gossipinfoselectoptiongossipoptionid-text-coppercost)
-  - [`C_GossipInfo.SelectOptionByIndex(orderIndex)`](#c_gossipinfoselectoptionbyindexorderindex)
+  - [`C_GossipInfo.SelectOption(optionID [, text, confirmed])`](#c_gossipinfoselectoptionoptionid--text-confirmed)
+  - [`C_GossipInfo.SelectOptionByIndex(orderIndex [, text, confirmed])`](#c_gossipinfoselectoptionbyindexorderindex--text-confirmed)
   - [`C_GossipInfo.SelectAvailableQuest(questID)` / `SelectActiveQuest(questID)`](#c_gossipinfoselectavailablequestquestid--selectactivequestquestid)
   - [`C_GossipInfo.CloseGossip()`](#c_gossipinfoclosegossip)
 - [Group](#group)
@@ -367,11 +366,16 @@ stock `GetAddOnDependencies`.
 Returns an array of the chat-bubble frames currently shown in the world —
 the speech balloons drawn over a unit's head when it speaks (`/say`,
 `/yell`, monster text). Each entry is a real `Frame`, so frame methods
-work on it directly. The spoken text lives in a `FontString` region
-parented to the bubble, so the usual idiom is to walk `GetRegions()` and
-read the first `FontString`:
+work on it directly. The spoken text lives in a `FontString` region of
+the bubble, also stored as `bubble.String`. The bubble has no child
+frames, so `bubble:GetChildren()` returns nothing. Read the text from
+`bubble.String`, or walk `GetRegions()` for the first `FontString`:
 
 ```lua
+for _, bubble in ipairs(C_ChatBubbles.GetAllChatBubbles()) do
+    print(bubble.String:GetText())
+end
+
 for _, bubble in ipairs(C_ChatBubbles.GetAllChatBubbles()) do
     for _, region in ipairs({ bubble:GetRegions() }) do
         if region:GetObjectType() == "FontString" then
@@ -1157,8 +1161,8 @@ Payload: `questID`
 Fires when a quest leaves the quest log for any reason — turned in,
 abandoned, or auto-failed. Derived by diffing the quest log across the
 engine's log rebuild, so it's independent of *why* the quest left. On a
-turn-in you'll see both `QUEST_TURNED_IN` (at the send) and
-`QUEST_REMOVED` (when the log updates), matching modern ordering.
+turn-in you see `QUEST_TURNED_IN` (when the server confirms the turn-in)
+and `QUEST_REMOVED` (when the log updates).
 
 ### `BAG_UPDATE_DELAYED` event
 
@@ -1176,27 +1180,6 @@ f:SetScript("OnEvent", function() RescanBags() end)   -- runs at most once per f
 
 During a loading screen the event holds; the first in-world frame fires it once
 for the settled inventory. Same coalescing behavior as modern WoW.
-
-### `FACTION_STANDING_CHANGED` event
-
-Payload: `factionID, newStanding, repGained`
-
-Fires once per reputation change, alongside the "+N reputation" message.
-`newStanding` is the faction's new total standing; `repGained` is the signed
-delta (positive on a gain, negative on a loss).
-
-```lua
-local f = CreateFrame("Frame")
-f:RegisterEvent("FACTION_STANDING_CHANGED")
-f:SetScript("OnEvent", function(self, event, factionID, newStanding, repGained)
-    print(("%+d rep with faction %d (now %d)"):format(repGained, factionID, newStanding))
-end)
-```
-
-Does not fire for the initial faction sync at login — only for actual, visible
-standing changes. `repGained` is a WrathClassicAPI extra: the modern event
-delivers only `(factionID, newStanding)`, but the delta is on hand, so it's
-passed through to save addons re-deriving it from the chat string.
 
 ### `PLAYER_SWING` event
 
@@ -1613,86 +1596,97 @@ player.
 
 ## Gossip
 
-Modern table-shaped wrappers around 3.3.5's flat
-`GetGossipText` / `GetGossipOptions` / `GetGossip*Quests` /
-`SelectGossip*` surface. All getters read directly from the
-engine's two gossip-state arrays (populated by
-`SMSG_GOSSIP_MESSAGE` and cleared each open); selectors
-translate the modern arg shape back to the engine's slot index
-and call the engine helpers directly so we share the
-CMSG-send path and money / password gating.
+Table-shaped access to the open gossip window and to a quest giver's
+greeting panel ("Current Quests / Available Quests"). The getters return
+empty results when neither window is open. The selectors do nothing then.
 
-Fields the 3.3.5 wire protocol doesn't transmit are omitted
-(modern `rewards` / `spellID` / per-option `status`, modern UX
-hints like `overrideIconID` / `selectOptionWhenOnlyOption`).
+A bad argument raises the call's usage error, for example
+`bad argument #1 to 'SelectOption' (Usage: C_GossipInfo.SelectOption(optionID [, text, confirmed]))`.
 
 ### `C_GossipInfo.GetText()`
 
-Returns the greeting string the engine resolved for the
-gossip-giver's `NPC_TEXT.dbc` entry, or empty string when no
-gossip frame is open.
+Returns the NPC's greeting text, or `""` when no gossip or greeting
+window is open.
 
 ### `C_GossipInfo.GetOptions()`
 
-Returns an array (1-indexed) of `GossipOptionUIInfo` tables in
-display order:
+Returns an array of `GossipOptionUIInfo` tables in display order:
 
 | Field | Type | Notes |
 |-------|------|-------|
-| `gossipOptionID` | number | Stable engine option ID — same value `SelectOption` matches against. |
+| `gossipOptionID` | number | The option's ID. `SelectOption` takes it. |
 | `name` | string | Option text. |
-| `icon` | number | Engine gossip-type byte (0..N: gossip / vendor / taxi / trainer / healer / binder / banker / petition / tabard / battlemaster / auctioneer). NOT a retail-style fileID. |
-| `flags` | number | Bit 0 = `boxCoded` (option requires a password). |
-| `moneyCost` | number | Copper required to take the option (added in 3.3.5; `0` for free options). |
-| `orderIndex` | number | 1-based display position. Matches `SelectOptionByIndex`'s arg. |
+| `icon` | string | Texture path of the option's gossip-type icon, for example `Interface\GossipFrame\vendorGossipIcon`. Pass it to `SetTexture`. |
+| `status` | number | Always `0` (Available). |
+| `flags` | number | Always `0`. |
+| `selectOptionWhenOnlyOption` | boolean | `true` when the window can skip itself and take this option if it is the only one: a non-gossip option (vendor, trainer, taxi, ...) on an NPC that does not force gossip. |
+| `orderIndex` | number | 1-based display position. `SelectOptionByIndex` takes it, and it is the first argument of `GOSSIP_CONFIRM` and `GOSSIP_ENTER_CODE`. |
+| `moneyCost` | number | Copper the option charges; `0` for a free option. |
 
 ### `C_GossipInfo.GetAvailableQuests()` / `GetActiveQuests()`
 
-Return arrays of `GossipQuestUIInfo` tables. `GetAvailableQuests`
-covers quests the giver offers but the player hasn't taken;
-`GetActiveQuests` covers quests in the player's log that the
-giver tracks. Per-entry fields:
+Return arrays of `GossipQuestUIInfo` tables. `GetAvailableQuests` lists
+the quests the NPC offers. `GetActiveQuests` lists the quests in your log
+that the NPC takes. Fields:
 
-| Field | Type | When |
-|-------|------|------|
-| `questID` | number | Always. |
-| `title` | string | Always. Inline buffer from the gossip packet. |
-| `questLevel` | number | Always. |
-| `repeatable` | boolean | Always. Flag bit `0x1000`. |
-| `isComplete` | boolean | Active-only. `true` when ready to turn in. |
+| Field | Type | Notes |
+|-------|------|-------|
+| `questID` | number | |
+| `title` | string | |
+| `questLevel` | number | |
+| `isTrivial` | boolean | `true` for a grey (low-level) quest. |
+| `frequency` | number | `Enum.QuestFrequency`: `Default` (0), `Daily` (1) or `Weekly` (2). |
+| `repeatable` | boolean | `true` for a repeatable quest. |
+| `isComplete` | boolean | Active quests only. `true` when the quest is ready to turn in. Same test as `C_QuestLog.ReadyForTurnIn`. |
+| `isLegendary` | boolean | Always `false`. |
+| `isIgnored` | boolean | Always `false`. |
+| `isImportant` | boolean | Always `false`. |
+| `isMeta` | boolean | Always `false`. |
+| `questInfoID` | number | Always `0`. |
 
 ### `C_GossipInfo.GetNumOptions()` / `GetNumAvailableQuests()` / `GetNumActiveQuests()`
 
-Count-only variants. Avoid the table allocations when all you
-need is "are there any?".
+Return the number of entries that `GetOptions`, `GetAvailableQuests` and
+`GetActiveQuests` would return.
 
-### `C_GossipInfo.SelectOption(gossipOptionID[, text[, copperCost]])`
+### `C_GossipInfo.SelectOption(optionID [, text, confirmed])`
 
-Selects the option with matching `gossipOptionID`. `text` is the
-password for `boxCoded` options; `copperCost` is required for
-money-charging options (3.3.5 added option-level money — pass `0`
-for free options, which is the engine's default).
+Selects the option whose `gossipOptionID` is `optionID`.
 
-No-op if the gossip frame is closed or the option ID isn't
-currently in the array.
+- `text` is the code for an option that asks for one. Without it, the
+  call fires `GOSSIP_ENTER_CODE` and selects nothing.
+- `confirmed` answers an option's confirm popup. Without a true value, an
+  option that has a popup fires `GOSSIP_CONFIRM` and selects nothing.
+- An option that costs more copper than you have shows the "not enough
+  money" error.
 
-### `C_GossipInfo.SelectOptionByIndex(orderIndex)`
+The call does nothing when the ID is not in the current option list.
 
-Selects by 1-based display position rather than ID. Matches the
-`orderIndex` field returned by `GetOptions()`. Doesn't accept a
-password — use `SelectOption` for `boxCoded` options.
+`GOSSIP_CONFIRM` and `GOSSIP_ENTER_CODE` pass the option's `orderIndex`,
+not its `gossipOptionID`. To complete the popup, pass that value to
+`SelectOptionByIndex`:
+
+```lua
+f:RegisterEvent("GOSSIP_CONFIRM")
+f:SetScript("OnEvent", function(self, event, orderIndex, text, cost)
+    C_GossipInfo.SelectOptionByIndex(orderIndex, "", true)
+end)
+```
+
+### `C_GossipInfo.SelectOptionByIndex(orderIndex [, text, confirmed])`
+
+Selects the option at the 1-based display position `orderIndex` (the
+`orderIndex` field of `GetOptions`). `text` and `confirmed` work as in
+`SelectOption`.
 
 ### `C_GossipInfo.SelectAvailableQuest(questID)` / `SelectActiveQuest(questID)`
 
-Accepts the available quest or hands in the active quest with the
-matching `questID`. No-op if `questID` isn't in the respective
-filtered list.
+Opens the offered quest, or the turn-in of the active quest, whose ID is
+`questID`. Does nothing when the quest is not in that list.
 
 ### `C_GossipInfo.CloseGossip()`
 
-Closes the gossip frame and clears the engine's gossip state.
-Same effect as clicking the X / pressing Escape — delegates to
-the engine's `Script_CloseGossip` so the CMSG path is verbatim.
+Closes the gossip window, as clicking its close button does.
 
 ---
 
@@ -2451,10 +2445,9 @@ retail semantics — modern callers walk by index and skip whatever
 the index getter rejects, instead of having to inspect the
 `isHeader` return from `GetQuestLogTitle` directly.
 
-Indexing is **stable within a session** but resets across
-SMSG_QUESTLOG_FULL_UPDATE pushes (zone changes, /reload, log
-collapse/expand). Cache the questID, not the index, if you need
-durable references.
+An index can change whenever the quest log changes (a quest added,
+removed or re-sorted). Keep the questID, not the index, if you need a
+lasting reference.
 
 ### `C_QuestLog.ReadyForTurnIn(questID)`
 
@@ -2466,29 +2459,14 @@ C_QuestLog.ReadyForTurnIn(70)    -- true if "Hare Today, Gone Tomorrow" is compl
 C_QuestLog.ReadyForTurnIn(99999) -- false for quests not in the log
 ```
 
-Two-step evaluation:
+A quest is ready when its objectives are met, or when it has none
+(a "talk to NPC X" quest). This is the same test the quest giver uses
+when it marks an active quest as complete. The quest's data must be
+loaded; for a quest in your log it almost always is.
 
-1. **Server-marked complete**: if the engine has received
-   `SMSG_QUESTUPDATE_COMPLETE` for this quest, returns `true`
-   immediately. This is the common path — covers any quest with
-   real objectives the server confirms.
-2. **Fallback**: for quests that never trigger the server-complete
-   flag (zero-objective "talk to NPC X" quests, auto-complete
-   quests), falls back to the engine's own completability evaluator
-   — walks the quest cache record's objective slots against the live
-   log progress (item counts in inventory, kill tallies, money
-   earned).
-
-The fallback path needs the **quest cache record** loaded. For
-quests the player has accepted, this is virtually always cached
-because the engine queries the quest data on accept. If you're
-querying a quest the engine hasn't seen, pair with
-`C_QuestLog.RequestLoadQuestByID(questID)` and re-check after
-`QUEST_DATA_LOAD_RESULT`.
-
-Returns `false` (not `nil`) for: quest not in log, quest in log but
-in-progress, quest in log but failed, invalid input. The boolean
-return shape matches retail.
+Returns `false` for a quest that is not in your log, still in progress,
+failed or expired. A missing or non-number `questID` raises the usage
+error.
 
 ### `C_QuestLog.GetTitleForQuestID(questID)`
 
@@ -2555,8 +2533,10 @@ index.
 
 ### `GetFactionIDByIndex(factionIndex)`
 
-Returns the factionID at a 1-based displayed-list index, `0` for a category
-header row, or `nil` for an out-of-range index.
+Returns the factionID at a 1-based displayed-list index, or `nil` for an
+out-of-range index. A category header that is a faction ("Alliance", "Wrath of
+the Lich King") returns its own factionID; the "Other" and "Inactive" rows
+return `0`.
 
 ```lua
 GetFactionIDByIndex(1)   -- e.g. 72 (Stormwind)
@@ -2565,8 +2545,13 @@ GetFactionIDByIndex(1)   -- e.g. 72 (Stormwind)
 ### `C_Reputation.GetFactionDataByIndex(factionSortIndex)`
 
 Returns a [`FactionData`](#factiondata-table-shape) table for a 1-based
-displayed-list index, or `nil` for an out-of-range index or a header/pseudo row
-with no faction record.
+displayed-list index, or `nil` for an out-of-range index. Every row in the list
+returns a table, so a loop to `GetNumFactions()` never gets `nil`. The "Other"
+and "Inactive" rows return a header table with `factionID` `0`, their localized
+name, `isHeader` `true` and `isCollapsed` set; `reaction` is `1`, the standing fields `0`
+and their other flags `false`.
+
+A missing or non-number index raises the usage error.
 
 ```lua
 local d = C_Reputation.GetFactionDataByIndex(1)
@@ -2611,8 +2596,9 @@ being dispatched, or `nil` outside one. Valid only inside a
 Payload: `factionID, newStanding, repGained`
 
 Fires once per reputation change, after the "+N reputation with <faction>"
-message. `repGained` is the signed delta (negative on loss). Does not fire for
-the initial faction sync at login.
+message. `newStanding` is the faction's new total standing and `repGained` the
+signed change (negative on a loss). Does not fire for the initial faction sync
+at login.
 
 ```lua
 local f = CreateFrame("Frame")
@@ -2636,7 +2622,7 @@ end)
 | `atWarWith` | boolean | Player is at war with the faction. |
 | `canToggleAtWar` | boolean | The at-war flag can be toggled. |
 | `isHeader` | boolean | A category header row, not a faction. |
-| `isHeaderWithRep` | boolean | A header that itself has a reputation bar. |
+| `isHeaderWithRep` | boolean | A header that itself has a reputation bar; `false` for every row that is not a header. |
 | `isCollapsed` | boolean | Header is collapsed in the pane. |
 | `isWatched` | boolean | Tracked above the XP bar. |
 | `canSetInactive` | boolean | Can be moved to the Inactive list. |

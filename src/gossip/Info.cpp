@@ -39,17 +39,19 @@
 // open), so ungated reads would report the previous NPC. Options stay
 // gossip-only — greetings have no options.
 //
-// Missing modern fields — 3.3.5's wire protocol simply doesn't
-// transmit them, so there's nothing to surface:
-//   - `rewards`, `spellID` (post-WotLK feature)
-//   - per-option `status` (Available/Unavailable/Locked/Complete —
-//     introduced with the post-WotLK quest-tracking rework)
-//   - `overrideIconID`, `selectOptionWhenOnlyOption` (modern UX hints)
+// Fields the 3.3.5 wire protocol doesn't carry get fixed values: option
+// `status` is Available and `flags` 0; quest `isIgnored`, `isLegendary`,
+// `isImportant` and `isMeta` are false and `questInfoID` 0. `spellID`,
+// `overrideIconID` and `failureDescription` stay absent.
 
 #include "Game.h"
 #include "Offsets.h"
+#include "quest/Log.h"
+#include "unit/Resolve.h"
 
 #include <cstdint>
+#include <cstdio>
+#include <cstring>
 
 namespace Gossip::Info {
 
@@ -93,15 +95,6 @@ int GreetingCount(bool active) {
                : count;
 }
 
-// `int __cdecl(uint activeIdx0Based)` -> nonzero when the active greeting
-// quest at that index is complete / ready to turn in.
-using GreetingActiveComplete_t = int(__cdecl *)(uint32_t activeIdx0Based);
-bool GreetingActiveIsComplete(int activeSlot) {
-    auto fn = reinterpret_cast<GreetingActiveComplete_t>(
-        static_cast<uintptr_t>(Offsets::FUN_GREETING_ACTIVE_IS_COMPLETE));
-    return fn(static_cast<uint32_t>(activeSlot)) != 0;
-}
-
 const uint8_t *OptionEntry(int slot) {
     return reinterpret_cast<const uint8_t *>(
         static_cast<uintptr_t>(Offsets::VAR_GOSSIP_OPTIONS) +
@@ -136,7 +129,68 @@ uint32_t QuestStatus(const uint8_t *entry) {
 // Matches both engine count helpers (FUN_0058A5D0 / FUN_0058A6C0).
 bool IsActiveQuest(uint32_t status) {
     return status == Offsets::GOSSIP_QUEST_STATUS_ACTIVE ||
-           status == Offsets::GOSSIP_QUEST_STATUS_COMPLETE;
+           status == Offsets::GOSSIP_QUEST_STATUS_ACTIVE_ALT;
+}
+
+// The engine's name for an option's gossip type ("gossip", "vendor",
+// "taxi", ...), as GetGossipOptions returns it; "gossip" for the
+// unnamed types.
+const char *TypeName(const uint8_t *entry) {
+    const int32_t type = *reinterpret_cast<const int32_t *>(
+        entry + Offsets::OFF_GOSSIP_OPTION_TYPE);
+    if (type < 0 || type >= Offsets::GOSSIP_TYPE_NAMES_COUNT)
+        return "gossip";
+    const char *name = reinterpret_cast<const char *const *>(
+        static_cast<uintptr_t>(Offsets::VAR_GOSSIP_TYPE_NAMES))[type];
+    return (name != nullptr) ? name : "gossip";
+}
+
+// ForceGossip(): the gossip NPC's creature flag that keeps the gossip
+// window open even for a single non-gossip option.
+bool NpcForcesGossip() {
+    void *npc = Unit::ResolveToken("npc");
+    if (npc == nullptr)
+        return false;
+    using IsForceGossip_t = bool(__thiscall *)(void *unit);
+    return reinterpret_cast<IsForceGossip_t>(
+        static_cast<uintptr_t>(Offsets::FUN_UNIT_IS_FORCE_GOSSIP))(npc);
+}
+
+bool IsTrivialLevel(int32_t questLevel) {
+    using IsLowLevel_t = int(__cdecl *)(int32_t level);
+    return reinterpret_cast<IsLowLevel_t>(
+        static_cast<uintptr_t>(Offsets::FUN_QUEST_IS_LOW_LEVEL))(questLevel) != 0;
+}
+
+// Enum.QuestFrequency: Default 0, Daily 1, Weekly 2.
+constexpr uint32_t QUEST_FLAG_WEEKLY = 0x8000;
+int Frequency(uint32_t questFlags) {
+    if (questFlags & Offsets::QUEST_FLAG_DAILY)
+        return 1;
+    if (questFlags & QUEST_FLAG_WEEKLY)
+        return 2;
+    return 0;
+}
+
+// One GossipQuestUIInfo row, into the table on top of the stack. Active
+// rows also carry `isComplete`, from the quest log as the engine's own
+// GetGossipActiveQuests computes it.
+void SetQuestFields(void *L, uint32_t questID, const char *title,
+                    int32_t questLevel, uint32_t questFlags, bool repeatable,
+                    bool active) {
+    Game::Lua::SetFieldString(L, "title", title);
+    Game::Lua::SetFieldNumber(L, "questLevel", static_cast<double>(questLevel));
+    Game::Lua::SetFieldBool(L, "isTrivial", IsTrivialLevel(questLevel));
+    Game::Lua::SetFieldNumber(L, "frequency", static_cast<double>(Frequency(questFlags)));
+    Game::Lua::SetFieldBool(L, "repeatable", repeatable);
+    if (active)
+        Game::Lua::SetFieldBool(L, "isComplete", Quest::Log::IsReadyForTurnIn(questID));
+    Game::Lua::SetFieldBool(L, "isLegendary", false);
+    Game::Lua::SetFieldBool(L, "isIgnored", false);
+    Game::Lua::SetFieldNumber(L, "questID", static_cast<double>(questID));
+    Game::Lua::SetFieldBool(L, "isImportant", false);
+    Game::Lua::SetFieldBool(L, "isMeta", false);
+    Game::Lua::SetFieldNumber(L, "questInfoID", 0);
 }
 
 // The greeting string of whichever questgiver session is live: the gossip
@@ -158,22 +212,26 @@ int __cdecl Script_GetText(void *L) {
 //   gossipOptionID  — engine's `optionIndex` (the same value the
 //                     server expects for `SelectGossipOption`).
 //   name            — option text.
-//   icon            — engine's gossip-type byte (0..N: gossip/vendor/
-//                     taxi/trainer/healer/binder/banker/petition/
-//                     tabard/battlemaster/auctioneer/...). Same
-//                     numeric values 1.12 emitted; modern WoW uses
-//                     fileIDs but addons that care typically remap.
-//   flags           — bit 0 = boxCoded (password protected).
-//   moneyCost       — copper required to take the option (3.3.5
-//                     addition; was always 0 in 1.12).
-//   orderIndex      — 1-based display position. Matches what
-//                     `SelectOptionByIndex` accepts.
+//   icon            — the gossip-type icon texture path the stock
+//                     GossipFrame builds, for example
+//                     "Interface\GossipFrame\vendorGossipIcon";
+//                     usable with SetTexture.
+//   status          — 0 (Available).
+//   flags           — 0.
+//   selectOptionWhenOnlyOption — the stock GossipFrame's auto-select
+//                     rule: a non-"gossip" type, and the NPC doesn't
+//                     force gossip.
+//   orderIndex      — 1-based display position; equals the slot + 1
+//                     that GOSSIP_CONFIRM / GOSSIP_ENTER_CODE pass, and
+//                     what `SelectOptionByIndex` accepts.
+//   moneyCost       — copper the option charges.
 int __cdecl Script_GetOptions(void *L) {
     Game::Lua::SetTop(L, 0);
     Game::Lua::NewTable(L);
     if (!GossipSessionActive())
         return 1; // greeting sessions have no options; stale data stays hidden
 
+    const bool forceGossip = NpcForcesGossip();
     int outIdx = 0;
     for (int slot = 0; slot < Offsets::GOSSIP_OPTIONS_MAX; ++slot) {
         const uint8_t *entry = OptionEntry(slot);
@@ -186,19 +244,22 @@ int __cdecl Script_GetOptions(void *L) {
 
         Game::Lua::SetFieldNumber(L, "gossipOptionID",
             static_cast<double>(OptionIndex(entry)));
-        Game::Lua::SetFieldString(L, "name", reinterpret_cast<const char *>(
-            entry + Offsets::OFF_GOSSIP_OPTION_NAME));
-        Game::Lua::SetFieldNumber(L, "icon",
-            static_cast<double>(*reinterpret_cast<const uint32_t *>(
-                entry + Offsets::OFF_GOSSIP_OPTION_ICON)));
-        const uint32_t flags = *reinterpret_cast<const uint32_t *>(
-            entry + Offsets::OFF_GOSSIP_OPTION_FLAGS);
-        Game::Lua::SetFieldNumber(L, "flags", static_cast<double>(flags));
-        Game::Lua::SetFieldNumber(L, "moneyCost",
-            static_cast<double>(*reinterpret_cast<const uint32_t *>(
-                entry + Offsets::OFF_GOSSIP_OPTION_MONEY_COST)));
+        const char *name = *reinterpret_cast<const char *const *>(
+            entry + Offsets::OFF_GOSSIP_OPTION_NAME);
+        Game::Lua::SetFieldString(L, "name", (name != nullptr) ? name : "");
+        const char *typeName = TypeName(entry);
+        char icon[64];
+        std::snprintf(icon, sizeof(icon), "Interface\\GossipFrame\\%sGossipIcon", typeName);
+        Game::Lua::SetFieldString(L, "icon", icon);
+        Game::Lua::SetFieldNumber(L, "status", 0);
+        Game::Lua::SetFieldNumber(L, "flags", 0);
+        Game::Lua::SetFieldBool(L, "selectOptionWhenOnlyOption",
+            std::strcmp(typeName, "gossip") != 0 && !forceGossip);
         Game::Lua::SetFieldNumber(L, "orderIndex",
             static_cast<double>(outIdx));
+        Game::Lua::SetFieldNumber(L, "moneyCost",
+            static_cast<double>(*reinterpret_cast<const uint32_t *>(
+                entry + Offsets::OFF_GOSSIP_OPTION_BOX_MONEY)));
 
         Game::Lua::RawSet(L, -3);
     }
@@ -206,8 +267,8 @@ int __cdecl Script_GetOptions(void *L) {
 }
 
 // Greeting-session variant: walks the pre-split greeting array for the
-// wanted side. Same table shape as the gossip rows (questID / title /
-// questLevel / isComplete) so consumers can't tell the sources apart.
+// wanted side. Same table shape as the gossip rows so consumers can't
+// tell the sources apart.
 int PushGreetingQuestList(void *L, bool wantActive) {
     const int count = GreetingCount(wantActive);
     for (int slot = 0; slot < count; ++slot) {
@@ -215,19 +276,13 @@ int PushGreetingQuestList(void *L, bool wantActive) {
 
         Game::Lua::PushNumber(L, static_cast<double>(slot + 1));
         Game::Lua::NewTable(L);
-
-        Game::Lua::SetFieldNumber(L, "questID",
-            static_cast<double>(*reinterpret_cast<const uint32_t *>(
-                entry + Offsets::OFF_GREETING_QUEST_ID)));
-        Game::Lua::SetFieldString(L, "title", reinterpret_cast<const char *>(
-            entry + Offsets::OFF_GREETING_QUEST_TITLE));
-        Game::Lua::SetFieldNumber(L, "questLevel",
-            static_cast<double>(*reinterpret_cast<const int32_t *>(
-                entry + Offsets::OFF_GREETING_QUEST_LEVEL)));
-        if (wantActive)
-            Game::Lua::SetFieldBool(L, "isComplete",
-                                    GreetingActiveIsComplete(slot));
-
+        SetQuestFields(L,
+            *reinterpret_cast<const uint32_t *>(entry + Offsets::OFF_GREETING_QUEST_ID),
+            reinterpret_cast<const char *>(entry + Offsets::OFF_GREETING_QUEST_TITLE),
+            *reinterpret_cast<const int32_t *>(entry + Offsets::OFF_GREETING_QUEST_LEVEL),
+            *reinterpret_cast<const uint32_t *>(entry + Offsets::OFF_GREETING_QUEST_FLAGS),
+            *reinterpret_cast<const uint32_t *>(entry + Offsets::OFF_GREETING_QUEST_REPEATABLE) != 0,
+            wantActive);
         Game::Lua::RawSet(L, -3);
     }
     return 1;
@@ -251,28 +306,18 @@ int PushQuestList(void *L, bool wantActive) {
         const uint32_t questID = QuestID(entry);
         if (questID == 0)
             break;
-        const uint32_t status = QuestStatus(entry);
-        if (IsActiveQuest(status) != wantActive)
+        if (IsActiveQuest(QuestStatus(entry)) != wantActive)
             continue;
         ++outIdx;
 
         Game::Lua::PushNumber(L, static_cast<double>(outIdx));
         Game::Lua::NewTable(L);
-
-        Game::Lua::SetFieldNumber(L, "questID", static_cast<double>(questID));
-        Game::Lua::SetFieldString(L, "title", reinterpret_cast<const char *>(
-            entry + Offsets::OFF_GOSSIP_QUEST_TITLE));
-        Game::Lua::SetFieldNumber(L, "questLevel",
-            static_cast<double>(*reinterpret_cast<const int32_t *>(
-                entry + Offsets::OFF_GOSSIP_QUEST_LEVEL)));
-        const uint32_t flags = *reinterpret_cast<const uint32_t *>(
-            entry + Offsets::OFF_GOSSIP_QUEST_FLAGS);
-        Game::Lua::SetFieldBool(L, "repeatable",
-            (flags & Offsets::GOSSIP_QUEST_FLAG_REPEATABLE) != 0);
-        if (wantActive)
-            Game::Lua::SetFieldBool(L, "isComplete",
-                status == Offsets::GOSSIP_QUEST_STATUS_COMPLETE);
-
+        SetQuestFields(L, questID,
+            reinterpret_cast<const char *>(entry + Offsets::OFF_GOSSIP_QUEST_TITLE),
+            *reinterpret_cast<const int32_t *>(entry + Offsets::OFF_GOSSIP_QUEST_LEVEL),
+            *reinterpret_cast<const uint32_t *>(entry + Offsets::OFF_GOSSIP_QUEST_FLAGS),
+            *reinterpret_cast<const uint32_t *>(entry + Offsets::OFF_GOSSIP_QUEST_REPEATABLE) != 0,
+            wantActive);
         Game::Lua::RawSet(L, -3);
     }
     return 1;
@@ -327,16 +372,14 @@ int __cdecl Script_GetNumActiveQuests(void *L) {
 }
 
 // Engine helpers — see Offsets.h for the signature derivations.
-using SelectOption_t = void(__cdecl *)(uint32_t slot0Based,
-                                        const char *password,
-                                        int copperCost);
+using SelectOption_t = void(__cdecl *)(int slot0Based, const char *code,
+                                        int confirmed);
 using SelectQuest_t = void(__cdecl *)(int filteredIdx0Based);
 
-void EngineSelectOption(int slot0Based, const char *password,
-                        int copperCost) {
+void EngineSelectOption(int slot0Based, const char *code, bool confirmed) {
     auto fn = reinterpret_cast<SelectOption_t>(
         static_cast<uintptr_t>(Offsets::FUN_GOSSIP_SELECT_OPTION));
-    fn(static_cast<uint32_t>(slot0Based), password, copperCost);
+    fn(slot0Based, code, confirmed ? 1 : 0);
 }
 
 void EngineSelectAvailableQuest(int idx0Based) {
@@ -361,21 +404,38 @@ void EngineSelectGreetingQuest(bool wantActive, int idx0Based) {
     fn(idx0Based);
 }
 
-// `C_GossipInfo.SelectOption(gossipOptionID[, text[, copperCost]])`.
-// Walks the options array to find the matching `gossipOptionID`,
-// then calls the engine selector with the 0-based slot. `text` is
-// the boxCoded password (engine gates on the flag internally);
-// `copperCost` is for money-charging options (3.3.5 adds; pass 0
-// for free options — matches the engine's own argument default).
-int __cdecl Script_SelectOption(void *L) {
+// The shared `(option [, text, confirmed])` arguments: arg 1 a number,
+// arg 2 nil or a string (the typed code), arg 3 any value read for its
+// truth (the confirm-popup answer). Raises `usage` on a bad arg 1 or 2.
+struct SelectArgs {
+    int option;
+    const char *code;
+    bool confirmed;
+};
+
+SelectArgs ParseSelectArgs(void *L, const char *usage) {
     if (!Game::Lua::IsNumber(L, 1))
-        return Game::Lua::Error(L,
-            "Usage: C_GossipInfo.SelectOption(gossipOptionID [, text [, copperCost]])");
-    const int target = static_cast<int>(Game::Lua::ToNumber(L, 1));
-    const char *password =
-        Game::Lua::IsString(L, 2) ? Game::Lua::ToString(L, 2) : nullptr;
-    const int copperCost =
-        Game::Lua::IsNumber(L, 3) ? static_cast<int>(Game::Lua::ToNumber(L, 3)) : 0;
+        Game::Lua::ArgError(L, 1, usage);
+    const int textType = Game::Lua::Type(L, 2);
+    if (textType != Game::Lua::TYPE_NONE && textType != Game::Lua::TYPE_NIL &&
+        !Game::Lua::IsString(L, 2))
+        Game::Lua::ArgError(L, 2, usage);
+    SelectArgs args;
+    args.option = static_cast<int>(Game::Lua::ToNumber(L, 1));
+    args.code = Game::Lua::IsString(L, 2) ? Game::Lua::ToString(L, 2) : nullptr;
+    args.confirmed = Game::Lua::ToBoolean(L, 3) != 0;
+    return args;
+}
+
+// `C_GossipInfo.SelectOption(gossipOptionID [, text, confirmed])`.
+// Walks the options array to find the matching `gossipOptionID`, then
+// calls the engine selector with the 0-based slot. `text` is the code a
+// coded option asks for; `confirmed` answers an option's confirm popup.
+// Without them the engine fires GOSSIP_ENTER_CODE / GOSSIP_CONFIRM
+// instead of selecting.
+int __cdecl Script_SelectOption(void *L) {
+    const SelectArgs args = ParseSelectArgs(L,
+        "Usage: C_GossipInfo.SelectOption(optionID [, text, confirmed])");
     if (!GossipSessionActive())
         return 0; // stale option slots must not send a CMSG
 
@@ -384,24 +444,23 @@ int __cdecl Script_SelectOption(void *L) {
         const int32_t idx = OptionIndex(entry);
         if (idx < 0)
             continue;
-        if (idx == target) {
-            EngineSelectOption(slot, password, copperCost);
+        if (idx == args.option) {
+            EngineSelectOption(slot, args.code, args.confirmed);
             return 0;
         }
     }
     return 0;
 }
 
-// `C_GossipInfo.SelectOptionByIndex(orderIndex)`. `orderIndex` is
-// the 1-based display position emitted by `GetOptions()`. The
-// engine helper takes the 0-based array slot — note that empty
-// slots are SKIPPED in the orderIndex sequence, so we have to
-// walk to find the Nth populated slot rather than just decrement.
+// `C_GossipInfo.SelectOptionByIndex(orderIndex [, text, confirmed])`.
+// `orderIndex` is the 1-based display position emitted by `GetOptions()`
+// (and arg 1 of GOSSIP_CONFIRM / GOSSIP_ENTER_CODE). The engine helper
+// takes the 0-based array slot — empty slots are SKIPPED in the
+// orderIndex sequence, so walk to the Nth populated slot.
 int __cdecl Script_SelectOptionByIndex(void *L) {
-    if (!Game::Lua::IsNumber(L, 1))
-        return Game::Lua::Error(L,
-            "Usage: C_GossipInfo.SelectOptionByIndex(orderIndex)");
-    const int target = static_cast<int>(Game::Lua::ToNumber(L, 1));
+    const SelectArgs args = ParseSelectArgs(L,
+        "Usage: C_GossipInfo.SelectOptionByIndex(optionID [, text, confirmed])");
+    const int target = args.option;
     if (target < 1 || !GossipSessionActive())
         return 0;
 
@@ -411,7 +470,7 @@ int __cdecl Script_SelectOptionByIndex(void *L) {
             continue;
         ++seen;
         if (seen == target) {
-            EngineSelectOption(slot, nullptr, 0);
+            EngineSelectOption(slot, args.code, args.confirmed);
             return 0;
         }
     }
@@ -426,7 +485,7 @@ int __cdecl Script_SelectOptionByIndex(void *L) {
 // applying the same status filter and stop at the Nth match).
 int SelectQuestByID(void *L, bool wantActive, const char *errUsage) {
     if (!Game::Lua::IsNumber(L, 1))
-        return Game::Lua::Error(L, errUsage);
+        return Game::Lua::ArgError(L, 1, errUsage);
     const uint32_t target = static_cast<uint32_t>(Game::Lua::ToNumber(L, 1));
 
     if (!GossipSessionActive()) {
@@ -466,12 +525,12 @@ int SelectQuestByID(void *L, bool wantActive, const char *errUsage) {
 
 int __cdecl Script_SelectAvailableQuest(void *L) {
     return SelectQuestByID(L, /*wantActive=*/false,
-        "Usage: C_GossipInfo.SelectAvailableQuest(questID)");
+        "Usage: C_GossipInfo.SelectAvailableQuest(optionID)");
 }
 
 int __cdecl Script_SelectActiveQuest(void *L) {
     return SelectQuestByID(L, /*wantActive=*/true,
-        "Usage: C_GossipInfo.SelectActiveQuest(questID)");
+        "Usage: C_GossipInfo.SelectActiveQuest(optionID)");
 }
 
 // Delegate to the engine's `Script_CloseGossip` Lua C function
@@ -486,6 +545,10 @@ int __cdecl Script_CloseGossip(void *L) {
 }
 
 void RegisterLuaFunctions() {
+    static const Game::Lua::EnumIntegerEntry kQuestFrequency[] = {
+        {"Default", 0}, {"Daily", 1}, {"Weekly", 2}, {"ResetByScheduler", 3},
+    };
+    Game::Lua::RegisterIntegerEnum("Enum", "QuestFrequency", kQuestFrequency, 4);
     Game::Lua::RegisterTableFunction("C_GossipInfo", "GetText", &Script_GetText);
     Game::Lua::RegisterTableFunction("C_GossipInfo", "GetOptions",
                                      &Script_GetOptions);

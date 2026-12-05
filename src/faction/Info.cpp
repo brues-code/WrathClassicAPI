@@ -58,7 +58,7 @@ const uint8_t *FactionRecord(int factionID) {
 }
 
 // 0-based display index → factionID. Returns 0 for out-of-range indices and for
-// the header / "Other" / "Inactive" pseudo-rows that carry factionID 0.
+// the "Other" pseudo-row, -1 for the "Inactive" pseudo-row.
 int ResolveIndex(int idx0) {
     if (idx0 < 0 || idx0 > Global32(Offsets::VAR_FACTION_VISIBLE_MAX_INDEX))
         return 0;
@@ -98,26 +98,32 @@ const uint8_t *RepSlot(int repIndex) {
 void HeaderState(int factionID, bool *isHeader, bool *isCollapsed) {
     *isHeader = false;
     *isCollapsed = false;
-    if (factionID == 0)
-        return;
     const int count = Global32(Offsets::VAR_FACTION_HEADER_COUNT);
-    auto *headers = reinterpret_cast<const int32_t *>(
+    auto *headers = reinterpret_cast<const uint8_t *const *>(
         static_cast<uintptr_t>(Offsets::VAR_FACTION_HEADER_LIST));
     const int cap = count < Offsets::MAX_FACTION_HEADERS ? count : Offsets::MAX_FACTION_HEADERS;
     for (int i = 0; i < cap; ++i) {
-        if (headers[i] == factionID) {
-            *isHeader = true;
-            const uint32_t mask = *reinterpret_cast<const uint32_t *>(
-                static_cast<uintptr_t>(Offsets::VAR_FACTION_COLLAPSED_BITMASK));
-            *isCollapsed = (mask & (1u << (static_cast<unsigned>(i) & 31))) == 0;
-            break;
-        }
+        if (headers[i] == nullptr ||
+            *reinterpret_cast<const int32_t *>(headers[i] + Offsets::OFF_FACTION_HEADER_ID) != factionID)
+            continue;
+        *isHeader = true;
+        const uint32_t mask = *reinterpret_cast<const uint32_t *>(
+            static_cast<uintptr_t>(Offsets::VAR_FACTION_COLLAPSED_BITMASK));
+        *isCollapsed = (mask & (1u << (static_cast<unsigned>(i) & 31))) == 0;
+        return;
     }
 }
 
+// Localized global string, as FrameScript sees it.
+const char *GlobalText(const char *name) {
+    using GetText_t = const char *(__cdecl *)(const char *name, int count, int gender);
+    const char *text = At<GetText_t>(Offsets::FUN_FRAMESCRIPT_GET_TEXT)(name, -1, 0);
+    return (text != nullptr) ? text : "";
+}
+
 // Everything the modern FactionData table needs for one faction. Populated
-// engine-direct; `ReadFactionData` returns false only when the factionID has no
-// Faction.dbc record.
+// engine-direct; `ReadFactionData` returns false when the factionID has no
+// Faction.dbc record and is not one of the "Other" / "Inactive" header rows.
 struct FactionData {
     int factionID;
     int repListIndex; // -1 if the record has no rep slot
@@ -136,11 +142,27 @@ struct FactionData {
     bool isChild;
 };
 
+// The "Other" (factionID 0) and "Inactive" (-1) rows the displayed list
+// groups factions under: headers with no Faction.dbc record, reported with
+// factionID 0 as the engine's own GetFactionInfo reports them.
+bool ReadPseudoHeader(int factionID, FactionData *out) {
+    if (factionID != 0 && factionID != -1)
+        return false;
+    HeaderState(factionID, &out->isHeader, &out->isCollapsed);
+    if (!out->isHeader)
+        return false;
+    out->repListIndex = -1;
+    out->name = GlobalText(factionID == 0 ? "FACTION_OTHER" : "FACTION_INACTIVE");
+    out->description = "";
+    out->reaction = 1;
+    return true;
+}
+
 bool ReadFactionData(int factionID, FactionData *out) {
     *out = {};
     const uint8_t *record = FactionRecord(factionID);
     if (record == nullptr)
-        return false;
+        return ReadPseudoHeader(factionID, out);
 
     out->factionID = factionID;
     out->repListIndex = *reinterpret_cast<const int32_t *>(
@@ -166,7 +188,8 @@ bool ReadFactionData(int factionID, FactionData *out) {
         (out->currentStanding >= -3000) &&
         At<GetBool_t>(Offsets::FUN_REPUTATION_GET_PEACE_FORCED)(factionID) == 0;
     HeaderState(factionID, &out->isHeader, &out->isCollapsed);
-    out->isHeaderWithRep = At<HasRep_t>(Offsets::FUN_REPUTATION_HEADER_HAS_REP)(record) != 0;
+    out->isHeaderWithRep =
+        out->isHeader && At<HasRep_t>(Offsets::FUN_REPUTATION_HEADER_HAS_REP)(record) != 0;
     out->isWatched = At<GetBool_t>(Offsets::FUN_REPUTATION_IS_WATCHED)(factionID) != 0;
     out->isChild = At<GetBool_t>(Offsets::FUN_REPUTATION_IS_CHILD)(factionID) != 0;
     return true;
@@ -198,12 +221,10 @@ void PushFactionDataTable(void *L, const FactionData &d) {
 }
 
 // `GetFactionIDByIndex(factionIndex)` — factionID for a 1-based displayed-list
-// index, `0` for header / pseudo rows, `nil` for out-of-range.
+// index, `0` for the "Other" / "Inactive" rows, `nil` for out-of-range.
 int __cdecl Script_GetFactionIDByIndex(void *L) {
-    if (!Game::Lua::IsNumber(L, 1)) {
-        Game::Lua::Error(L, "Usage: GetFactionIDByIndex(factionIndex)");
-        return 0;
-    }
+    if (!Game::Lua::IsNumber(L, 1))
+        return Game::Lua::ArgError(L, 1, "Usage: GetFactionIDByIndex(factionIndex)");
     const int idx0 = static_cast<int>(Game::Lua::ToNumber(L, 1)) - 1;
     if (idx0 < 0 || idx0 > Global32(Offsets::VAR_FACTION_VISIBLE_MAX_INDEX))
         return 0; // nil for out-of-range
@@ -213,12 +234,11 @@ int __cdecl Script_GetFactionIDByIndex(void *L) {
 }
 
 // `C_Reputation.GetFactionDataByIndex(factionSortIndex)` — modern table over the
-// displayed list; nil for out-of-range or the record-less pseudo-rows.
+// displayed list, header rows included; nil for out-of-range.
 int __cdecl Script_GetFactionDataByIndex(void *L) {
-    if (!Game::Lua::IsNumber(L, 1)) {
-        Game::Lua::Error(L, "Usage: C_Reputation.GetFactionDataByIndex(factionSortIndex)");
-        return 0;
-    }
+    if (!Game::Lua::IsNumber(L, 1))
+        return Game::Lua::ArgError(L, 1,
+            "Usage: C_Reputation.GetFactionDataByIndex(factionSortIndex)");
     const int idx0 = static_cast<int>(Game::Lua::ToNumber(L, 1)) - 1;
     if (idx0 < 0 || idx0 > Global32(Offsets::VAR_FACTION_VISIBLE_MAX_INDEX))
         return 0;
@@ -242,7 +262,7 @@ int __cdecl Script_GetWatchedFactionData(void *L) {
         slot + Offsets::OFF_REP_SLOT_FACTION_ID);
 
     FactionData d;
-    if (!ReadFactionData(factionID, &d))
+    if (factionID <= 0 || !ReadFactionData(factionID, &d))
         return 0;
     d.isWatched = true;
 
@@ -255,10 +275,8 @@ int __cdecl Script_GetWatchedFactionData(void *L) {
 // the XP bar by ID (0 clears). Delegates to the engine's setter, which resolves
 // the rep slot and syncs to the server.
 int __cdecl Script_SetWatchedFactionByID(void *L) {
-    if (!Game::Lua::IsNumber(L, 1)) {
-        Game::Lua::Error(L, "Usage: C_Reputation.SetWatchedFactionByID(factionID)");
-        return 0;
-    }
+    if (!Game::Lua::IsNumber(L, 1))
+        return Game::Lua::ArgError(L, 1, "Usage: C_Reputation.SetWatchedFactionByID(factionID)");
     const int factionID = static_cast<int>(Game::Lua::ToNumber(L, 1));
     if (factionID < 0)
         return 0;
