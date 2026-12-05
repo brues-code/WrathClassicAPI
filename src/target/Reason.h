@@ -22,10 +22,12 @@ namespace Target::Reason {
 // something here sets are listed.
 enum Why : int {
     None = 0,
-    Auto = 1,        // set by the game: the attacker auto-target, InteractUnit on a name or plain token
-    Locked = 2,      // stored for Auto with TargetAutoLock
+    Auto = 1,        // set by the game: TargetEnemyAttacker, InteractUnit on a name or plain token
+    Locked = 2,      // stored for Attack, and for Auto with TargetAutoLock
+    Attack = 3,      // the melee attack's own selects; never stored
     Force = 4,       // SoftTargetForce: hidden from `target`, no PLAYER_TARGET_CHANGED
     InteractKey = 5, // InteractUnit on a soft / any token
+    AutoSpell = 6,   // TargetAutoEnemy / TargetAutoFriend: your spell landed on the soft unit
     Chosen = 8,      // every other select: a click, TargetUnit, Tab, assist, ...
 };
 
@@ -47,9 +49,9 @@ bool IsSoftTarget(uint64_t guid);
 
 // Sets (or with 0 clears) the target for `why`, by 3.80.2's rules: a loose
 // reason never replaces a chosen target (and Auto replaces only an Auto
-// one), Force over a loose target keeps that target's reason, Auto with
-// TargetAutoLock is stored as Locked, and setting the same target again only
-// raises its reason.
+// one), Force over a loose target keeps that target's reason, Attack (and
+// Auto with TargetAutoLock) is stored as Locked, and setting the same target
+// again only raises its reason.
 void Set(uint64_t guid, Why why);
 
 // For its lifetime, the next select is for `why` (by Set()'s rules) instead
@@ -61,6 +63,17 @@ class SelectFor {
     ~SelectFor();
     SelectFor(const SelectFor &) = delete;
     SelectFor &operator=(const SelectFor &) = delete;
+};
+
+// For its lifetime, the engine's selects are the melee attack's: a select of
+// `settled` (the soft enemy it attacks without selecting it, or 0) is
+// dropped, and any other is for Attack unless a SelectFor names a reason.
+class Attacking {
+  public:
+    explicit Attacking(uint64_t settled);
+    ~Attacking();
+    Attacking(const Attacking &) = delete;
+    Attacking &operator=(const Attacking &) = delete;
 };
 
 // The soft-target driver's steps, in its order each frame: a loose target

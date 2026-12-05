@@ -4268,7 +4268,7 @@ enum Offsets {
     FRAMEPOINT_TOP = 1,
     FRAMEPOINT_BOTTOM = 7,
 
-    // --- Target reasons (src/target/Reason, NameplateDim) -------------------------------
+    // --- Target reasons (src/target/Reason, NameplateDim, AutoTarget) -------------------
 
     // CGGameUI::Target — `void __cdecl(WOWGUID guid)` (by value, 8 bytes). 0
     // saves the target as the last one and clears it; any other GUID: the
@@ -4317,4 +4317,33 @@ enum Offsets {
     OFF_NAMEPLATE_GUID = 0x2A8,
     NAMEPLATE_ALPHA_DIM = 0x7F,
     NAMEPLATE_ALPHA_FULL = 0xFF,
+
+    // --- Action targeting (src/target/SoftCast, SoftAttack, AutoTarget) ---------------
+
+    // Spell_C_CastSpell — `bool __cdecl(CGUnit_C *caster, int spellId,
+    // CGItem_C *item, WOWGUID target, PendingSpellCast *cast, bool
+    // confirmed)`, the GUID by value (8 bytes). Every cast request goes
+    // through it: action buttons, CastSpellByName / CastSpellByID, the
+    // spellbook, item use, pet spells (the pet as caster). A Lua call with no
+    // unit hands it the target (Script_GetGUIDFromToken's nil-token answer);
+    // 0 also falls back to the target inside (the range check and the arm).
+    // A request it re-enters with its own `cast` (a delayed trajectory cast)
+    // carries the GUID the first pass resolved.
+    FUN_SPELL_C_CAST_SPELL = 0x0080CCE0,
+    // Spell.dbc Targets cast-flags dword in the copied record, and its
+    // TARGET_FLAG_DEST_LOCATION bit (a ground-targeted spell).
+    OFF_SPELL_TARGETS = 0x40,
+    SPELL_TARGET_FLAG_DEST_LOCATION = 0x40,
+
+    // CGUnit_C::VerifyAttackIconPressed — `int __thiscall(CGUnit_C *, WOWGUID
+    // *target, BOOL useGiven, int checkRange, bool autoTarget, bool
+    // showErrors)`, ret 0x14. The melee attack's target check, called by
+    // OnAttackIconPressed (AttackTarget, StartAttack, a melee-starting spell's
+    // swing) and by the cast request for spells that start combat. Without
+    // useGiven: no GUID takes the target; a friendly unit is dropped and
+    // (autoTarget) the nearest enemy is targeted; any other unit is selected
+    // and read back. Then, for the player, the unit is selected again, and
+    // the state, range and CanAttack tests run. Nonzero when `*target` holds
+    // a unit to attack.
+    FUN_UNIT_VERIFY_ATTACK = 0x0072BDB0,
 };

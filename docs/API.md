@@ -175,6 +175,7 @@ Conventions:
   - [Soft enemy and soft friend (`softenemy` / `softfriend` / `anyenemy` / `anyfriend`)](#soft-enemy-and-soft-friend-softenemy--softfriend--anyenemy--anyfriend)
   - [Loose targets and `SoftTargetForce`](#loose-targets-and-softtargetforce)
     - [`IsTargetLoose()`](#istargetloose)
+  - [Spells and attacks](#spells-and-attacks)
   - [Soft-target visuals](#soft-target-visuals)
   - [`C_PlayerInteractionManager.InteractUnit(unit [, exactMatch [, looseTargeting]])`](#c_playerinteractionmanagerinteractunitunit--exactmatch--loosetargeting)
   - [Bindings (`INTERACTTARGET` / `INTERACTMOUSEOVER`)](#bindings-interacttarget--interactmouseover)
@@ -3058,7 +3059,9 @@ Soft targeting picks the best enemy, the best friendly unit and the best
 object to interact with near you. Each pick has a unit token. The
 **Interact With Target** key binding uses the picked object: this is the
 Interact Key. A target that you chose never changes because of soft
-targeting. The soft enemy can become a hidden target for your spells: see
+targeting. Your spells and attacks with no unit given go to the soft
+units: see [Spells and attacks](#spells-and-attacks). The soft enemy can
+also become a hidden target: see
 [Loose targets and `SoftTargetForce`](#loose-targets-and-softtargetforce).
 
 All three are off by default. To turn them on:
@@ -3200,8 +3203,10 @@ game set is loose:
 - `SoftTargetForce` set it.
 - The Interact Key, or `C_PlayerInteractionManager.InteractUnit` with
   `looseTargeting`, set it.
-- The game set it when a unit attacked you while you had no target, and
-  `TargetAutoLock` is `0`.
+- Your spell landed on the soft enemy or the soft friend (see
+  [Spells and attacks](#spells-and-attacks)).
+- A unit attacked you while you had no target (`TargetEnemyAttacker`),
+  and `TargetAutoLock` is `0`.
 
 A loose target never replaces a locked target. A loose target is removed
 when it leaves your view or your range. In combat, a loose enemy in melee
@@ -3217,9 +3222,9 @@ the Interact Key, the new target shows as usual. Otherwise it is hidden:
 - `PLAYER_TARGET_CHANGED` does not fire, and unit events do not fire with
   `"target"`.
 
-Your spells and your attacks still use it. A spell that needs a target and
-has no unit given lands on the soft enemy. When you attack, the attack
-moves to the new soft enemy.
+When you attack, the attack moves to each new soft enemy. When your
+spell lands on the hidden target and `TargetAutoEnemy` is `1`, the target
+shows.
 
 When there is no soft enemy and `SoftTargetEnemyArc` is `0`, the hidden
 target is removed. The same rules apply to the soft friend with
@@ -3247,6 +3252,50 @@ is locked, or when you have no target.
 
 ```
 /dump IsTargetLoose(), UnitExists("target"), UnitName("softenemy")
+```
+
+### Spells and attacks
+
+**Spells.** When you cast a spell with no unit given, or at your target,
+the spell goes to a soft unit. This applies to action buttons, macros,
+`CastSpellByName`, the spellbook and items that you use.
+
+- A harmful spell goes to your target when it is an enemy that soft enemy
+  accepts. Otherwise it goes to `"anyenemy"`.
+- A helpful spell goes to your target when it is a friendly unit that soft
+  friend accepts, or yourself. Otherwise it goes to `"anyfriend"`. The soft
+  friend comes before `autoSelfCast`.
+- When that side has no unit, or the spell is neither harmful nor
+  helpful, the spell goes to your target. With no target, it goes to
+  `"anytarget"`.
+- A spell that you aim at the ground does not change.
+
+A spell that goes to a soft unit does not change your target. The usual
+range and target checks apply to that unit. A unit given by name or by
+another token, for example `/cast [@focus]`, is not changed.
+
+**Melee.** `AttackTarget()`, `StartAttack()` and the abilities that start
+an attack (for example Heroic Strike) attack `"anyenemy"` when no unit is
+given. When the attacked unit is the soft enemy, your target does not
+change. When you attack another unit, it becomes your locked target. With
+no soft enemy, the attack works as before: with no enemy target, it
+targets the nearest enemy.
+
+**Auto-target.** When your spell lands, and the first unit that it hits
+is the soft enemy (a harmful spell) or the soft friend (a helpful spell),
+that unit becomes your loose target. A hidden target becomes visible in
+the same way. It never replaces a locked target.
+
+| cvar | default | values |
+|---|---|---|
+| `TargetAutoEnemy` | `1` | `1`: your harmful spell on the soft enemy makes it your target. `0`: off. |
+| `TargetAutoFriend` | `0` | `1`: your helpful spell on the soft friend makes it your target. `0`: off. |
+| `TargetEnemyAttacker` | `1` | `1`: an enemy that attacks you, or starts a spell on you, becomes your target when you have none. `0`: off. |
+
+```
+/console SoftTargetEnemy 3
+/console SoftTargetForce 0
+/dump UnitExists("target"), UnitName("anyenemy")
 ```
 
 ### Soft-target visuals

@@ -15,15 +15,15 @@
 // 3.80.2 Classic client's model (ClassicAPI's docs/notes/soft-targeting-3802.md,
 // "set-target reasons" and "SoftTargetForce in detail").
 //
-// Every target carries the reason it was set for. Auto, Force and
-// InteractKey are loose (set by the game); the rest are locked. 3.80.2's
+// Every target carries the reason it was set for. Auto, Force, InteractKey
+// and AutoSpell are loose (set by the game); the rest are locked. 3.80.2's
 // set-target (FUN_1405ddef0) applies, in order:
 //   - a loose reason never replaces a locked target (silently dropped); over
 //     a loose target, Auto only replaces another Auto target, with another
 //     unit, while the player is not attacking or auto-repeating and the old
 //     one has left the view;
-//   - Force over a loose target keeps that target's reason; Auto with
-//     TargetAutoLock on (the default) is stored as Locked;
+//   - Force over a loose target keeps that target's reason; Attack is
+//     stored as Locked, and so is Auto with TargetAutoLock on (the default);
 //   - the same GUID again only raises the reason, and a raise fires
 //     PLAYER_TARGET_CHANGED;
 //   - a Force target fires no PLAYER_TARGET_CHANGED, and the `target` token
@@ -32,8 +32,8 @@
 //     unit lands on it, and a running melee attack moves to it.
 //
 // The reason follows the engine's two target calls. CGGameUI::Target takes
-// the reason Set() or SelectFor handed it, Auto inside TargetAttacker (the
-// engine's own attacker auto-target), and Chosen from anywhere else;
+// the reason Set() or SelectFor handed it, Attack inside the melee attack's
+// target check (Target::SoftAttack), and Chosen from anywhere else;
 // CGGameUI::ClearTarget, which every clear goes through, drops it. Their
 // PLAYER_TARGET_CHANGED is dropped while a Force target appears, moves or
 // goes.
@@ -76,14 +76,12 @@ namespace {
 
 using Target_t = void(__cdecl *)(uint64_t guid);
 using ClearTarget_t = void(__cdecl *)(uint64_t guid, int send);
-using TargetAttacker_t = void(__cdecl *)(const uint64_t *attacker);
 using vSignalEvent_t = void(__cdecl *)(int eventID, const char *format, va_list args);
 using IsTargeting_t = bool(__cdecl *)();
 using Highlight_t = void(__thiscall *)(void *object, char type);
 
 Target_t g_targetOriginal = nullptr;
 ClearTarget_t g_clearOriginal = nullptr;
-TargetAttacker_t g_attackerOriginal = nullptr;
 void *g_signalOriginal = nullptr; // unused: the hook forwards to vSignalEvent
 Game::Lua::CFunction g_scriptClearOriginal = nullptr;
 
@@ -91,6 +89,8 @@ uint64_t g_guid = 0;      // the target the reason belongs to
 Why g_reason = None;      // its reason
 Why g_pending = None;     // SelectFor's reason for the next select
 Why g_clearWhy = None;    // the reason of a Target(0) in progress
+bool g_attacking = false; // inside the melee attack's target check
+uint64_t g_settled = 0;   // the unit it attacks without selecting, or 0
 bool g_quiet = false;     // drop PLAYER_TARGET_CHANGED
 bool g_reforce = false;   // a clear asks for SoftTargetForce next frame
 int g_targetChanged = -1; // PLAYER_TARGET_CHANGED's event ID
@@ -98,7 +98,7 @@ int g_targetChanged = -1; // PLAYER_TARGET_CHANGED's event ID
 CVar::Handle g_force = nullptr;
 CVar::Handle g_autoLock = nullptr;
 
-bool IsLooseWhy(Why why) { return why == Auto || why == Force || why == InteractKey; }
+bool IsLooseWhy(Why why) { return why == Auto || why == Force || why == InteractKey || why == AutoSpell; }
 
 void Highlight(uintptr_t fn, uint64_t guid) {
     if (void *object = guid != 0 ? Object::ByGuid(guid, Offsets::OBJ_FLAGS_OBJECT) : nullptr)
@@ -119,10 +119,10 @@ bool Engaged() {
 }
 
 // 3.80.2's loose-reason gate: a loose reason takes an empty target, never a
-// locked one. Over a loose target, Force and InteractKey always take it;
-// Auto only replaces another Auto target, with another unit, while the
-// player is not engaged and the old target has left the view (no longer a
-// candidate in the frustum and not excluded).
+// locked one. Over a loose target, Force, InteractKey and AutoSpell always
+// take it; Auto only replaces another Auto target, with another unit, while
+// the player is not engaged and the old target has left the view (no longer
+// a candidate in the frustum and not excluded).
 bool Admit(Why why, uint64_t guid, uint64_t target, Why current) {
     if (!IsLooseWhy(why) || target == 0)
         return true;
@@ -137,8 +137,10 @@ bool Admit(Why why, uint64_t guid, uint64_t target, Why current) {
 }
 
 void __cdecl Target_h(uint64_t guid) {
-    const Why asked = g_pending != None ? g_pending : Chosen;
+    const Why asked = g_pending != None ? g_pending : g_attacking ? Attack : Chosen;
     g_pending = None;
+    if (g_attacking && guid != 0 && guid == g_settled)
+        return;
     if (guid == 0) {
         g_clearWhy = asked;
         g_targetOriginal(guid);
@@ -152,7 +154,7 @@ void __cdecl Target_h(uint64_t guid) {
     Why why = asked;
     if (why == Force && target != 0)
         why = current;
-    else if (why == Auto && CVar::Int(g_autoLock) != 0)
+    else if (why == Attack || (why == Auto && CVar::Int(g_autoLock) != 0))
         why = Locked;
 
     if (guid == target) {
@@ -216,14 +218,6 @@ void __cdecl ClearTarget_h(uint64_t guid, int send) {
 
 const Game::HookAutoRegister _clearHook{Offsets::FUN_GAMEUI_CLEAR_TARGET, reinterpret_cast<void *>(&ClearTarget_h),
                                         reinterpret_cast<void **>(&g_clearOriginal)};
-
-void __cdecl TargetAttacker_h(const uint64_t *attacker) {
-    const SelectFor why{Auto};
-    g_attackerOriginal(attacker);
-}
-
-const Game::HookAutoRegister _attackerHook{Offsets::FUN_TARGET_ATTACKER, reinterpret_cast<void *>(&TargetAttacker_h),
-                                           reinterpret_cast<void **>(&g_attackerOriginal)};
 
 // FrameScript_SignalEvent is only va_start around vFrameScript_SignalEvent,
 // so the hook does the same, minus PLAYER_TARGET_CHANGED while quiet.
@@ -381,6 +375,16 @@ void Expire() {
 SelectFor::SelectFor(Why why) { g_pending = why; }
 
 SelectFor::~SelectFor() { g_pending = None; }
+
+Attacking::Attacking(uint64_t settled) {
+    g_attacking = true;
+    g_settled = settled;
+}
+
+Attacking::~Attacking() {
+    g_attacking = false;
+    g_settled = 0;
+}
 
 void Set(uint64_t guid, Why why) {
     const SelectFor pending{why};
