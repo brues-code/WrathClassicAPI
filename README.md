@@ -36,7 +36,7 @@ Per-function reference with shape, semantics, and edge cases is in
 | AddOns    | `C_AddOns.GetAddOnLocalTable`, `C_AddOns.IsAddOnLoaded`, `C_AddOns.GetAddOnOptionalDependencies` |
 | Chat Bubbles | `C_ChatBubbles.GetAllChatBubbles` |
 | Color     | `C_ColorUtil.ConvertRGBToHSV`, `C_ColorUtil.ConvertHSVToRGB`, `C_ColorUtil.ConvertHSVToHSL`, `C_ColorUtil.ConvertHSLToHSV`, `C_ColorUtil.ConvertHSLToRGB`, `C_ColorUtil.GenerateTextColorCode`, `C_ColorUtil.WrapTextInColor`, `C_ColorUtil.WrapTextInColorCode` |
-| Combat Log | `CombatLogGetCurrentEventInfo` |
+| Combat Log | `C_CombatLog.GetCurrentEventInfo`, `CombatLogGetCurrentEventInfo` |
 | Container | `C_Container.SwapItems`, `C_Container.MoveItem`, `C_Container.GetContainerItemRepairCost`, `C_Container.CalculateTotalNumberOfFreeBagSlots` |
 | Cooldown  | `Cooldown` frame methods (`SetCooldownDuration`, `SetCooldownFromExpirationTime`, `Clear`, `Pause`/`Resume`, `GetCooldownTimes`, swipe, edge and bling textures and colours, `SetRotation`, countdown numbers and formatters), `OnCooldownDone` script, `CooldownFrame_Set`, `CooldownFrame_Clear`, `CooldownFrame_SetDisplayAsPercentage` |
 | CVar      | `C_CVar.GetCVar`, `C_CVar.SetCVar`, `C_CVar.GetCVarDefault`, `C_CVar.RegisterCVar`, `C_CVar.GetCVarBool`, `C_CVar.GetCVarInfo`, `C_CVar.DoesCVarExist`, `C_CVar.AreCVarsLoaded`, `C_CVar.GetCVarBitfield`, `C_CVar.SetCVarBitfield`, `C_CVar.SetTempCVar`, `C_CVar.RemoveTempCVar` |

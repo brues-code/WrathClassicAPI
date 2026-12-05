@@ -24,9 +24,10 @@ namespace Spell::Arg {
 //                                        rank, or the exact rank when a subtext
 //                                        like "(Rank 4)" is given)
 // A localized name resolves only if the spell is in the player's or pet's
-// spellbook (the engine's name index is spellbook-scoped). Returns 0 for nil,
-// tables, an empty string, or a name the spellbook doesn't contain.
-int ResolveSpellID(void *L, int idx);
+// spellbook (the engine's name index is spellbook-scoped). Raises `usage` as an
+// argument error when the value is neither a number nor a string; returns 0
+// for an empty string or a name the spellbook doesn't contain.
+int ResolveSpellID(void *L, int idx, const char *usage);
 
 // Standalone name → spellID resolver — the engine's spellbook name index
 // (honors a trailing "(Rank N)"). Returns 0 if `name` isn't in the player's or

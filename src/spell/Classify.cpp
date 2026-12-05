@@ -20,12 +20,13 @@
 // The two aren't strict inverses: utility / geometry-targeted spells return
 // false for both.
 //
-// `C_Spell.IsSelfBuff(spellIdentifier)` — true iff every active effect on the
-// spell targets the caster and only the caster: each slot with a non-zero
-// Effect code must have both implicit targets in {TARGET_NONE, TARGET_UNIT_
-// CASTER}. Mirrors the ClassicAPI implementation, on the 3.3.5 record layout.
+// `C_Spell.IsSelfBuff(spellID)` — 3.80's rule: true when the spell has at
+// least one APPLY_AURA effect, and every APPLY_AURA effect has no radius and
+// targets the caster (implicit target A or B is TARGET_UNIT_CASTER). Other
+// effects don't count.
 //
-// All three return false for an identifier that doesn't resolve.
+// All three return false for an identifier that doesn't resolve, and raise
+// their usage error for an argument of the wrong type.
 
 #include "Game.h"
 #include "Offsets.h"
@@ -46,8 +47,8 @@ constexpr int INTENT_HARMFUL = 2;
 
 // Classifier verdict for the spellIdentifier at Lua stack index 1; 0 for an
 // unresolvable identifier (also the classifier's own "neither" verdict).
-int Intent(void *L) {
-    const int spellID = Spell::Arg::ResolveSpellID(L, 1);
+int Intent(void *L, const char *usage) {
+    const int spellID = Spell::Arg::ResolveSpellID(L, 1, usage);
     if (spellID <= 0)
         return 0;
     uint8_t record[Offsets::SPELL_DBC_RECORD_SIZE];
@@ -58,44 +59,44 @@ int Intent(void *L) {
 }
 
 int __cdecl Script_IsSpellHarmful(void *L) {
-    Game::Lua::PushBool(L, Intent(L) == INTENT_HARMFUL);
+    Game::Lua::PushBool(L, Intent(L, "Usage: local isHarmful = C_Spell.IsSpellHarmful(spellIdentifier)") ==
+                               INTENT_HARMFUL);
     return 1;
 }
 
 int __cdecl Script_IsSpellHelpful(void *L) {
-    Game::Lua::PushBool(L, Intent(L) == INTENT_HELPFUL);
+    Game::Lua::PushBool(L, Intent(L, "Usage: local isHelpful = C_Spell.IsSpellHelpful(spellIdentifier)") ==
+                               INTENT_HELPFUL);
     return 1;
 }
 
-// 3.3.5 implicit-target codes: an effect is self-only when both its targets
-// are TARGET_NONE (unset slot) or TARGET_UNIT_CASTER.
-bool IsSelfOnlyTarget(int target) { return target == 0 || target == 1; }
+int EffectField(const uint8_t *record, int offset, int effect) {
+    return *reinterpret_cast<const int *>(record + offset + effect * 4);
+}
+
+bool HasSelfEffectsOnly(const uint8_t *record) {
+    bool sawAura = false;
+    for (int i = 0; i < 3; ++i) {
+        if (EffectField(record, Offsets::OFF_SPELL_EFFECT, i) != Offsets::SPELL_EFFECT_APPLY_AURA)
+            continue;
+        if (EffectField(record, Offsets::OFF_SPELL_EFFECT_RADIUS_INDEX, i) != 0)
+            return false;
+        if (EffectField(record, Offsets::OFF_SPELL_EFFECT_IMPLICIT_TARGET_A, i) != Offsets::SPELL_TARGET_UNIT_CASTER &&
+            EffectField(record, Offsets::OFF_SPELL_EFFECT_IMPLICIT_TARGET_B, i) != Offsets::SPELL_TARGET_UNIT_CASTER)
+            return false;
+        sawAura = true;
+    }
+    return sawAura;
+}
 
 int __cdecl Script_IsSelfBuff(void *L) {
-    bool selfBuff = false;
-    const int spellID = Spell::Arg::ResolveSpellID(L, 1);
+    if (!Game::Lua::IsNumber(L, 1))
+        return Game::Lua::ArgError(L, 1, "Usage: local hasSelfEffectsOnly = C_Spell.IsSelfBuff(spellID)");
+    const double spellID = Game::Lua::ToNumber(L, 1);
     uint8_t record[Offsets::SPELL_DBC_RECORD_SIZE];
-    if (spellID > 0 && Spell::Lookup::CopyRecord(static_cast<uint32_t>(spellID), record)) {
-        bool sawEffect = false;
-        selfBuff = true;
-        for (int i = 0; i < 3; ++i) {
-            const int effect = *reinterpret_cast<const int *>(
-                record + Offsets::OFF_SPELL_EFFECT + i * 4);
-            if (effect == 0)
-                continue; // unused effect slot
-            sawEffect = true;
-            const int targetA = *reinterpret_cast<const int *>(
-                record + Offsets::OFF_SPELL_EFFECT_IMPLICIT_TARGET_A + i * 4);
-            const int targetB = *reinterpret_cast<const int *>(
-                record + Offsets::OFF_SPELL_EFFECT_IMPLICIT_TARGET_B + i * 4);
-            if (!IsSelfOnlyTarget(targetA) || !IsSelfOnlyTarget(targetB)) {
-                selfBuff = false;
-                break;
-            }
-        }
-        selfBuff = selfBuff && sawEffect;
-    }
-    Game::Lua::PushBool(L, selfBuff);
+    Game::Lua::PushBool(L, spellID > 0 &&
+                               Spell::Lookup::CopyRecord(static_cast<uint32_t>(spellID), record) &&
+                               HasSelfEffectsOnly(record));
     return 1;
 }
 

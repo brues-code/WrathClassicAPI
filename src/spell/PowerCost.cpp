@@ -19,14 +19,14 @@
 //   minCost         same as cost (3.3.5 costs are fixed)
 //   costPercent     cost as a percentage of the caster's base mana
 //   costPerSec      per-second cost (mana-per-second channels)
-//   requiredAuraID  0 (no 3.3.5 equivalent)
+//   requiredAuraID  0
 //   hasRequiredAura false
 //
 // The cost is resolved for the local player through the engine's own calculators
 // (base + per-skill scaling + %-of-base-mana + talent/aura mods) — the same path
 // the native GetSpellInfo takes — so WotLK's percentage-of-base-mana spells
-// report their real cost, not the flat 0 in Spell.dbc. A spell with no cost
-// returns an empty array.
+// report their real cost, not the flat 0 in Spell.dbc. A spell with no cost,
+// or any spell before the player is in the world, returns nil.
 
 #include "Game.h"
 #include "Offsets.h"
@@ -71,7 +71,8 @@ const char *PowerTypeName(int powerType) {
 }
 
 int __cdecl Script_C_Spell_GetSpellPowerCost(void *L) {
-    const int spellID = Spell::Arg::ResolveSpellID(L, 1);
+    const int spellID = Spell::Arg::ResolveSpellID(L, 1,
+        "Usage: local powerCosts = C_Spell.GetSpellPowerCost(spellIdentifier)");
     if (spellID <= 0)
         return 0; // nil — unresolved identifier
 
@@ -79,11 +80,9 @@ int __cdecl Script_C_Spell_GetSpellPowerCost(void *L) {
     if (!Spell::Lookup::CopyRecord(static_cast<uint32_t>(spellID), record))
         return 0; // nil — unknown spell
 
-    Game::Lua::NewTable(L); // the costs array (returned; empty when there's no cost)
-
     void *caster = Unit::LocalPlayer();
     if (caster == nullptr)
-        return 1; // no player yet — empty array
+        return 0; // nil — no player yet
 
     const int powerType = *reinterpret_cast<const int *>(
         record + Offsets::OFF_SPELL_POWER_TYPE);
@@ -94,8 +93,9 @@ int __cdecl Script_C_Spell_GetSpellPowerCost(void *L) {
         record + Offsets::OFF_SPELL_POWER_COST_PERCENT);
 
     if (cost <= 0 && costPerSec <= 0)
-        return 1; // free spell — empty array
+        return 0; // nil — free spell
 
+    Game::Lua::NewTable(L); // the costs array
     Game::Lua::NewTable(L); // one SpellPowerCostInfo entry
     Game::Lua::SetFieldNumber(L, "type", static_cast<double>(powerType));
     Game::Lua::SetFieldString(L, "name", PowerTypeName(powerType));

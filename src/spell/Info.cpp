@@ -22,9 +22,11 @@
 //   originalIconID the "Interface\\Icons\\…" path string, ready for
 //                  texture:SetTexture; both fields carry it — there is no
 //                  spell-override system to distinguish them)
-//   castTime       cast time in milliseconds (0 for instant spells)
-//   minRange       minimum range in yards (0 if not applicable)
-//   maxRange       maximum range in yards (0 if not applicable)
+//   castTime       your cast time in milliseconds, talents and haste
+//                  included (0 for instant and passive spells)
+//   minRange       your minimum range in yards (0 if not applicable)
+//   maxRange       your maximum range in yards, talents included (0 for melee
+//                  spells, and before you are in the world)
 //   spellID        the resolved spell ID
 //   rank           rank text ("Rank N"), or nil
 //   powerType      power type the spell is cast from (0 = mana, 1 = rage,
@@ -36,12 +38,14 @@
 // build's C_Spell.GetSpellInfo. (No `cost`: WotLK pays most caster spells as a
 // percentage of the caster's base mana rather than the flat Spell.dbc field, so
 // a static per-spell cost would read 0 or mislead.) Reads Spell.dbc plus its
-// SpellIcon / SpellCastTimes / SpellRange sub-tables entirely from client data.
+// SpellIcon sub-table; castTime and the ranges come from the engine calculators
+// the native GetSpellInfo runs (see FUN_SPELL_GET_CAST_TIME in Offsets.h).
 
 #include "Game.h"
 #include "Offsets.h"
 #include "spell/Arg.h"
 #include "spell/Lookup.h"
+#include "unit/Player.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -62,6 +66,30 @@ struct SpellInfoData {
     bool isFunnel;
 };
 
+using RecordPredicate_t = bool(__cdecl *)(const uint8_t *record);
+
+// castTime, minRange and maxRange for the local player, as the native
+// GetSpellInfo computes them.
+void ReadCastTimeAndRange(const uint8_t *record, SpellInfoData &out) {
+    const uint32_t attributes =
+        *reinterpret_cast<const uint32_t *>(record + Offsets::OFF_SPELL_RECORD_ATTRIBUTES);
+    out.castTimeMs = (attributes & Offsets::SPELL_ATTR_PASSIVE) != 0 ? 0
+        : reinterpret_cast<int(__cdecl *)(const uint8_t *, int, int, int)>(
+              Offsets::FUN_SPELL_GET_CAST_TIME)(record, 0, 0, 1);
+
+    out.minRange = 0.0f;
+    out.maxRange = 0.0f;
+    void *player = Unit::LocalPlayer();
+    if (player == nullptr ||
+        reinterpret_cast<RecordPredicate_t>(Offsets::FUN_SPELL_IS_MELEE_RANGE)(record))
+        return;
+    reinterpret_cast<void(__cdecl *)(void *, const uint8_t *, float *, float *, void *)>(
+        Offsets::FUN_SPELL_GET_MIN_MAX_RANGE)(player, record, &out.minRange, &out.maxRange, nullptr);
+    if (reinterpret_cast<RecordPredicate_t>(Offsets::FUN_SPELL_IS_MINIMUM_RANGE)(record))
+        reinterpret_cast<void(__cdecl *)(const uint8_t *, float *)>(
+            Offsets::FUN_SPELL_GET_MIN_RANGE)(record, &out.minRange);
+}
+
 bool Read(int spellID, SpellInfoData &out) {
     if (spellID <= 0)
         return false;
@@ -77,13 +105,7 @@ bool Read(int spellID, SpellInfoData &out) {
         *reinterpret_cast<const uint32_t *>(buf + Offsets::OFF_SPELL_ICON_DBC_ID);
     out.icon = Spell::Lookup::IconPath(iconID);
 
-    const uint32_t castIndex =
-        *reinterpret_cast<const uint32_t *>(buf + Offsets::OFF_SPELL_CASTING_TIME_INDEX);
-    out.castTimeMs = Spell::Lookup::CastTimeMs(castIndex);
-
-    const uint32_t rangeIndex =
-        *reinterpret_cast<const uint32_t *>(buf + Offsets::OFF_SPELL_RANGE_INDEX);
-    Spell::Lookup::Range(rangeIndex, &out.minRange, &out.maxRange);
+    ReadCastTimeAndRange(buf, out);
 
     out.powerType = *reinterpret_cast<const int *>(buf + Offsets::OFF_SPELL_POWER_TYPE);
 
@@ -94,7 +116,8 @@ bool Read(int spellID, SpellInfoData &out) {
 }
 
 int __cdecl Script_C_Spell_GetSpellInfo(void *L) {
-    const int spellID = Spell::Arg::ResolveSpellID(L, 1);
+    const int spellID = Spell::Arg::ResolveSpellID(L, 1,
+        "Usage: local spellInfo = C_Spell.GetSpellInfo(spellIdentifier)");
     SpellInfoData info;
     if (!Read(spellID, info))
         return 0; // nil — unresolved identifier / unknown spell
@@ -120,7 +143,8 @@ int __cdecl Script_C_Spell_GetSpellInfo(void *L) {
 // nil if the identifier resolves to no spell. Same identifier forms as
 // GetSpellInfo/GetSpellTexture.
 int __cdecl Script_C_Spell_GetSpellName(void *L) {
-    const int spellID = Spell::Arg::ResolveSpellID(L, 1);
+    const int spellID = Spell::Arg::ResolveSpellID(L, 1,
+        "Usage: local name = C_Spell.GetSpellName(spellIdentifier)");
     if (spellID <= 0)
         return 0;
     const char *name = Spell::Lookup::NameForSpell(static_cast<uint32_t>(spellID));
@@ -135,7 +159,8 @@ int __cdecl Script_C_Spell_GetSpellName(void *L) {
 // spell. Built directly (matching the engine's own link format) with the
 // standard spell-link color; spellID and name come from the resolved spell.
 int __cdecl Script_C_Spell_GetSpellLink(void *L) {
-    const int spellID = Spell::Arg::ResolveSpellID(L, 1);
+    const int spellID = Spell::Arg::ResolveSpellID(L, 1,
+        "Usage: local spellLink = C_Spell.GetSpellLink(spellIdentifier [, glyphID])");
     if (spellID <= 0)
         return 0;
     const char *name = Spell::Lookup::NameForSpell(static_cast<uint32_t>(spellID));
@@ -153,7 +178,8 @@ int __cdecl Script_C_Spell_GetSpellLink(void *L) {
 // Spell.dbc record as GetSpellInfo's `rank` field — client data, so it's always
 // available immediately (no deferred-load nil).
 int __cdecl Script_C_Spell_GetSpellSubtext(void *L) {
-    const int spellID = Spell::Arg::ResolveSpellID(L, 1);
+    const int spellID = Spell::Arg::ResolveSpellID(L, 1,
+        "Usage: local subtext = C_Spell.GetSpellSubtext(spellIdentifier)");
     if (spellID <= 0)
         return 0;
     uint8_t buf[Offsets::SPELL_DBC_RECORD_SIZE];
@@ -179,7 +205,8 @@ using FormatSpellText_t = void(__cdecl *)(const uint8_t *record, char *out,
                                           int p8, int p9);
 
 int __cdecl Script_C_Spell_GetSpellDescription(void *L) {
-    const int spellID = Spell::Arg::ResolveSpellID(L, 1);
+    const int spellID = Spell::Arg::ResolveSpellID(L, 1,
+        "Usage: local description = C_Spell.GetSpellDescription(spellIdentifier)");
     if (spellID <= 0)
         return 0;
     uint8_t buf[Offsets::SPELL_DBC_RECORD_SIZE];

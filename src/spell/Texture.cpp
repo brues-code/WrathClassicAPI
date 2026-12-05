@@ -11,12 +11,13 @@
 // You should have received a copy of the GNU General Public License along with
 // WrathClassicAPI. If not, see <https://www.gnu.org/licenses/>.
 
-// `C_Spell.GetSpellTexture(spellIdentifier) -> textureFile` — the icon texture
-// for a spell. `spellIdentifier` is a spell ID, name, name(subtext), or link.
+// `C_Spell.GetSpellTexture(spellIdentifier) -> iconID, originalIconID` — the
+// icon texture for a spell, twice: there are no icon overrides, so both are the
+// same. `spellIdentifier` is a spell ID, name, name(subtext), or link.
 // A localized name resolves only when the spell is in your (or your pet's)
 // spellbook.
 //
-// Returns the icon path string (e.g. "Interface\\Icons\\Spell_Fire_FlameBolt"),
+// Each is the icon path string (e.g. "Interface\\Icons\\Spell_Fire_FlameBolt"),
 // which feeds directly into texture:SetTexture. Returns nil for an identifier
 // that resolves to no spell, or a spell with no icon. Reads Spell.dbc →
 // SpellIcon.dbc entirely from client data (no server query).
@@ -32,7 +33,8 @@ namespace Spell::Texture {
 namespace {
 
 int __cdecl Script_C_Spell_GetSpellTexture(void *L) {
-    const int spellID = Spell::Arg::ResolveSpellID(L, 1);
+    const int spellID = Spell::Arg::ResolveSpellID(L, 1,
+        "Usage: local iconID, originalIconID = C_Spell.GetSpellTexture(spellIdentifier)");
     if (spellID <= 0)
         return 0; // nil — unresolved identifier
     const char *path =
@@ -40,7 +42,8 @@ int __cdecl Script_C_Spell_GetSpellTexture(void *L) {
     if (path == nullptr || *path == '\0')
         return 0; // nil — spell exists but has no icon row
     Game::Lua::PushString(L, path);
-    return 1;
+    Game::Lua::PushString(L, path);
+    return 2;
 }
 
 void RegisterLuaFunctions() {

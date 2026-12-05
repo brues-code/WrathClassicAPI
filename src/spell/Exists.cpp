@@ -29,7 +29,8 @@ namespace Spell::Exists {
 namespace {
 
 int __cdecl Script_DoesSpellExist(void *L) {
-    const int spellID = Spell::Arg::ResolveSpellID(L, 1);
+    const int spellID = Spell::Arg::ResolveSpellID(L, 1,
+        "Usage: local spellExists = C_Spell.DoesSpellExist(spellIdentifier)");
     uint8_t buf[Offsets::SPELL_DBC_RECORD_SIZE];
     Game::Lua::PushBool(L, spellID > 0 &&
                                Spell::Lookup::CopyRecord(static_cast<uint32_t>(spellID), buf));

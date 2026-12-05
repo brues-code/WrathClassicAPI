@@ -1489,11 +1489,9 @@ enum Offsets {
     //   +0x18  AttributesEx2  (bit 0x800 = SPELL_ATTR_EX2_HEALTH_FUNNEL)
     //   +0x70  CastingTimeIndex → SpellCastTimes.dbc
     //   +0xA4  powerType (0 = mana, 1 = rage, 2 = focus, 3 = energy, -2 = health, …)
-    //   +0xB8  RangeIndex → SpellRange.dbc
     OFF_SPELL_ATTRIBUTES_EX2           = 0x18,
     OFF_SPELL_CASTING_TIME_INDEX       = 0x70,
     OFF_SPELL_POWER_TYPE               = 0xA4,
-    OFF_SPELL_RANGE_INDEX              = 0xB8,
     SPELL_ATTR_EX2_HEALTH_FUNNEL       = 0x800,
     // PowerCostPercentage (cost as a % of the caster's base mana) — the field
     // that makes most WotLK caster spells' flat ManaCost 0. Surfaced by
@@ -1536,6 +1534,12 @@ enum Offsets {
     OFF_SPELL_EFFECT                     = 0x11C,
     OFF_SPELL_EFFECT_IMPLICIT_TARGET_A   = 0x158,
     OFF_SPELL_EFFECT_IMPLICIT_TARGET_B   = 0x164,
+    // Per-effect EffectRadiusIndex (int32[3], SpellRadius.dbc; 0 = no area).
+    // Checked against a live 3.3.5.12340 Spell.dbc: Arcane Explosion (1449)
+    // 13, Battle Shout (6673) 10/10, Renew / Defensive Stance 0.
+    OFF_SPELL_EFFECT_RADIUS_INDEX        = 0x170,
+    SPELL_EFFECT_APPLY_AURA              = 6,
+    SPELL_TARGET_UNIT_CASTER             = 1,
     // Per-effect SpellAuraName (int32[3]) — which SPELL_AURA_* an
     // APPLY_AURA-type effect applies. Directly confirmed against a live
     // 3.3.5.12340 Spell.dbc: Defensive Stance's Effect[0]=6 (APPLY_AURA)
@@ -1607,6 +1611,25 @@ enum Offsets {
     FUN_SPELL_POWER_COST               = 0x008012F0,
     FUN_SPELL_COST_PER_SEC             = 0x007FF100,
 
+    // The cast time and range calculators the native Script_GetSpellInfo
+    // (0x00540A30) runs, all __cdecl on a Spell.dbc record copy:
+    //   SpellRec::GetCastTime(record, isPet, isUnit, allowNegative) -> int ms:
+    //     base + perLevel, clamped to the minimum, then the cast-time spell
+    //     mods and the player's cast speed (haste); the native passes (0, 0, 1)
+    //     and skips it for a passive spell (attributes & SPELL_ATTR_PASSIVE).
+    //   SpellRec::IsMeleeRange(record) -> bool: the native reports 0, 0.
+    //   Spell_C_GetMinMaxRange(caster, record, float *min, float *max, target)
+    //     -> void: the range for that caster, range spell mods included.
+    //   SpellRec::IsMinimumRange(record) -> bool, then
+    //   SpellRec::GetMinRange(record, float *min): the minimum the native
+    //     reports for a ranged spell.
+    FUN_SPELL_GET_CAST_TIME            = 0x007FF180,
+    FUN_SPELL_IS_MELEE_RANGE           = 0x007FF380,
+    FUN_SPELL_GET_MIN_MAX_RANGE        = 0x00801650,
+    FUN_SPELL_IS_MINIMUM_RANGE         = 0x007FF3C0,
+    FUN_SPELL_GET_MIN_RANGE            = 0x007FF400,
+    SPELL_ATTR_PASSIVE                 = 0x40,
+
     // `uint64 __cdecl(void)` — the local player's GUID, read from the thread-local
     // ObjectMgr slot (so main-thread only). Feed to FUN_OBJECT_RESOLVE_BY_GUID
     // with OBJ_FLAGS_PLAYER to get the CGPlayer the cost calculators need. Same
@@ -1621,14 +1644,6 @@ enum Offsets {
     // castRec[3]=min clamp — the flat base is castRec[1] (0 for instant spells).
     VAR_SPELLCASTTIMES_DBC_ANCHOR      = 0x00AD4760,
     OFF_SPELLCASTTIMES_BASE_MS         = 0x04,
-
-    // SpellRange.dbc — pointer-anchored store. minRange float at record+4,
-    // maxRange float at record+0xC (the default/hostile range set; the
-    // friend-range set is the parallel pair at +8 / +0x10). From FUN_007ff480:
-    // min = rangeRec[1 + set], max = rangeRec[3 + set], with set = 0 here.
-    VAR_SPELLRANGE_DBC_ANCHOR          = 0x00AD49A0,
-    OFF_SPELLRANGE_MIN                 = 0x04,
-    OFF_SPELLRANGE_MAX                 = 0x0C,
 
     // Quest static-info cache (`DBCache<QuestCache, int, HASHKEY_INT>`)
     // — same generic shape as the item cache (`FUN_DBCACHE_ITEMSTATS_GET_RECORD`).
@@ -2553,6 +2568,15 @@ enum Offsets {
     // layout as the __thiscall (verified at the call site: `MOV ECX,[entry];
     // PUSH L; CALL`, callee-cleaned).
     FUN_CLEU_BUILD_ARGS = 0x0074E290,
+    // Script_CombatLogGetCurrentEntry, `int __cdecl(lua_State *L)`: the other
+    // caller of FUN_CLEU_BUILD_ARGS, for the combat-log cursor entry. Hooked so
+    // its payload isn't taken for the current event.
+    FUN_SCRIPT_COMBAT_LOG_GET_CURRENT_ENTRY = 0x0074F2B0,
+    // Bits of a 3.3.5 combat-log unit flags value that hold the raid target
+    // icon (COMBATLOG_OBJECT_RAIDTARGET1..8 = 0x00100000..0x08000000). Shifted
+    // down they are the 0x01..0x80 raid-flags value.
+    CLEU_RAID_TARGET_MASK = 0x0FF00000,
+    CLEU_RAID_TARGET_SHIFT = 20,
 
     // --- Friend / ignore list (src/friendlist/) --------------------------------
     //

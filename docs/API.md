@@ -34,7 +34,7 @@ Conventions:
   - [`C_ColorUtil.GenerateTextColorCode(color)`](#c_colorutilgeneratetextcolorcodecolor)
   - [`C_ColorUtil.WrapTextInColor` / `WrapTextInColorCode`](#c_colorutilwraptextincolor--wraptextincolorcode)
 - [Combat Log](#combat-log)
-  - [`CombatLogGetCurrentEventInfo()`](#combatloggetcurrenteventinfo)
+  - [`C_CombatLog.GetCurrentEventInfo()` / `CombatLogGetCurrentEventInfo()`](#c_combatloggetcurrenteventinfo--combatloggetcurrenteventinfo)
 - [Console](#console)
   - [`ExportInterfaceFiles art|code`](#exportinterfacefiles-artcode)
   - [`ExportDBCFiles`](#exportdbcfiles)
@@ -176,11 +176,11 @@ Conventions:
   - [`C_Spell.GetSpellName(spellIdentifier)`](#c_spellgetspellnamespellidentifier)
   - [`C_Spell.GetSpellSubtext(spellIdentifier)`](#c_spellgetspellsubtextspellidentifier)
   - [`C_Spell.GetSpellDescription(spellIdentifier)`](#c_spellgetspelldescriptionspellidentifier)
-  - [`C_Spell.GetSpellLink(spellIdentifier)`](#c_spellgetspelllinkspellidentifier)
+  - [`C_Spell.GetSpellLink(spellIdentifier[, glyphID])`](#c_spellgetspelllinkspellidentifier-glyphid)
   - [`C_Spell.GetSpellTexture(spellIdentifier)`](#c_spellgetspelltexturespellidentifier)
   - [`C_Spell.GetSpellPowerCost(spellIdentifier)`](#c_spellgetspellpowercostspellidentifier)
   - [`C_Spell.IsSpellHarmful` / `IsSpellHelpful`](#c_spellisspellharmfulspellidentifier--isspellhelpfulspellidentifier)
-  - [`C_Spell.IsSelfBuff(spellIdentifier)`](#c_spellisselfbuffspellidentifier)
+  - [`C_Spell.IsSelfBuff(spellID)`](#c_spellisselfbuffspellid)
   - [`CanDualWield()`](#candualwield)
 - [Status Bar](#status-bar)
   - [`StatusBar` fill methods](#statusbar-fill-methods)
@@ -464,29 +464,38 @@ C_ColorUtil.WrapTextInColorCode("Hi", "ffff0000")           -- "|cffff0000Hi|r"
 
 ## Combat Log
 
-### `CombatLogGetCurrentEventInfo()`
+### `C_CombatLog.GetCurrentEventInfo()` / `CombatLogGetCurrentEventInfo()`
 
 Returns the fields of the combat-log event currently being processed, as multiple
-return values — the same values `COMBAT_LOG_EVENT_UNFILTERED` delivers as its
-arguments. Call it from a `COMBAT_LOG_EVENT_UNFILTERED` handler; the return is the
-event that triggered the handler.
+return values. Call it from a `COMBAT_LOG_EVENT_UNFILTERED` handler; the return is
+the event that triggered the handler. The two names are the same function.
 
 The leading fields are always present:
 
 ```
-timestamp, subEvent, sourceGUID, sourceName, sourceFlags, destGUID, destName, destFlags
+timestamp, subEvent, hideCaster, sourceGUID, sourceName, sourceFlags, sourceRaidFlags,
+destGUID, destName, destFlags, destRaidFlags
 ```
 
 followed by the values specific to `subEvent`. For `SPELL_*` sub-events the next
 three are `spellID, spellName, spellSchool`; `SWING_*` sub-events add none before
 their own values. `sourceName` / `destName` are `nil` when the unit isn't known.
 
+- `hideCaster` is always `false`.
+- `sourceRaidFlags` / `destRaidFlags` hold the unit's raid target icon:
+  `0x01` for star (icon 1) up to `0x80` for skull (icon 8), or `0` for none.
+  `sourceFlags` / `destFlags` also still carry it, as `0x00100000` up to
+  `0x08000000`.
+
+The `COMBAT_LOG_EVENT_UNFILTERED` event's own arguments are in the same order
+without `hideCaster`, `sourceRaidFlags` and `destRaidFlags`.
+
 ```lua
 local f = CreateFrame("Frame")
 f:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
 f:SetScript("OnEvent", function()
-    local timestamp, subEvent, sourceGUID, sourceName, sourceFlags,
-          destGUID, destName, destFlags = CombatLogGetCurrentEventInfo()
+    local timestamp, subEvent, _, sourceGUID, sourceName, sourceFlags, _,
+          destGUID, destName, destFlags = C_CombatLog.GetCurrentEventInfo()
     print(subEvent, sourceName, "->", destName)
 end)
 ```
@@ -2048,8 +2057,10 @@ never runs.
 ### `GetMacroIcons` / `GetMacroItemIcons` / `GetLooseMacroIcons` / `GetLooseMacroItemIcons`
 
 The macro icon–picker enumeration surface. Each fills its table argument (or a
-fresh table when the arg is omitted) with icon texture paths and returns it, so
-you can accumulate multiple calls into one table:
+fresh table when the arg is omitted or `nil`) with icon texture paths and
+returns it, so you can accumulate multiple calls into one table. Any other
+argument raises the usage error (`Usage: GetMacroIcons([table])`).
+
 
 ```lua
 local icons = {}
@@ -2062,13 +2073,11 @@ GetMacroItemIcons(icons)  -- item icons appended after them
 - `GetMacroIcons` returns the spell/ability icons (~1100).
 - `GetMacroItemIcons` returns the item icons (`INV_*`, several thousand).
 - `GetLooseMacroIcons` / `GetLooseMacroItemIcons` return the table unchanged.
-  3.3.5 keeps a single spell list and a single item list — user-dropped
-  ("loose") disk icons are already folded into those two — so there's no
-  separate loose set to add, and appending nothing keeps a combined list
-  duplicate-free.
+  Icons from loose files on disk are already in the two lists above, so a
+  combined list stays duplicate-free.
 
-Entries are full `Interface\Icons\<Name>` **path strings** (3.3.5 has no fileID
-system), usable directly with `texture:SetTexture`. The `INV_Misc_QuestionMark`
+Entries are full `Interface\Icons\<Name>` **path strings**, usable directly
+with `texture:SetTexture`. The `INV_Misc_QuestionMark`
 placeholder that the engine seeds each list with is filtered out, so an icon
 picker can supply its own leading "?" without it appearing twice.
 
@@ -2830,6 +2839,13 @@ every sound the game plays, not only the ones you start.
 
 ## Spell
 
+The `C_Spell` calls that take a `spellIdentifier` accept a spell ID, a
+spell name, `"name(subtext)"`, or a spell link. Any other type of argument,
+`nil` included, raises the call's usage error, for example
+`bad argument #1 to 'GetSpellInfo' (Usage: local spellInfo = C_Spell.GetSpellInfo(spellIdentifier))`.
+An identifier that names no spell is not an error: the call returns `nil`
+(or `false`).
+
 ### `IsPlayerSpell(spellID)`
 
 Returns `true` iff the player has learned `spellID` from any source:
@@ -2845,12 +2861,8 @@ IsPlayerSpell(20580)                -- Forsaken racial — true if undead
 IsPlayerSpell(99999)                -- unknown ID — false
 ```
 
-Reads the engine's player-spell-knowledge bitmap directly (same data
-structure modern WoW's `IsPlayerSpell` uses). **Broader than the
-engine's native `IsSpellKnown`** — that one walks the displayable
-spellbook arrays, which famously don't include profession recipes
-in 3.3.5 (per Wowhead: "as of 3.0.8, does not work for profession
-spells"). `IsPlayerSpell` closes that gap.
+Broader than `IsSpellKnown`, which checks only the spells the spellbook
+shows and so misses profession recipes.
 
 ### `C_Spell.DoesSpellExist(spellIdentifier)`
 
@@ -2894,7 +2906,7 @@ local info = C_Spell.GetSpellInfo(133)      -- Fireball
 -- info.name           = "Fireball"
 -- info.iconID         = "Interface\\Icons\\Spell_Fire_FlameBolt"
 -- info.originalIconID = "Interface\\Icons\\Spell_Fire_FlameBolt"
--- info.castTime       = 3500   -- ms (0 for instant spells)
+-- info.castTime       = 3500   -- ms, your haste included (0 for instant spells)
 -- info.minRange       = 0
 -- info.maxRange       = 35
 -- info.spellID        = 133
@@ -2908,24 +2920,23 @@ local info = C_Spell.GetSpellInfo(133)      -- Fireball
 | `name` | string | Localized spell name |
 | `iconID` | string | Icon texture path — feed to `texture:SetTexture` |
 | `originalIconID` | string | Same path as `iconID` |
-| `castTime` | number | Cast time in milliseconds, `0` for instant spells |
-| `minRange` | number | Minimum range in yards, `0` if not applicable |
-| `maxRange` | number | Maximum range in yards, `0` if not applicable |
+| `castTime` | number | Your cast time in milliseconds, with talents and haste; `0` for instant and passive spells |
+| `minRange` | number | Your minimum range in yards, `0` if not applicable |
+| `maxRange` | number | Your maximum range in yards, with talents; `0` for melee-range spells |
 | `spellID` | number | The resolved spell ID |
 | `rank` | string | Rank text (`"Rank N"`), or `""` |
 | `powerType` | number | Power type the spell is cast from (`0` = mana, `1` = rage, `3` = energy, `-2` = health, …) |
 | `isFunnel` | boolean | True for health-funnel spells |
 
-`iconID` / `originalIconID` are texture **path strings** rather than
-numeric fileIDs — 3.3.5 has no fileID system, and there is no
-spell-override system, so the two are identical. `rank`, `powerType`,
-and `isFunnel` are extras beyond the modern signature, carried from the
-same `Spell.dbc` record. There is no `cost` field: WotLK pays most caster
-spells as a percentage of the caster's base mana rather than the flat
-`Spell.dbc` cost, so a static per-spell value would read `0` or mislead
-(use the cast-time UI or a cost API for live costs). All fields come from
-client data (`Spell.dbc` and its `SpellIcon` / `SpellCastTimes` /
-`SpellRange` sub-tables) — no server query.
+`castTime`, `minRange` and `maxRange` are the values the spellbook
+tooltip shows. Before you are in the world, `minRange` and `maxRange`
+are `0`.
+
+`iconID` / `originalIconID` are texture **path strings**, and the two are
+always the same. `rank`, `powerType` and `isFunnel` are WrathClassicAPI
+additions. For the cost, use
+[`C_Spell.GetSpellPowerCost`](#c_spellgetspellpowercostspellidentifier).
+The data is always available at once; there is no server query.
 
 ### `C_Spell.GetSpellName(spellIdentifier)`
 
@@ -2964,11 +2975,12 @@ C_Spell.GetSpellDescription(133)
 --  2 Fire damage over 4 sec."
 ```
 
-### `C_Spell.GetSpellLink(spellIdentifier)`
+### `C_Spell.GetSpellLink(spellIdentifier[, glyphID])`
 
 Returns the spell hyperlink `|cff71d5ff|Hspell:<id>|h[<name>]|h|r`, or `nil` if
 the identifier resolves to no spell. Same `spellIdentifier` forms as
-`GetSpellInfo`. The result is a clickable chat link.
+`GetSpellInfo`. The result is a clickable chat link. `glyphID` is accepted and
+changes nothing.
 
 ```lua
 C_Spell.GetSpellLink(133)   -- "|cff71d5ff|Hspell:133|h[Fireball]|h|r"
@@ -2976,7 +2988,8 @@ C_Spell.GetSpellLink(133)   -- "|cff71d5ff|Hspell:133|h[Fireball]|h|r"
 
 ### `C_Spell.GetSpellTexture(spellIdentifier)`
 
-Returns the icon texture path for a spell, or `nil` if the identifier
+Returns `iconID, originalIconID` — the icon texture path for a spell,
+twice (the two are always the same) — or `nil` if the identifier
 resolves to no spell (or the spell has no icon). `spellIdentifier` is a
 spell ID, name, `name(subtext)`, or spell link:
 
@@ -2993,15 +3006,21 @@ The result is a texture path string, ready to hand straight to
 A **numeric** identifier resolves any spell in the client's `Spell.dbc`,
 whether or not you know it. A **name** resolves only when the spell is in
 your (or your pet's) spellbook — with no subtext it picks the highest
-rank you know; a `(Rank N)` subtext pins that exact rank. Reads
-`Spell.dbc` → `SpellIcon.dbc` entirely from client data, so it never
-issues a server query and never returns a placeholder while loading.
+rank you know; a `(Rank N)` subtext pins that exact rank. The icon is
+always available at once; it never returns a placeholder while loading.
 
 ### `C_Spell.GetSpellPowerCost(spellIdentifier)`
 
 Returns an array of the spell's power costs (one entry per power type), or
-`nil` if the identifier resolves to no spell. A spell with no cost returns an
-empty array. Same `spellIdentifier` forms as `GetSpellInfo`.
+`nil` if the identifier resolves to no spell or the spell costs nothing.
+Before you are in the world it returns `nil`. Same `spellIdentifier` forms as
+`GetSpellInfo`.
+
+```lua
+if C_Spell.GetSpellPowerCost(spellID) then
+    -- the spell has a cost
+end
+```
 
 ```lua
 local costs = C_Spell.GetSpellPowerCost(133)   -- Fireball
@@ -3017,14 +3036,11 @@ local costs = C_Spell.GetSpellPowerCost(133)   -- Fireball
 -- }
 ```
 
-The `cost` is resolved for the **local player** through the engine's own
-calculators (base + per-skill scaling + the percentage of base mana + talent
-and aura modifiers) — so WotLK's percentage-of-base-mana spells report their
-true cost, not the flat `0` stored in `Spell.dbc`. `costPerSec` carries the
-per-second cost of mana-channel spells. 3.3.5's `Spell.dbc` has a single power
-type per spell, so the array holds at most one entry; `minCost` equals `cost`
-(costs are fixed), and `requiredAuraID` / `hasRequiredAura` have no 3.3.5
-source.
+The `cost` is your cost: base cost, the percentage of base mana, and talent
+and aura modifiers — the number the spell tooltip shows. `costPerSec`
+carries the per-second cost of mana-channel spells. A spell has a single
+power type, so the array holds one entry; `minCost` equals `cost`,
+`requiredAuraID` is always `0` and `hasRequiredAura` always `false`.
 
 ### `C_Spell.IsSpellHarmful(spellIdentifier)` / `IsSpellHelpful(spellIdentifier)`
 
@@ -3044,16 +3060,18 @@ these classify **any** spellID, whether or not you know the spell. The
 two aren't strict inverses: utility and geometry-targeted spells (totem
 placement, teleports, script effects) can return false for both.
 
-### `C_Spell.IsSelfBuff(spellIdentifier)`
+### `C_Spell.IsSelfBuff(spellID)`
 
-Returns true if the spell can only be cast on the player themselves —
-every effect targets the caster and nothing else. Same `spellIdentifier`
-forms as `GetSpellInfo`; false for an identifier that resolves to no
-spell.
+Returns true if every aura the spell applies goes on the caster alone:
+the spell applies at least one aura, and each of its auras targets the
+caster and has no area. The spell's other effects don't count. `false`
+for an ID that names no spell. Takes a spell ID only; any other argument
+raises the usage error.
 
 ```lua
 C_Spell.IsSelfBuff(168)     -- Frost Armor → true
 C_Spell.IsSelfBuff(1459)    -- Arcane Intellect → false (castable on others)
+C_Spell.IsSelfBuff(6673)    -- Battle Shout → false (affects the party)
 ```
 
 ### `CanDualWield()`
@@ -3286,16 +3304,16 @@ your current target, so no other unit can be asked about.
 
 ## Talent
 
-3.3.5's `GetTalentInfo(tab, idx)` returns `(name, icon, tier, column,
-currentRank, maxRank, ...)` — useful for the talent UI, but doesn't
-expose the talent's primary key or its spellID, both of which addons
-routinely need (for stable identifiers in saved builds, or to chain
-into the spell APIs). These two calls fill that gap.
+`GetTalentInfo(tab, idx)` returns `(name, icon, tier, column,
+currentRank, maxRank, ...)` but neither the talent's ID nor its spellID,
+which addons need for stable identifiers in saved builds, or to chain
+into the spell APIs. These two calls give them.
 
 ### `GetTalentSpellID(tabIndex, talentIndex[, isInspect, isPet, groupIndex, rank])`
 
 Returns the spellID for the given talent at the requested rank, or
-`nil` if anything is out of range / the talent isn't allocated.
+`nil` if an argument is out of range. With no `rank`, an unallocated
+talent gives its rank 1 spellID.
 
 The first 5 args mirror the engine's `GetTalentInfo` positional order
 exactly. `rank` (position 6) is the WrathClassicAPI extension.
@@ -3633,15 +3651,13 @@ indirections.
 
 ## Tooltip
 
-These are registered as native frame methods on the `GameTooltip`
-method table — same registration path the engine uses for `:SetSpellByID`,
-`:GetSpell`, etc. They are real methods (`:call`), not globals.
+These are methods on every `GameTooltip` (call them with `:`), like
+`:SetSpellByID` and `:GetSpell`.
 
 ### `GameTooltip:HasSpell()`
 
 Returns `true` iff the tooltip is currently displaying a spell.
-Equivalent to `(self:GetSpell()) ~= nil` but cheaper — reads the
-engine's content-state slot directly.
+Equivalent to `(self:GetSpell()) ~= nil` but cheaper.
 
 ```lua
 GameTooltip:SetSpellByID(133)
@@ -4458,15 +4474,10 @@ as modern WoW (5.4+).
 
 ### `GameTooltip:SetSpellByID` — works for unknown spells
 
-3.3.5's stock `SetSpellByID` gates tooltip building on a spellbook+
-petbar walk and silently no-ops for any spell not in those
-displayable structures (profession recipes, item-granted spells,
-anything else the engine tracks only in the player-spell bitmap).
-We hook the gate function to allow any non-zero spellID — matches
-modern WoW (5.4+) where Blizzard removed the gate. The downstream
-tooltip builder handles unknown spells gracefully: it produces a
-static tooltip from `Spell.dbc` with no player-specific state
-(cooldown remaining, charges) filled in.
+`SetSpellByID` shows a tooltip for any spell ID, including spells you
+don't know and spells the spellbook doesn't list (profession recipes,
+item-granted spells). For a spell you don't know, the tooltip has no
+player-specific lines such as the cooldown remaining.
 
 ```lua
 -- Works for any valid spellID, even if the player hasn't learned it:

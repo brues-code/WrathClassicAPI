@@ -14,7 +14,8 @@
 // `GetMacroIcons(iconList)` / `GetMacroItemIcons(iconList)` /
 // `GetLooseMacroIcons(iconList)` / `GetLooseMacroItemIcons(iconList)` — the
 // modern 4-function macro-icon enumeration surface. Each fills `iconList` (a new
-// table when the arg is omitted) with icon texture paths and returns it.
+// table when the arg is omitted or nil; anything else but a table raises the
+// usage error) with icon texture paths and returns it.
 //
 // The engine's macro-icon loader already scans the icon files and splits them
 // into two pre-classified lists (see Offsets.h): a spell list (Ability_*/Spell_*)
@@ -57,16 +58,22 @@ void EnsureLoaded() {
             static_cast<uintptr_t>(Offsets::FUN_LOAD_MACRO_ICONS))();
 }
 
-// Leave the caller's table at stack index 1 (creating a fresh one when the arg
-// was omitted / not a table), matching the modern `list = GetMacroIcons([list])`
-// contract.
-void PrepareTable(void *L) {
-    if (Game::Lua::Type(L, 1) == Game::Lua::TYPE_TABLE) {
+// Leave the caller's table at stack index 1, or a fresh one when the arg was
+// omitted or nil (`list = GetMacroIcons([list])`). Any other value raises
+// `usage`; returns false then.
+bool PrepareTable(void *L, const char *usage) {
+    const int type = Game::Lua::Type(L, 1);
+    if (type == Game::Lua::TYPE_TABLE) {
         Game::Lua::SetTop(L, 1);
-    } else {
-        Game::Lua::SetTop(L, 0);
-        Game::Lua::NewTable(L);
+        return true;
     }
+    if (type > Game::Lua::TYPE_NIL) {
+        Game::Lua::Error(L, usage);
+        return false;
+    }
+    Game::Lua::SetTop(L, 0);
+    Game::Lua::NewTable(L);
+    return true;
 }
 
 // Both native lists are seeded with the "INV_Misc_QuestionMark" placeholder at
@@ -101,8 +108,9 @@ int FirstEmptyIndex(void *L) {
     }
 }
 
-int AppendList(void *L, uintptr_t arrayVar, uintptr_t countVar) {
-    PrepareTable(L);
+int AppendList(void *L, uintptr_t arrayVar, uintptr_t countVar, const char *usage) {
+    if (!PrepareTable(L, usage))
+        return 0;
     EnsureLoaded();
     const int count = ListCount(countVar);
     const char *const *arr = ListArray(arrayVar);
@@ -123,22 +131,21 @@ int AppendList(void *L, uintptr_t arrayVar, uintptr_t countVar) {
 }
 
 int __cdecl Script_GetMacroIcons(void *L) {
-    return AppendList(L, Offsets::VAR_MACRO_ICON_ARRAY, Offsets::VAR_MACRO_ICON_COUNT);
+    return AppendList(L, Offsets::VAR_MACRO_ICON_ARRAY, Offsets::VAR_MACRO_ICON_COUNT,
+                      "Usage: GetMacroIcons([table])");
 }
 int __cdecl Script_GetMacroItemIcons(void *L) {
     return AppendList(L, Offsets::VAR_MACRO_ITEM_ICON_ARRAY,
-                      Offsets::VAR_MACRO_ITEM_ICON_COUNT);
+                      Offsets::VAR_MACRO_ITEM_ICON_COUNT, "Usage: GetMacroItemIcons([table])");
 }
 
 // No separate loose catalogue on 3.3.5 — return the (possibly freshly created)
 // table unchanged so unioning all four functions stays duplicate-free.
 int __cdecl Script_GetLooseMacroIcons(void *L) {
-    PrepareTable(L);
-    return 1;
+    return PrepareTable(L, "Usage: GetLooseMacroIcons([table])") ? 1 : 0;
 }
 int __cdecl Script_GetLooseMacroItemIcons(void *L) {
-    PrepareTable(L);
-    return 1;
+    return PrepareTable(L, "Usage: GetLooseMacroItemIcons([table])") ? 1 : 0;
 }
 
 void RegisterLuaFunctions() {

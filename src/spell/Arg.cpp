@@ -47,14 +47,14 @@ int NameToSpellID(const char *name) {
     return fn(name, &bookType);
 }
 
-int ResolveSpellID(void *L, int idx) {
+int ResolveSpellID(void *L, int idx, const char *usage) {
     // Key on the concrete Lua type: a numeric string is still a string in Lua
     // 5.1, so it flows through the string branch's atoi below rather than being
     // mistaken for a name.
     if (Game::Lua::Type(L, idx) == Game::Lua::TYPE_NUMBER)
         return static_cast<int>(Game::Lua::ToNumber(L, idx));
     if (Game::Lua::Type(L, idx) != Game::Lua::TYPE_STRING)
-        return 0;
+        return Game::Lua::ArgError(L, idx, usage);
     const char *s = Game::Lua::ToString(L, idx);
     if (s == nullptr || *s == '\0')
         return 0;
