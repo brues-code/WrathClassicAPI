@@ -11,7 +11,7 @@
 // You should have received a copy of the GNU General Public License along with
 // WrathClassicAPI. If not, see <https://www.gnu.org/licenses/>.
 
-// `C_AddOns.GetAddOnLocalTable(addOnName)` — modern WoW backport.
+// `C_AddOns.GetAddOnLocalTable(name)` — modern WoW backport.
 //
 // Returns the addon's per-addon namespace table (the second value
 // the engine passes as `...` to every file in the addon) IF and only
@@ -39,14 +39,16 @@
 // as metadata). The Lua function then gates on the flag and serves from
 // the registry table.
 //
-// Failure modes (all return nil to match modern WoW):
-//   * Addon not loaded yet (no LoadAddOn fire)         → nil
-//   * Addon loaded without `AllowAddOnTableAccess: 1` → nil
-//   * Name misspelled / unknown addon                  → nil
+// The argument is an index or a name, read by AddOns::Arg as 3.80 reads it.
+// Failure modes (all return no value, as 3.80.2 does):
+//   * Addon not loaded yet (no LoadAddOn fire)
+//   * Addon loaded without `AllowAddOnTableAccess: 1`
+//   * Name misspelled / unknown addon
 
 #include "addons/GetAddOnLocalTable.h"
 
 #include "Game.h"
+#include "addons/Arg.h"
 #include "addons/TocFile.h"
 
 #include <cctype>
@@ -101,21 +103,17 @@ void PushNamespaceRegistry(void *L) {
 }
 
 int __cdecl Script_C_AddOns_GetAddOnLocalTable(void *L) {
-    if (!Game::Lua::IsString(L, 1))
-        return Game::Lua::Error(L, "Usage: C_AddOns.GetAddOnLocalTable(addOnName)");
-
-    const std::string key = Lowercase(Game::Lua::ToString(L, 1));
+    const char *name = Arg::Name(L, "Usage: local table = C_AddOns.GetAddOnLocalTable(name)");
+    const std::string key = Lowercase(name);
 
     const auto it = g_allowFlag.find(key);
-    if (it == g_allowFlag.end() || !it->second) {
-        Game::Lua::PushNil(L);
-        return 1;
-    }
+    if (it == g_allowFlag.end() || !it->second)
+        return 0;
 
     PushNamespaceRegistry(L);                 // [registry]
     Game::Lua::GetField(L, -1, key.c_str());  // [registry, ns_or_nil]
     Game::Lua::Remove(L, -2);                 // [ns_or_nil]
-    return 1;
+    return Game::Lua::Type(L, -1) == Game::Lua::TYPE_TABLE ? 1 : 0;
 }
 
 void RegisterLuaFunctions() {

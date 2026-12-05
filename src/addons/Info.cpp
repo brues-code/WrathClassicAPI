@@ -18,13 +18,12 @@
 //     `## OptionalDeps` list, shaped like the stock GetAddOnDependencies
 //     (0x005179B0) returns the required one.
 //
-// Both take the argument the way the stock functions do: an index goes through
-// the AddOns-list array (GetAddOnByIndex, which leaves Blizzard addons out) and
-// an out-of-range index raises the stock error; a name is looked up
-// case-insensitively.
+// Both read the argument through AddOns::Arg, as 3.80 does; a name is looked
+// up case-insensitively, and an unknown one gives false, false / nothing.
 
 #include "Game.h"
 #include "Offsets.h"
+#include "addons/Arg.h"
 
 #include <cstdint>
 
@@ -32,8 +31,6 @@ namespace AddOns::Info {
 
 namespace {
 
-using GetNumAddOns_t = uint32_t(__cdecl *)();
-using GetAddOnByIndex_t = const char *(__cdecl *)(uint32_t index);
 using AddOnFlag_t = bool(__cdecl *)(const char *name);
 using HashLookup_t = const uint8_t *(__thiscall *)(void *nameHash, const char *name);
 
@@ -44,33 +41,16 @@ struct NameArray {
     const char *const *data;
 };
 
-// The addon name the argument at stack 1 names, raising the stock errors for
-// a bad index or a non-string.
-const char *NameArg(void *L, const char *usage) {
-    if (Game::Lua::IsNumber(L, 1)) {
-        const auto index = static_cast<uint32_t>(static_cast<int>(Game::Lua::ToNumber(L, 1)) - 1);
-        const char *name =
-            reinterpret_cast<GetAddOnByIndex_t>(Offsets::FUN_GET_ADDON_BY_INDEX)(index);
-        if (name == nullptr)
-            Game::Lua::Error(
-                L, "AddOn index must be in the range of 1 to %d",
-                static_cast<int>(reinterpret_cast<GetNumAddOns_t>(Offsets::FUN_GET_NUM_ADDONS)()));
-        return name;
-    }
-    if (!Game::Lua::IsString(L, 1))
-        Game::Lua::Error(L, usage);
-    return Game::Lua::ToString(L, 1);
-}
-
 int __cdecl Script_IsAddOnLoaded(void *L) {
-    const char *name = NameArg(L, "Usage: C_AddOns.IsAddOnLoaded(name or index)");
+    const char *name = Arg::Name(L, "Usage: local loadedOrLoading, loaded = C_AddOns.IsAddOnLoaded(name)");
     Game::Lua::PushBool(L, reinterpret_cast<AddOnFlag_t>(Offsets::FUN_IS_ADDON_LOADING)(name));
     Game::Lua::PushBool(L, reinterpret_cast<AddOnFlag_t>(Offsets::FUN_IS_ADDON_LOADED)(name));
     return 2;
 }
 
 int __cdecl Script_GetAddOnOptionalDependencies(void *L) {
-    const char *name = NameArg(L, "Usage: C_AddOns.GetAddOnOptionalDependencies(name or index)");
+    const char *name = Arg::Name(
+        L, "Usage: local (unpackedPrimitiveType)* = C_AddOns.GetAddOnOptionalDependencies(name)");
     const uint8_t *entry = reinterpret_cast<HashLookup_t>(Offsets::FUN_ADDON_HASH_LOOKUP)(
         reinterpret_cast<void *>(static_cast<uintptr_t>(Offsets::VAR_ADDON_NAME_HASH)), name);
     if (entry == nullptr)

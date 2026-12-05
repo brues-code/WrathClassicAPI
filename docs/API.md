@@ -22,7 +22,7 @@ Conventions:
 ## Contents
 
 - [AddOns](#addons)
-  - [`C_AddOns.GetAddOnLocalTable(addOnName)`](#c_addonsgetaddonlocaltableaddonname)
+  - [`C_AddOns.GetAddOnLocalTable(name)`](#c_addonsgetaddonlocaltablename)
   - [`C_AddOns.IsAddOnLoaded(name)`](#c_addonsisaddonloadedname)
   - [`C_AddOns.GetAddOnOptionalDependencies(name)`](#c_addonsgetaddonoptionaldependenciesname)
 - [Chat Bubbles](#chat-bubbles)
@@ -274,12 +274,20 @@ Conventions:
 
 ## AddOns
 
-### `C_AddOns.GetAddOnLocalTable(addOnName)`
+Every `C_AddOns` function below takes an addon as `name`: the addon's
+folder name, or an index from `1` to `GetNumAddOns()`. Blizzard addons
+can only be named, because the index range covers the AddOns list, which
+does not include them. An unknown name is not an error. An index out of
+range raises
+`bad argument #1 to '?' (Invalid index 99. AddOn index must be in the range of 1 to 12 - <usage>)`,
+and any other value, `nil` included, raises the function's usage error.
 
-Returns the addon's private namespace table — the same table the
-addon's own files receive as the second `...` vararg via the standard
-`local addOnName, addon = ...` idiom — so cross-addon code can read
-shared state without going through an explicit global.
+### `C_AddOns.GetAddOnLocalTable(name)`
+
+Returns the addon's private namespace table: the table the addon's own
+files receive as their second `...` value, in the
+`local addOnName, addon = ...` idiom. Other addons can then read its
+shared state without a global.
 
 ```lua
 -- Inside MyAddon's own files:
@@ -291,13 +299,9 @@ local t = C_AddOns.GetAddOnLocalTable("MyAddon")
 print(t.shared.greeting)   -- "hi"
 ```
 
-Gated by the TOC directive `## AllowAddOnTableAccess: 1` — without
-it (or with the value `0`), this call returns `nil` even for loaded
-addons. Opt-in by design so addons don't unintentionally expose
-their internals to the rest of the namespace.
-
-The directive lives in the addon's `.toc` file alongside the other
-`##` metadata lines; placement order doesn't matter:
+The addon must opt in with the TOC line `## AllowAddOnTableAccess: 1`.
+Without it, or with the value `0`, the call returns nothing, even for a
+loaded addon. The line goes with the other `##` lines, in any order:
 
 ```
 ## Interface: 30300
@@ -306,30 +310,18 @@ The directive lives in the addon's `.toc` file alongside the other
 MyAddon.lua
 ```
 
-Returns `nil` for:
+Returns nothing for:
 
-- Unknown addon name (typo, never-loaded addon)
-- Loaded addon whose TOC doesn't declare `AllowAddOnTableAccess: 1`
-- LoadOnDemand addons that haven't actually loaded yet
+- an unknown addon name
+- a loaded addon whose TOC doesn't declare `AllowAddOnTableAccess: 1`
+- a load-on-demand addon that hasn't loaded yet
 
-Name lookup is case-insensitive — `C_AddOns.GetAddOnLocalTable("MYADDON")`
-matches a directory named `MyAddon`.
-
-3.3.5 already creates a per-addon namespace table internally — the
-LoadAddOn flow does a `lua_newtable` before running any of the
-addon's `.lua` files, and the engine passes it as the second
-`pcall` arg to every script. We intercept the TOC executor at
-`FUN_00814340` and stash a reference to that table in our own
-registry-keyed lookup so it survives past the addon-load flow's
-terminal `lua_settop(L, -2)` that would otherwise drop it for GC.
-Same effective shape as modern WoW's `C_AddOns.GetAddOnLocalTable`.
-
+Names are case-insensitive: `C_AddOns.GetAddOnLocalTable("MYADDON")`
+finds a folder named `MyAddon`.
 
 ### `C_AddOns.IsAddOnLoaded(name)`
 
 Returns two booleans for an addon: `loadedOrLoading`, then `loaded`.
-`name` is the addon's folder name, or an index from `1` to
-`GetNumAddOns()`.
 
 ```lua
 local loadedOrLoading, loaded = C_AddOns.IsAddOnLoaded("Blizzard_AuctionUI")
@@ -341,14 +333,11 @@ end
 `loadedOrLoading` turns `true` as soon as the addon starts loading, so
 it is already `true` inside the addon's own files; `loaded` turns `true`
 once it has finished, just before its `ADDON_LOADED` fires. Both are `false` for an addon that isn't installed.
-Blizzard addons can only be checked by name — the index range covers
-the AddOns list, which doesn't include them.
 
 ### `C_AddOns.GetAddOnOptionalDependencies(name)`
 
 Returns the addons listed in an addon's `## OptionalDeps` TOC line, as
-separate return values in the order they appear. `name` is the
-addon's folder name or an index, as for `C_AddOns.IsAddOnLoaded`.
+separate return values in the order they appear.
 
 ```lua
 -- ## OptionalDeps: Ace3, LibSharedMedia-3.0
@@ -359,6 +348,7 @@ local deps = { C_AddOns.GetAddOnOptionalDependencies("MyAddon") }
 Returns nothing for an addon without optional dependencies or one that
 isn't installed. The required list (`## Dependencies`) comes from the
 stock `GetAddOnDependencies`.
+
 ---
 
 ## Chat Bubbles
