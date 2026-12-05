@@ -65,13 +65,12 @@ jobs:
           [System.IO.File]::WriteAllText((Join-Path (Get-Location) 'wxl.json'), $stamped)
           # The wrapper ships the per-function reference next to the DLL: docs/API.md
           # is a copy of the core's, refreshed on every release so it matches the
-          # shipped build. The header marks it as synced so nobody edits the copy, and
-          # the core's repo-relative links (../README.md, ../src/...) are pointed at
-          # the core repository at this tag, since those files are not in the wrapper.
+          # shipped build. The header marks it as synced so nobody edits the copy. The
+          # core's API.md holds no repo-relative links, so the copy is byte-identical
+          # and only changes when the reference itself does.
           New-Item -ItemType Directory -Force docs | Out-Null
-          $core = "https://github.com/brues-code/WrathClassicAPI/blob/${{ github.ref_name }}/"
-          $header = "<!-- Synced from ${core}docs/API.md by the WrathClassicAPI release workflow. Edit it there, not here. -->`n`n"
-          $api = [System.IO.File]::ReadAllText("${{ github.workspace }}/WrathClassicAPI/docs/API.md") -replace '\]\(\.\./', ('](' + $core)
+          $header = "<!-- Synced from https://github.com/brues-code/WrathClassicAPI/blob/main/docs/API.md by the WrathClassicAPI release workflow. Edit it there, not here. -->`n`n"
+          $api = [System.IO.File]::ReadAllText("${{ github.workspace }}/WrathClassicAPI/docs/API.md")
           [System.IO.File]::WriteAllText((Join-Path (Get-Location) 'docs/API.md'), $header + $api, [System.Text.UTF8Encoding]::new($false))
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

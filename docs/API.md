@@ -1,7 +1,7 @@
 # WrathClassicAPI — Lua Reference
 
 Per-function reference for the Lua surface WrathClassicAPI adds to the
-3.3.5a Lua environment. See the [project README](../README.md) for
+3.3.5a Lua environment. See the [project README](https://github.com/brues-code/WrathClassicAPI#readme) for
 build / install instructions and a high-level summary; this file
 documents shape, semantics, and edge cases per call.
 
@@ -398,7 +398,7 @@ every active bubble is returned.
 ## Color
 
 `C_ColorUtil` — color-space conversions and text-color-code helpers. The
-`ColorMixin` from [`CreateColor`](../AddOns/!!!WrathClassicAPI/Util/Color.lua) uses
+`ColorMixin` from `CreateColor` uses
 these for its `:GenerateHexColor`, `:GetHSL`, and `:WrapTextInColorCode` methods.
 
 Conventions: hue is in **degrees** `[0, 360)`; saturation / value / lightness are
@@ -3711,9 +3711,7 @@ snapshot:
 
 ~190 named colors. Modern Blizzard's `Blizzard_SharedXMLBase/Color.lua`
 loops the same shape to build `_G[baseTag]` globals (e.g.
-`_G.NORMAL_FONT_COLOR`). The companion addon
-[`!!!WrathClassicAPI`](../AddOns/!!!WrathClassicAPI/Util/Color.lua)
-does this loop for you so `NORMAL_FONT_COLOR` etc. are populated as
+`_G.NORMAL_FONT_COLOR`). WrathClassicAPI runs this loop for you so `NORMAL_FONT_COLOR` etc. are populated as
 real `ColorMixin` instances.
 
 The inner `color` field is a plain `{r, g, b, a}` table — *not* a
@@ -4242,8 +4240,7 @@ end
 Lookup logic mirrors modern: returns `_G["DEBUFF_TYPE_<TYPE>_COLOR"]`
 if some addon has already wrapped the entry as a ColorMixin global,
 otherwise falls back to a plain `{r, g, b, a}` table decoded from
-the embedded `GlobalColor.dbc` snapshot
-([`UI::ColorData`](../src/ui/ColorData.h)). The `Enrage` row is a
+the embedded `GlobalColor.dbc` snapshot. The `Enrage` row is a
 ClassicAPI extension carried in the same data file — Blizzard
 dropped it from `GlobalColor.dbc` in BC Classic, so we re-add it
 so consumers don't get the `NONE` fallback for enrage debuffs.
@@ -4488,8 +4485,7 @@ Non-supported in this build:
 
 - Negative `bagID` (keyring, bank) — these correspond to slots
   outside the standard equipment+bag range and use different invMgr
-  paths in the engine. Add when an addon actually needs it; deferred
-  per [TODO §3](../TODO.md).
+  paths in the engine. Add when an addon actually needs it.
 - Non-item GUIDs — `C_Item.*` calls type-check the GUID against
   `TYPEMASK_ITEM | TYPEMASK_CONTAINER`, so a unit/player GUID
   passed here returns `nil` (the wrong thing for the call type).
