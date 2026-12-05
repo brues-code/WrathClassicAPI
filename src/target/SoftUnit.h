@@ -38,4 +38,8 @@ uint64_t Selection();
 // targets beside it, 2 also the target and the open interaction.
 int WithLocked();
 
+// The side is on: SoftTarget<Side> 2 or 3 and a range above 0. A side that is
+// off can still hold the target (SoftTargetMatchLocked).
+bool Enabled(Side side);
+
 } // namespace Target::SoftUnit

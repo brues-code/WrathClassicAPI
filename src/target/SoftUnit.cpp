@@ -184,6 +184,8 @@ uint64_t Selection() { return Object::ReadGlobal<uint64_t>(Offsets::VAR_TARGET_G
 
 int WithLocked() { return g_withLocked != nullptr ? CVar::Int(g_withLocked) : 1; }
 
+bool Enabled(Side side) { return Of(side).enable != nullptr && On(Of(side)); }
+
 // 3.80.2's ActionTarget (FUN_1405dd580).
 uint64_t GetAny(Side side) {
     const State &st = Of(side);

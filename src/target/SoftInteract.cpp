@@ -112,6 +112,8 @@ const Game::ModuleAutoRegister _autoreg{&Register};
 
 uint64_t Get() { return g_soft; }
 
+bool Usable() { return g_soft != 0 && g_now; }
+
 // 3.80.2's ActionTarget for interact (FUN_1405dd580 with 0x100).
 uint64_t GetAny() {
     const uint64_t target = SoftUnit::Selection();

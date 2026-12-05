@@ -173,6 +173,7 @@ Conventions:
 - [Soft Targeting](#soft-targeting)
   - [Soft interact (`softinteract` / `anyinteract`)](#soft-interact-softinteract--anyinteract)
   - [Soft enemy and soft friend (`softenemy` / `softfriend` / `anyenemy` / `anyfriend`)](#soft-enemy-and-soft-friend-softenemy--softfriend--anyenemy--anyfriend)
+  - [Soft-target visuals](#soft-target-visuals)
   - [`C_PlayerInteractionManager.InteractUnit(unit [, exactMatch [, looseTargeting]])`](#c_playerinteractionmanagerinteractunitunit--exactmatch--loosetargeting)
   - [Bindings (`INTERACTTARGET` / `INTERACTMOUSEOVER`)](#bindings-interacttarget--interactmouseover)
   - [`PLAYER_SOFT_ENEMY_CHANGED` / `PLAYER_SOFT_FRIEND_CHANGED` events](#player_soft_enemy_changed--player_soft_friend_changed-events)
@@ -3180,6 +3181,49 @@ fires.
 
 ```
 /dump UnitName("softenemy"), UnitName("anyenemy"), UnitName("softfriend")
+```
+
+### Soft-target visuals
+
+The soft targets show in the world while the interface shows. Each side
+follows its own `SoftTargetEnemy`, `SoftTargetFriend` or
+`SoftTargetInteract` cvar.
+
+- **Highlight.** The `"softinteract"` object glows, the same as the object
+  under the cursor, while you can interact with it from where you stand.
+  This applies to units, game objects and corpses.
+- **Name.** A `"softenemy"`, `"softfriend"` or `"softinteract"` unit shows
+  its name above its head, the same as your target, whatever the
+  `UnitName*` cvars are. A unit that has a nameplate or a chat bubble
+  shows its name there instead.
+- **Circle.** A `"softenemy"`, `"softfriend"` or `"softinteract"` unit has a
+  selection circle under it. It is smaller and paler than the circle of
+  your target. When the unit is also your target, it has only the target's
+  circle.
+- **Icon.** An icon shows the cursor that the mouse would show over the
+  object, for example a mouth for a vendor or a hand for a chest. When the
+  object is too far away, the icon is the gray form of that cursor. Each
+  object has one icon only.
+  - On a unit with a nameplate, the icon is on top of the nameplate.
+  - On any other object, the icon is above its name. When the unit has a
+    raid target icon, the soft-target icon does not show.
+  - When the object is off the screen, the icon does not show.
+
+| CVar | Default | Effect |
+|---|---|---|
+| `SoftTargetIconEnemy` | `0` | `1`: show an icon on `"softenemy"`. |
+| `SoftTargetIconFriend` | `0` | `1`: show an icon on `"softfriend"`. |
+| `SoftTargetIconInteract` | `1` | `1`: show an icon on `"softinteract"`. |
+| `SoftTargetIconGameObject` | `0` | Has no effect. |
+| `SoftTargetLowPriorityIcons` | `0` | `1`: also show the normal pointer on a unit that you cannot do anything with. A quest giver never gets an icon. |
+| `SoftTargetNameplateSize` | `19` | The size of the icon on a nameplate. `0`: no icon on nameplates. |
+| `SoftTargetWorldtextSize` | `32` | The size of the icon above a name. |
+| `SoftTargetWorldtextNearScale` | `1` | When it is more than `1`: the icon above a name is this many times larger at `SoftTargetWorldtextNearDist` yards from the camera. It becomes smaller until `SoftTargetWorldtextFarDist` yards, where it has its usual size. |
+| `SoftTargetWorldtextNearDist` | `4` | The distance in yards for the full `SoftTargetWorldtextNearScale`. |
+| `SoftTargetWorldtextFarDist` | `40` | The distance in yards for the usual size. |
+
+```
+/console SoftTargetIconEnemy 1
 ```
 
 ### `C_PlayerInteractionManager.InteractUnit(unit [, exactMatch [, looseTargeting]])`

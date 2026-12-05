@@ -4186,4 +4186,87 @@ enum Offsets {
     // XMLNode *node, CStatus *status)`, ret 0xC. Reads the node's body once,
     // and ignores a name already defined.
     FUN_BINDINGS_LOAD_BINDING = 0x00564470,
+
+    // --- Soft-target visuals (src/target/Soft*Highlight|Name|Circle|Icon) -----------------
+
+    // The interface shown (SetUIVisibility, 0x00517C20), and the
+    // `unitHighlights` cvar (int at OFF_CVAR_INT_VALUE). The engine lights the
+    // target and the mouseover while either is on (0x00513CF0).
+    VAR_UI_VISIBLE = 0x00AC80A8,
+    VAR_CVAR_UNIT_HIGHLIGHTS = 0x00BD09DC,
+
+    // CGObject_C::ShowHighlight / HideHighlight — `__thiscall(object, char
+    // type)`: set / clear bit (type + 24) of +0xBC and light the model's
+    // emissive in the highlight colour; the emissive goes dark only once no
+    // bit is left. The engine uses type 0 (target) and 1 (mouseover).
+    FUN_CGOBJECT_SHOW_HIGHLIGHT = 0x00743C70,
+    FUN_CGOBJECT_HIDE_HIGHLIGHT = 0x00743BC0,
+    HIGHLIGHT_SOFT_INTERACT = 2,
+
+    // CGUnit_C::ShouldRenderName — `uint __thiscall(unit, uint unitNameMask)`
+    // (vtable +0xD0). The target's branch: CanSelect (vtable +0xA8), and no
+    // name while the interface shows and the unit has a nameplate (+0xC38) or
+    // a chat bubble (+0xC3C); then 1 unless the unit is the active player.
+    FUN_CGUNIT_SHOULD_RENDER_NAME = 0x00729C70,
+    OFF_CGOBJECT_VTBL_CAN_SELECT = 0xA8,
+    OFF_UNIT_NAMEPLATE = 0xC38,
+    OFF_UNIT_CHAT_BUBBLE = 0xC3C,
+
+    // CGWorldFrame's tracked-object draw — `void __fastcall(worldFrame)`,
+    // inside RenderWorld (0x004F8EA0): the target's circle through its vtable
+    // +0x6C (CGUnit_C::RenderTargetSelection 0x00725980), then clears the
+    // slots. That draw: GetPosition `__thiscall(object, C3Vector *)`, radius
+    // unit +0xB0C, colour vtable +0x78 `__thiscall(object, CImVector *)`, the
+    // yaw matrix `__thiscall(object, C44Matrix *, const C3Vector *)`, the
+    // ring's state `int __thiscall(object)` (0 = no texture), and the decal
+    // `void __cdecl(const CAaBox *, const CImVector *, const C44Matrix *,
+    // float 0.5, uint 0x200122, int 1, float 0.4)`, between the device's
+    // push / pop `__thiscall(device)`.
+    FUN_WORLDFRAME_RENDER_TRACKED = 0x004F6F90,
+    FUN_CGOBJECT_GET_POSITION = 0x007446C0,
+    OFF_UNIT_SELECTION_RADIUS = 0xB0C,
+    OFF_CGOBJECT_VTBL_SELECTION_COLOR = 0x78,
+    FUN_CGOBJECT_YAW_MATRIX = 0x00744150,
+    FUN_SELECTION_CIRCLE_STATE = 0x00744EB0,
+    FUN_DRAW_DECAL = 0x007E4370,
+    DECAL_SELECTION_FLAGS = 0x200122,
+    FUN_GX_PUSH = 0x00409670,
+    FUN_GX_POP = 0x00685FB0,
+
+    // The world icon's place. CGWorldFrame::GetScreenCoordinates —
+    // `bool __thiscall(worldFrame, const C3Vector *world, float out[3],
+    // uint *flags)`: layout units from the world frame's BOTTOMLEFT (a
+    // nameplate's TOP goes there, 0x00725890), false off screen. The name
+    // position is vtable +0x20 `__thiscall(object, C3Vector *)`. The raid
+    // marker above it: the name (when the model's draw callback is the name
+    // draw, its argument is the name record: text +0x08, height +0x30) plus
+    // ObjectNameScale `float __cdecl(object)` x 0.2 (0x007E5640). The marker's
+    // index `uint __cdecl(lo, hi)` (8+ none) and whether it draws `int
+    // __thiscall(object, uint index)`.
+    FUN_WORLDFRAME_GET_SCREEN_COORDS = 0x004F6D20,
+    OFF_CGOBJECT_VTBL_GET_NAME_POSITION = 0x20,
+    OFF_MODEL_DRAW_CALLBACK = 0x1BC,
+    OFF_MODEL_DRAW_CALLBACK_ARG = 0x1C0,
+    FUN_NAME_DRAW = 0x007E6090,
+    OFF_NAME_RECORD_TEXT = 0x08,
+    OFF_NAME_RECORD_HEIGHT = 0x30,
+    FUN_OBJECT_NAME_SCALE = 0x007E5420,
+    FUN_RAID_TARGET_INDEX = 0x005728C0,
+    FUN_SHOULD_DRAW_RAID_MARKER = 0x007E5340,
+
+    // The world cursors' names, by mode (1 .. CURSOR_MODE_NAMED - 1), as
+    // `Interface\Cursor\%s.blp`. Quest modes have no soft-target icon.
+    VAR_CURSOR_NAMES = 0x00AD2808,
+    CURSOR_MODE_QUEST = 23,
+    CURSOR_MODE_QUEST_TURN_IN = 25,
+
+    // A texture region from C++: CSimpleTexture::SetTexture's filter default
+    // (CSimpleFrame's textures, 0x00485AF0), CLayoutFrame::ClearAllPoints
+    // `__thiscall(layout)`, and the layout's SetWidth / SetHeight at vtable
+    // +0x1C / +0x20 `__thiscall(layout, float)`.
+    VAR_TEXTURE_FILTER_DEFAULT = 0x00AC0F00,
+    FUN_LAYOUT_CLEAR_ALL_POINTS = 0x0048A510,
+    VTBL_LAYOUT_SET_HEIGHT = 0x20,
+    FRAMEPOINT_TOP = 1,
+    FRAMEPOINT_BOTTOM = 7,
 };

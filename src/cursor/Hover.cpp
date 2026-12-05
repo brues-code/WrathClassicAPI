@@ -30,6 +30,7 @@
 #include "Offsets.h"
 #include "object/Object.h"
 
+#include <cstdio>
 #include <cstring>
 
 namespace Cursor::Hover {
@@ -144,6 +145,32 @@ Reach InteractReach(void *object) {
         return _strnicmp(v.path, kUnable, sizeof kUnable - 1) == 0 ? Reach::Out : Reach::Now;
     }
     return Reach::Now;
+}
+
+bool ImagePath(void *object, bool lowPriority, char *buf, std::size_t size) {
+    const Verdict v = Classify(object);
+    if (v.mode == Offsets::CURSOR_MODE_NAMED) {
+        if (v.path[0] == '\0')
+            return false;
+        strncpy_s(buf, size, v.path, _TRUNCATE);
+        return true;
+    }
+    uint32_t mode = v.mode;
+    if (mode == 0 || mode == Offsets::CURSOR_MODE_POINT) {
+        if (!lowPriority)
+            return false;
+        mode = Offsets::CURSOR_MODE_POINT;
+    }
+    if (mode >= Offsets::CURSOR_MODE_NAMED)
+        return false;
+    const uint32_t kind = IsUnableMode(mode) ? mode - Offsets::CURSOR_UNABLE_OFFSET : mode;
+    if (kind >= Offsets::CURSOR_MODE_QUEST && kind <= Offsets::CURSOR_MODE_QUEST_TURN_IN)
+        return false;
+    const char *name = Object::ReadGlobal<const char *>(Offsets::VAR_CURSOR_NAMES + 4 * mode);
+    if (name == nullptr)
+        return false;
+    _snprintf_s(buf, size, _TRUNCATE, "Interface\\Cursor\\%s.blp", name);
+    return true;
 }
 
 } // namespace Cursor::Hover

@@ -32,4 +32,10 @@ Verdict Classify(void *object);
 enum class Reach { None, Out, Now };
 Reach InteractReach(void *object);
 
+// The image file of the cursor the mouse would show over `object`, its Unable
+// form included; false for none. The resting pointer counts only with
+// `lowPriority` (a unit with nothing to do), and a quest giver's cursors
+// never.
+bool ImagePath(void *object, bool lowPriority, char *buf, std::size_t size);
+
 } // namespace Cursor::Hover

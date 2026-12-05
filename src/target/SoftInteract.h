@@ -21,6 +21,10 @@ namespace Target::SoftInteract {
 // the soft driver's last result.
 uint64_t Get();
 
+// The `softinteract` object can be used from where the player stands now
+// (its cursor is not an Unable form).
+bool Usable();
+
 // The `anyinteract` GUID: the soft object, or the target when it is an
 // interact candidate the player can use right now, or the target when there
 // is no soft object.
