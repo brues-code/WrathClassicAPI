@@ -175,7 +175,8 @@ bool ComputeCanUse(int itemID) {
 }
 
 int __cdecl Script_CanUseItem(void *L) {
-    const int itemID = Item::Arg::ResolveItemID(L, 1);
+    const int itemID =
+        Item::Arg::Require(L, 1, "Usage: local isUseable = C_PlayerInfo.CanUseItem(itemID)").itemID;
     Game::Lua::PushBool(L, ComputeCanUse(itemID));
     return 1;
 }

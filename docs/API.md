@@ -2405,8 +2405,10 @@ The Lua library that the scene templates use. Addons can use it too.
 
 Returns `true` iff the local player meets the item's use/equip requirements — the
 "is the item red in the tooltip" gate. This is distinct from `IsUsableItem`
-(whether the item's on-use ability is castable right now). `item` accepts any of
-retail's item-arg forms (ID / GUID / link / name).
+(whether the item's on-use ability is castable right now). `item` is an item ID,
+link or name. Any other value raises
+`Usage: local isUseable = C_PlayerInfo.CanUseItem(itemID)`; an unknown item
+returns `false`.
 
 ```lua
 C_PlayerInfo.CanUseItem(6948)    -- Hearthstone → true (no requirements)
@@ -2428,9 +2430,8 @@ All of these must pass:
 - **Required reputation** — the player's standing with the item's faction reaches
   the required reaction band.
 
-Reads the item-stats cache; on a cache miss it returns `false` synchronously
-without firing a load (query the item first with `GetItemInfo` if needed). WotLK
-dropped the old PvP-rank item gates, so those aren't checked.
+An item that is not cached yet returns `false` and does not start a load;
+call `GetItemInfo` on it first if needed.
 
 ### `C_PlayerInfo.GetAlternateFormInfo()`
 
