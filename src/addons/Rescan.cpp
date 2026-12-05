@@ -17,16 +17,26 @@
 // stock client, each fixed with the engine's own machinery:
 //
 //   1. FILE VISIBILITY. Every relative-path read resolves through a loose-file
-//      hash index built at boot; files created after boot — a new addon's TOC,
-//      a new .lua in an existing addon — are invisible until it is rebuilt.
-//      We call the engine's own `SFile::RebuildHash` (FUN_SFILE_REBUILD_HASH),
-//      which the engine itself calls mid-session whenever it creates or
-//      deletes a SavedVariables file: it clears the index under the index
-//      lock, and the next lookup rebuilds it the way boot does, also under the
-//      lock — so the async loader threads never see a half-built index, and
-//      deleted files drop out. New files in EXISTING addons then need nothing
-//      more — the per-addon loader re-reads the TOC each load pass, so once
-//      visible they load.
+//      index (see Offsets.h, "Loose-file index"); a file created after the
+//      index was built — a new addon's TOC, a new .lua in an existing addon —
+//      is invisible, and a deleted one still resolves to a path that no longer
+//      opens. 3.80.2 refills its index from `Interface/AddOns/` at every
+//      registry rebuild, never the rest of the install. We rebuild just the
+//      `Interface\AddOns\` part: under the index lock, erase every key with
+//      that prefix (the engine's own per-node erase), then walk
+//      `Interface\AddOns\` below each of the build's three roots, in the
+//      build's order, with the build's own callback — so the keys, paths and
+//      first-root-wins collisions are exactly what a full build gives, and
+//      the rest of the index (the whole install's art, sound and data) is
+//      left alone. Before the first build there is nothing to refresh: the first
+//      lookup builds everything. New files in EXISTING addons then need
+//      nothing more — the per-addon loader re-reads the TOC each load pass,
+//      so once visible they load.
+//
+//      Every walk of that tree also takes 3.80.2's folder rules: no folder
+//      whose name starts with a dot (`.git`), and none 17 or more levels below
+//      `Interface\AddOns\` (the addon folders are level 1). The walk callback
+//      is hooked for that, so the engine's own full builds follow them too.
 //
 //   2. REGISTRY MEMBERSHIP. The addon registry is built once at login; new
 //      folders are never walked. We replay the login scan's disk walk verbatim
@@ -53,6 +63,14 @@
 // (SavedVariables written from the OLD entry, loaded bytes cleared) and the
 // load pass hasn't — nothing holds entry state.
 //
+// It also runs on every glue entry (`GlueEntryAutoRegister`), so a return to
+// character select shows the addons on disk, as 3.80.2 rebuilds its registry
+// at every glue Resume as well as at every world UI init. 3.3.5 builds its
+// registry only at account login (LoginServerStatus -> InitializeAddOns), so
+// a glue entry before any login finds no registry and the gate in `Run`
+// skips it. On a return from the world, ClientDestroyGame has already run
+// the unload pass before CGlueMgr::Resume, so the eviction window holds.
+//
 // Excluded from the evict path: `!!!WrathClassicAPI` (embedded; `Addons::
 // Embedded` owns its entry) and `## Secure:` / SMSG-managed entries (the parser
 // cannot restore packet-delivered state).
@@ -69,6 +87,8 @@
 #include "Offsets.h"
 #include "addons/EngineIO.h"
 #include "addons/Registry.h"
+
+#include <windows.h>
 
 #include <algorithm>
 #include <cstdint>
@@ -92,7 +112,17 @@ using DescGrow_t = void(__thiscall *)(void *desc, uint32_t newCap);
 using QuantumCalc_t = uint32_t(__thiscall *)(void *desc, uint32_t needed);
 using Qsort_t = void(__cdecl *)(void *base, uint32_t num, uint32_t width,
                                 void *compare);
-using RebuildHash_t = void(__cdecl *)();
+using ScanDirCb_t = bool(__cdecl *)(const uint8_t *parms);
+using ProcessDirFast_t = bool(__cdecl *)(const char *dir, void *cookie,
+                                         void *callback,
+                                         bool treatSymlinksAsFiles);
+using IsDirectory_t = bool(__cdecl *)(const char *path);
+using MakeBackslashPath_t = void(__cdecl *)(const char *src, char *dst,
+                                            uint32_t dstSize);
+using ForceTrailingSeparator_t = void(__cdecl *)(char *buf, uint32_t size,
+                                                 char sep);
+using HashErase_t = void(__thiscall *)(void *map, void *retIter, void *cont,
+                                       void *node);
 
 // The engine's ubiquitous growable-array descriptor.
 struct Desc {
@@ -140,11 +170,145 @@ uintptr_t ResolveEntryByName(const char *name) {
         lookup(reinterpret_cast<void *>(Offsets::VAR_ADDON_NAME_HASH), name));
 }
 
-// ── Step 1: loose-file index refresh ──────────────────────────────────
+// ── Step 1: refresh the Interface\AddOns part of the loose-file index ──
 
-// Drop the loose-file index; the next file lookup rebuilds it from disk.
-void RefreshLooseFileIndex() {
-    reinterpret_cast<RebuildHash_t>(Offsets::FUN_SFILE_REBUILD_HASH)();
+constexpr char kAddOnsPrefix[] = "Interface\\AddOns\\";
+constexpr size_t kAddOnsPrefixLength = sizeof(kAddOnsPrefix) - 1;
+constexpr int kMaxAddOnsDepth = 17; // 3.80.2 recurses while depth < 0x11
+
+// The cookie the index walk callback reads (see Offsets.h).
+struct ScanDirCookie {
+    uint32_t unused; // 1, as the engine's walks set it
+    const char *root;
+    uint32_t rootLength;
+    const char *prefix;
+};
+
+// Index keys and walk prefixes are relative to a walk root, '\'-separated.
+bool HasAddOnsPrefix(const char *relative) {
+    return _strnicmp(relative, kAddOnsPrefix, kAddOnsPrefixLength) == 0;
+}
+
+// 3.80.2's folder rules, for the folder `name` inside `prefix` (the walk's
+// relative path to its parent, with a trailing '\').
+bool IsSkippedAddOnsFolder(const char *prefix, const char *name) {
+    if (!HasAddOnsPrefix(prefix))
+        return false;
+    int depth = 1;
+    for (const char *c = prefix + kAddOnsPrefixLength; *c != '\0'; ++c)
+        if (*c == '\\')
+            ++depth;
+    return name[0] == '.' || depth >= kMaxAddOnsDepth;
+}
+
+// The index walk callback. A skipped folder returns true (keep walking its
+// parent) without entering it, as the engine does for ".svn".
+ScanDirCb_t ScanDirCb_o = nullptr;
+
+bool __cdecl ScanDirCb_h(const uint8_t *parms) {
+    if (parms[Offsets::OFF_PROCESS_DIR_PARMS_IS_DIR] != 0) {
+        const auto *cookie = *reinterpret_cast<const ScanDirCookie *const *>(
+            parms + Offsets::OFF_PROCESS_DIR_PARMS_COOKIE);
+        const char *name = *reinterpret_cast<const char *const *>(
+            parms + Offsets::OFF_PROCESS_DIR_PARMS_FILENAME);
+        if (IsSkippedAddOnsFolder(cookie->prefix, name))
+            return true;
+    }
+    return ScanDirCb_o(parms);
+}
+
+const Game::HookAutoRegister _scanDirHook{
+    Offsets::FUN_SFILE_SCAN_DIR_CB, reinterpret_cast<void *>(&ScanDirCb_h),
+    reinterpret_cast<void **>(&ScanDirCb_o)};
+
+bool IsDirectory(const char *path) {
+    return reinterpret_cast<IsDirectory_t>(Offsets::FUN_FILE_IS_DIRECTORY)(path);
+}
+
+// A VC8 std::string's text.
+const char *StdStringText(uintptr_t str) {
+    const uint32_t capacity = *reinterpret_cast<const uint32_t *>(
+        str + Offsets::OFF_STD_STRING_CAPACITY);
+    const uintptr_t buf = str + Offsets::OFF_STD_STRING_BUF;
+    return capacity < 16 ? reinterpret_cast<const char *>(buf)
+                         : *reinterpret_cast<const char *const *>(buf);
+}
+
+// Erase every index entry whose key is below Interface\AddOns\, through the
+// map's own erase. Reads `next` before each erase, which frees the node.
+void EraseAddOnsKeys() {
+    auto erase = reinterpret_cast<HashErase_t>(Offsets::FUN_SFILE_HASH_ERASE);
+    auto *map = reinterpret_cast<void *>(Offsets::VAR_SFILE_HASH);
+    auto *list = reinterpret_cast<void *>(Offsets::VAR_SFILE_HASH_LIST);
+    const uintptr_t head = *reinterpret_cast<const uintptr_t *>(
+        static_cast<uintptr_t>(Offsets::VAR_SFILE_HASH_LIST_HEAD));
+    uintptr_t node = *reinterpret_cast<const uintptr_t *>(head);
+    while (node != head) {
+        const uintptr_t next = *reinterpret_cast<const uintptr_t *>(node);
+        if (HasAddOnsPrefix(StdStringText(node + Offsets::OFF_SFILE_HASH_NODE_KEY))) {
+            uint32_t ret[2]; // the returned iterator, unused
+            erase(map, ret, list, reinterpret_cast<void *>(node));
+        }
+        node = next;
+    }
+}
+
+// Walk `<root>\Interface\AddOns\` into the index with the build's callback and
+// a cookie for `root`, so each file gets the key and path the build's walk of
+// `root` gives it. `root` is normalized as the build normalizes it.
+void WalkAddOnsBelow(const char *rootPath) {
+    char root[512];
+    reinterpret_cast<MakeBackslashPath_t>(Offsets::FUN_STRING_MAKE_BACKSLASH_PATH)(
+        rootPath, root, sizeof(root));
+    reinterpret_cast<ForceTrailingSeparator_t>(
+        Offsets::FUN_STRING_FORCE_TRAILING_SEPARATOR)(root, sizeof(root), '\\');
+
+    char dir[512];
+    std::snprintf(dir, sizeof(dir), "%s%s", root, kAddOnsPrefix);
+    if (!IsDirectory(dir))
+        return;
+    ScanDirCookie cookie{1, root, static_cast<uint32_t>(std::strlen(root)),
+                         kAddOnsPrefix};
+    reinterpret_cast<ProcessDirFast_t>(Offsets::FUN_FILE_PROCESS_DIR_FAST)(
+        dir, &cookie, reinterpret_cast<void *>(Offsets::FUN_SFILE_SCAN_DIR_CB),
+        false);
+}
+
+// Rebuild the index's Interface\AddOns\ entries from disk: erase them, then
+// walk that folder below the build's three roots in the build's order
+// (BuildFileSystemHash), so first-root-wins collisions resolve as in a full
+// build. Under the index lock, like every index access, so the async loader
+// threads never see it half-done. Before the first build (or after the
+// engine's own clear) there is nothing to refresh.
+void RefreshAddOnsIndex() {
+    auto *lock = reinterpret_cast<CRITICAL_SECTION *>(
+        static_cast<uintptr_t>(Offsets::VAR_SFILE_HASH_LOCK));
+    EnterCriticalSection(lock);
+    if (*reinterpret_cast<const uint8_t *>(
+            static_cast<uintptr_t>(Offsets::VAR_SFILE_HASH_BUILT)) != 0) {
+        EraseAddOnsKeys();
+
+        const char *base =
+            reinterpret_cast<const char *>(Offsets::VAR_SFILE_HASHED_BASE_PATH);
+        const char *root =
+            IsDirectory(base)
+                ? base
+                : reinterpret_cast<const char *>(Offsets::VAR_SFILE_CURRENT_DIR);
+        if (IsDirectory(root))
+            WalkAddOnsBelow(root);
+
+        char data[512];
+        std::snprintf(data, sizeof(data), "%s%s", root,
+                      reinterpret_cast<const char *>(Offsets::VAR_SFILE_DATA_PATH));
+        if (IsDirectory(data))
+            WalkAddOnsBelow(data);
+
+        const char *localeData =
+            reinterpret_cast<const char *>(Offsets::VAR_SFILE_DATA_PATH2);
+        if (localeData[0] != '\0' && IsDirectory(localeData))
+            WalkAddOnsBelow(localeData);
+    }
+    LeaveCriticalSection(lock);
 }
 
 // ── Step 1.5: `##` metadata refresh (evict + re-register on change) ──
@@ -354,7 +518,7 @@ void Run() {
             static_cast<uintptr_t>(Offsets::VAR_ADDON_INITIALIZED)) == 0)
         return;
 
-    RefreshLooseFileIndex();
+    RefreshAddOnsIndex();
 
     // Metadata refresh runs BEFORE the snapshot: a re-registered entry is alive
     // by snapshot time, so it lands in `before` and can never double-count in
@@ -405,6 +569,7 @@ void Run() {
 }
 
 const Game::ModuleAutoRegister _autoreg{&Run};
+const Game::GlueEntryAutoRegister _glueEntry{&Run};
 
 } // namespace
 

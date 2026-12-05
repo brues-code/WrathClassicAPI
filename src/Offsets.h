@@ -85,7 +85,10 @@ enum Offsets {
     FUN_UIBINDINGS_INIT = 0x005620F0,
 
     // CGlueMgr::Initialize — the login-screen (glue) state setup, the glue
-    // sibling of the in-game GameUIInit. Allocates the CGlueMgr (".\CGlueMgr.cpp"),
+    // sibling of the in-game GameUIInit. (The 3.3.5 decompile names this
+    // CGlueMgr::Resume: CGlueMgr::Initialize calls it once at boot,
+    // ClientDestroyGame on every return from the world, Idle on a glue UI
+    // reload, and the disconnect handler when glue was suspended.) Allocates the CGlueMgr (".\CGlueMgr.cpp"),
     // populates the glue Lua state's event table (FrameScript_FillEvents with the
     // ~41-entry glue list), and loads Interface\GlueXML\GlueXML.toc.
     // `void __cdecl(void)`.
@@ -96,7 +99,8 @@ enum Offsets {
     // `RunGlueModuleRegistrations()` (latched, once per process) so glue-only
     // APIs (console commands) register in EVERY front-end, not just the
     // LichLoader `Load` path. Called again on each return to the login screen
-    // (logout / disconnect); the latch makes those firings no-ops.
+    // (logout / disconnect); the latch makes those firings no-ops. The detour
+    // then fires `RunGlueEntryCallbacks()` (unlatched) on every call.
     FUN_CGLUEMGR_INITIALIZE = 0x004DA5F0,
 
     // The event-name → Event* output array maintained by
@@ -2154,14 +2158,93 @@ enum Offsets {
     // — the engine's own grow-append uses it when a desc has no quantum yet.
     FUN_DESC_QUANTUM_CALC = 0x005D0040,
 
-    // SFile::RebuildHash — `void __cdecl()`. Every relative-path read resolves
-    // through a loose-file hash index (System_SFile2::s_fileHash). This clears
-    // it and its "built" latch (0x00B324A4) under the index lock
-    // (s_fileHashLock, a CRITICAL_SECTION at 0x00B324BC); the next FindFile
-    // (0x00424780) rebuilds it from disk under the same lock, as at boot.
-    // The engine calls it mid-session itself — UnloadAddOns and the
-    // SavedVariables writers, whenever they create or delete a file.
-    FUN_SFILE_REBUILD_HASH = 0x00423D70,
+    // --- Loose-file index (System_SFile2), used by src/addons/Rescan.cpp ---
+    //
+    // Every relative-path read resolves through a loose-file index,
+    // `s_fileHash`: a case-insensitive map from a path relative to a walk
+    // root ("Interface\AddOns\Foo\Foo.toc") to the full disk path. FindFile
+    // (0x00424780) looks a name up there first; a hit returns the stored
+    // path WITHOUT checking the disk, a miss falls through to the MPQs.
+    //
+    // The first FindFile after a clear builds the index
+    // (BuildFileSystemHash 0x00424690). It walks three roots in order: the
+    // base path (or "." when that is not a directory), base path + the Data
+    // path, then the locale data path. That is the WHOLE install folder.
+    // Each walk is ProcessDirFast(root, ScanDirCookie*,
+    // FUN_SFILE_SCAN_DIR_CB, false). The callback adds every file whose key
+    // is not in the map yet, and enters every subfolder except ".svn" and
+    // the Data path. So a file below `<any root>\Interface\AddOns\` gets the
+    // key `Interface\AddOns\...`, and the first root to have it wins.
+    //
+    // SFile::RebuildHash (0x00423D70) clears the whole index and its built
+    // latch under the index lock, so the next FindFile rebuilds everything.
+    // The engine calls it after UnloadAddOns or the SavedVariables writers
+    // create or delete a file.
+
+    // `s_fileHash` is a VC8 stdext::hash_map<std::string, FileHashEntry>:
+    // the container at VAR_SFILE_HASH, its std::list at +4 (the `cont` of an
+    // iterator), the pointer to the list's head node at +8
+    // (VAR_SFILE_HASH_LIST_HEAD); the head's `next` is the first entry. A
+    // list node is {next@+0, prev@+4, key std::string@+8, path
+    // std::string@+0x24, type@+0x40}; a VC8 std::string keeps its text
+    // inline at +4 while its capacity (+0x18) is below 16, else a pointer
+    // to it at +4.
+    VAR_SFILE_HASH = 0x00B324D4,
+    VAR_SFILE_HASH_LIST = 0x00B324D8,
+    VAR_SFILE_HASH_LIST_HEAD = 0x00B324DC,
+    OFF_SFILE_HASH_NODE_KEY = 0x8,
+    OFF_STD_STRING_BUF = 0x4,
+    OFF_STD_STRING_CAPACITY = 0x18,
+
+    // hash_map::erase(iterator) — `__thiscall(VAR_SFILE_HASH, iterator *ret,
+    // void *cont, void *node)`, RET 0xC (the iterator {cont, node} goes by
+    // value). Fixes the node's bucket bounds, unlinks it from the list,
+    // destroys the key and path strings, frees the node and decrements the
+    // list size. The engine's range erase (0x00423CB0, which RebuildHash
+    // calls on the whole map) calls it once per node for any shorter range.
+    FUN_SFILE_HASH_ERASE = 0x004239C0,
+
+    // Blizzard::Streaming::ScanDirectoryForManifest — the index walk's
+    // per-entry callback, `bool __cdecl(const ProcessDirParms *parms)`.
+    // ProcessDirParms {pathRoot@+0, filename@+4, cookie@+8, isDir u8@+0xC};
+    // the cookie is a ScanDirCookie {unused@+0 (=1), root@+4, rootLength@+8,
+    // prefix@+0xC}. For a folder it recurses through ProcessDirFast with
+    // `prefix` set to the folder's path relative to `root` (trailing '\');
+    // for a file it inserts key `prefix + filename` (extension stripped for
+    // .bz / .MPQ) unless the key is already present. Not locked itself: every
+    // caller holds VAR_SFILE_HASH_LOCK.
+    FUN_SFILE_SCAN_DIR_CB = 0x00424280,
+    OFF_PROCESS_DIR_PARMS_FILENAME = 0x4,
+    OFF_PROCESS_DIR_PARMS_COOKIE = 0x8,
+    OFF_PROCESS_DIR_PARMS_IS_DIR = 0xC,
+    OFF_SCAN_DIR_COOKIE_PREFIX = 0xC,
+
+    // Blizzard::File::ProcessDirFast — `bool __cdecl(const char *dir,
+    // void *cookie, void *callback, bool treatSymlinksAsFiles)`. Calls
+    // `callback` once per entry of `dir` (not recursive by itself).
+    FUN_FILE_PROCESS_DIR_FAST = 0x00427660,
+
+    // Blizzard::File::IsDirectory — `bool __cdecl(const char *path)`.
+    FUN_FILE_IS_DIRECTORY = 0x004281D0,
+    // Blizzard::String::MakeBackslashPath — `void __cdecl(const char *src,
+    // char *dst, uint32_t dstSize)`: copies, turning '/' into '\'.
+    FUN_STRING_MAKE_BACKSLASH_PATH = 0x0042E400,
+    // Blizzard::String::ForceTrailingSeparator — `void __cdecl(char *buf,
+    // uint32_t size, char sep)`: appends `sep` unless the string ends in one.
+    FUN_STRING_FORCE_TRAILING_SEPARATOR = 0x0042E4B0,
+
+    // Index state. `s_fileHashBuilt` (u8, set by BuildFileSystemHash, cleared
+    // by RebuildHash); `s_fileHashLock`, a CRITICAL_SECTION every index read
+    // and write holds; `s_hashedBasePath`, the base path the last build
+    // walked; the "." the build falls back to; `s_dataPath` ("Data\", the
+    // second root is base root + this) and `s_dataPath2` (the locale data
+    // path, walked as given when non-empty).
+    VAR_SFILE_HASH_BUILT = 0x00B324A4,
+    VAR_SFILE_HASH_LOCK = 0x00B324BC,
+    VAR_SFILE_HASHED_BASE_PATH = 0x00B32048,
+    VAR_SFILE_CURRENT_DIR = 0x009E39C8,
+    VAR_SFILE_DATA_PATH = 0x00B32258,
+    VAR_SFILE_DATA_PATH2 = 0x00B32150,
 
     // --- BAG_UPDATE_DELAYED (src/bag/UpdateDelayed.cpp) ---
     //

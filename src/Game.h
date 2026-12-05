@@ -269,6 +269,22 @@ struct GlueModuleAutoRegister {
 
 void RunGlueModuleRegistrations();
 
+// Per-glue-entry callbacks. Unlike `GlueModuleAutoRegister` (once per
+// process), these fire on EVERY glue entry the `CGlueMgr::Resume` hook sees:
+// each return to the login or character-select screen (logout, disconnect)
+// and each glue UI reload. The LichLoader front-end installs that hook during
+// the first glue entry, so it misses that one; nothing has logged in by then.
+// Use for state that must track the disk or the session at each glue visit.
+// Declare a file-scope `static const Game::GlueEntryAutoRegister _e{&OnGlueEntry};`.
+struct GlueEntryAutoRegister {
+    using Fn = void (*)();
+    explicit GlueEntryAutoRegister(Fn fn);
+    Fn fn;
+    GlueEntryAutoRegister *next;
+};
+
+void RunGlueEntryCallbacks();
+
 // A loader-provided detour installer. The core records its feature hooks via
 // HookAutoRegister and its lifecycle hooks via InstallCoreHooks, then installs
 // both through this interface — so no core translation unit references a specific

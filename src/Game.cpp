@@ -147,6 +147,7 @@ void RegisterIntegerEnum(const char *parent, const char *sub,
 namespace {
 ModuleAutoRegister *g_moduleHead = nullptr;
 GlueModuleAutoRegister *g_glueHead = nullptr;
+GlueEntryAutoRegister *g_glueEntryHead = nullptr;
 HookAutoRegister *g_hookHead = nullptr;
 ReloadAutoRegister *g_reloadHead = nullptr;
 } // namespace
@@ -176,6 +177,15 @@ void RunGlueModuleRegistrations() {
         return;
     done = true;
     for (auto *node = g_glueHead; node != nullptr; node = node->next)
+        node->fn();
+}
+
+GlueEntryAutoRegister::GlueEntryAutoRegister(Fn f) : fn(f), next(g_glueEntryHead) {
+    g_glueEntryHead = this;
+}
+
+void RunGlueEntryCallbacks() {
+    for (auto *node = g_glueEntryHead; node != nullptr; node = node->next)
         node->fn();
 }
 

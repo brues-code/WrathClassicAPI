@@ -39,12 +39,13 @@ UIBindingsInit_t UIBindingsInit_o = nullptr;
 using FrameScriptShutdown_t = void(__cdecl *)();
 FrameScriptShutdown_t FrameScriptShutdown_o = nullptr;
 
-// `CGlueMgr::Initialize()` — see `Offsets::FUN_CGLUEMGR_INITIALIZE`. Hooked POST
-// as the login-screen (glue) registration signal: the console registry is up and
-// glue is ready, so this fires `RunGlueModuleRegistrations()` (console commands).
-// Latched inside that call, so re-firing on each return to the login screen is a
-// no-op — and so it coexists with the LichLoader front-end's explicit
-// `Load`-time call (whichever runs first wins; the other no-ops).
+// `CGlueMgr::Resume()` — see `Offsets::FUN_CGLUEMGR_INITIALIZE`. Hooked POST
+// as the login-screen (glue) signal: the console registry is up and glue is
+// ready, so this fires `RunGlueModuleRegistrations()` (console commands) —
+// latched inside that call, so re-firing on each return to the login screen is
+// a no-op, and it coexists with the LichLoader front-end's explicit `Load`-time
+// call (whichever runs first wins; the other no-ops) — then
+// `RunGlueEntryCallbacks()`, unlatched, on every glue entry.
 using GlueMgrInit_t = void(__cdecl *)();
 GlueMgrInit_t GlueMgrInit_o = nullptr;
 
@@ -93,6 +94,8 @@ void __cdecl GlueMgrInit_h() {
     // LichCore calls our Load export). Fire the login-screen registration chain;
     // it self-latches, so this is a no-op after the first glue init.
     RunGlueModuleRegistrations();
+    // Then the per-entry callbacks, every time.
+    RunGlueEntryCallbacks();
 }
 
 } // namespace
