@@ -36,19 +36,24 @@ LE_ITEM_QUALITY_HEIRLOOM  = 7;
 --
 -- Inventory
 --
+-- The quality and faction colors are the C_UIColor globals Color.lua creates,
+-- which is why Color.lua loads first.
 BAG_ITEM_QUALITY_COLORS = {
-	[LE_ITEM_QUALITY_COMMON] = {r=0.65882,g=0.65882,b=0.65882},
-	[LE_ITEM_QUALITY_UNCOMMON] = {r=0.08235, g=0.70196, b=0},
-	[LE_ITEM_QUALITY_RARE] = {r=0, g=0.56863, b=0.94902},
-	[LE_ITEM_QUALITY_EPIC] = {r=0.78431, g=0.27059, b=0.98039},
-	[LE_ITEM_QUALITY_LEGENDARY] = {r=1, g=0.50196, b=0},
-	[LE_ITEM_QUALITY_ARTIFACT] = {r=0.90196, g=0.8, b=0.50196},
-	[LE_ITEM_QUALITY_HEIRLOOM] = {r=0, g=0.8, b=1},
+	[LE_ITEM_QUALITY_COMMON] = COMMON_GRAY_COLOR,
+	[LE_ITEM_QUALITY_UNCOMMON] = UNCOMMON_GREEN_COLOR,
+	[LE_ITEM_QUALITY_RARE] = RARE_BLUE_COLOR,
+	[LE_ITEM_QUALITY_EPIC] = EPIC_PURPLE_COLOR,
+	[LE_ITEM_QUALITY_LEGENDARY] = LEGENDARY_ORANGE_COLOR,
+	[LE_ITEM_QUALITY_ARTIFACT] = ARTIFACT_GOLD_COLOR,
+	[LE_ITEM_QUALITY_HEIRLOOM] = HEIRLOOM_BLUE_COLOR,
 };
 
 -- faction
 PLAYER_FACTION_GROUP = { [0] = "Horde", [1] = "Alliance", Horde = 0, Alliance = 1 };
-PLAYER_FACTION_COLORS = { [0] = CreateColor(0.90, 0.05, 0.07), [1] = CreateColor(0.29, 0.33, 0.91) };
+PLAYER_FACTION_COLORS = {
+	[0] = PLAYER_FACTION_COLOR_HORDE,
+	[1] = PLAYER_FACTION_COLOR_ALLIANCE,
+};
 
 -- Quest / project flavor identifier. Wrath Classic's project id is the
 -- closest match for 3.3.5a private servers.
