@@ -456,17 +456,17 @@ void PushObject(void *L, void *object) {
                        At<int32_t>(object, Offsets::OFF_SCRIPTOBJECT_LUA_REF));
 }
 
-// texture:SetMask(path) sets a mask spanning the texture itself;
-// SetMask(nil) / SetMask("") clears it.
+// texture:SetMask(file) sets a mask spanning the texture itself;
+// SetMask("") clears it. A missing or non-string file raises the usage error.
 int __cdecl Script_SetMask(void *L) {
     void *region = TextureAt(L, 1);
     if (region == nullptr)
         return 0;
-    const char *path = Game::Lua::Type(L, 2) == Game::Lua::TYPE_STRING
-                           ? Game::Lua::ToString(L, 2)
-                           : nullptr;
+    if (Game::Lua::Type(L, 2) != Game::Lua::TYPE_STRING)
+        return Game::Lua::ArgError(L, 2, "Usage: self:SetMask(file)");
+    const char *path = Game::Lua::ToString(L, 2);
     auto it = g_pathMasks.find(region);
-    if (path == nullptr || path[0] == '\0') {
+    if (path[0] == '\0') {
         if (it != g_pathMasks.end()) {
             ReleaseHandle(it->second.handle);
             g_pathMasks.erase(it);
@@ -492,8 +492,12 @@ int __cdecl Script_SetMask(void *L) {
 // add further masks; adding the same mask twice is a no-op.
 int __cdecl Script_AddMaskTexture(void *L) {
     void *base = TextureAt(L, 1);
+    if (base == nullptr)
+        return 0;
     void *mask = TextureAt(L, 2);
-    if (base == nullptr || mask == nullptr || base == mask)
+    if (mask == nullptr)
+        return Game::Lua::ArgError(L, 2, "Usage: self:AddMaskTexture(mask)");
+    if (base == mask)
         return 0;
     auto &v = g_baseMasks[base];
     if (std::find(v.begin(), v.end(), mask) == v.end())
@@ -501,19 +505,17 @@ int __cdecl Script_AddMaskTexture(void *L) {
     return 0;
 }
 
-// texture:RemoveMaskTexture([mask]) — drop the given mask, or all if omitted.
+// texture:RemoveMaskTexture(mask) — drop the given mask.
 int __cdecl Script_RemoveMaskTexture(void *L) {
     void *base = TextureAt(L, 1);
     if (base == nullptr)
         return 0;
+    void *mask = TextureAt(L, 2);
+    if (mask == nullptr)
+        return Game::Lua::ArgError(L, 2, "Usage: self:RemoveMaskTexture(mask)");
     auto it = g_baseMasks.find(base);
     if (it == g_baseMasks.end())
         return 0;
-    void *mask = TextureAt(L, 2);
-    if (mask == nullptr) {
-        g_baseMasks.erase(it);
-        return 0;
-    }
     auto &v = it->second;
     v.erase(std::remove(v.begin(), v.end(), mask), v.end());
     if (v.empty())

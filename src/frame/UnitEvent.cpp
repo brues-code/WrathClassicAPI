@@ -22,25 +22,23 @@
 //     through FrameScript_Object::RegisterScriptEvent, the same call
 //     Frame:RegisterEvent makes, so mid-dispatch registration is queued the
 //     engine's way.
-//   - The filter is stored here, keyed by (frame, event object), and dropped
-//     where the engine drops the frame from the event: a co-hook on
-//     FrameScript_Object::UnregisterScriptEvent, which both UnregisterEvent and
-//     UnregisterAllEvents funnel through.
+//   - The filter is stored here, keyed by (frame, event object). It is dropped
+//     where the engine registers the frame for the event again or drops it: a
+//     co-hook on FrameScript_Object::RegisterScriptEvent (Frame:RegisterEvent)
+//     and one on FrameScript_Object::UnregisterScriptEvent, which both
+//     UnregisterEvent and UnregisterAllEvents funnel through.
 //   - The check is one gate on the per-listener OnEvent run. The dispatcher
 //     calls FrameScript_Execute(ref, frame, argCount, taint, event) once per
 //     listener with (event, arg1, …) on top of the Lua stack. When the frame
 //     has a filter for that event and arg1 matches none of its units, we pop
 //     the args (Execute's own contract) and skip the handler.
 //
-// Semantics mirror Blizzard's 5.4.8 implementation, where the filter lives on
-// the listener node and the node's kind is fixed when it is created:
-// RegisterEvent on a filtered registration leaves the filter; RegisterUnitEvent
-// on a plain registration stays plain; RegisterUnitEvent on a filtered
-// registration replaces the units; RegisterUnitEvent with no usable unit is a
-// plain RegisterEvent. Switching kinds takes UnregisterEvent first.
+// The last registration wins, as in 3.80: RegisterEvent drops a filter,
+// RegisterUnitEvent sets one (or, with no unit, drops it). RegisterUnitEvent
+// returns false when the frame already had that exact registration.
 //
-// Every string argument past the event name is taken as a unit (5.4.8 reads
-// two, retail documents up to four), compared case-insensitively.
+// Up to four units are read, stopping at the first argument that is not a
+// string; they are kept lower-cased and compared case-insensitively.
 //
 // Filter rule: the filter applies only when the event's first argument is a
 // string (every UNIT_* event fires with the unit token as arg1). Any other
@@ -74,6 +72,7 @@ using IsA_t = bool(__fastcall *)(void *object, void *edx, int type);
 using Execute_t = void(__cdecl *)(int luaRef, void *object, int argCount, const char *taint,
                                   void *event);
 
+RegisterScriptEvent_t g_registerOriginal = nullptr;
 UnregisterScriptEvent_t g_unregisterOriginal = nullptr;
 Execute_t g_executeOriginal = nullptr;
 
@@ -168,7 +167,9 @@ void EraseFilter(const void *frame, const void *event) {
 
 // ---- Lua methods --------------------------------------------------------------
 
-// `frame:RegisterUnitEvent(event, ...units)` → registered.
+constexpr int kMaxUnits = 4;
+
+// `frame:RegisterUnitEvent(event, ...units)` → changed.
 int __cdecl Script_RegisterUnitEvent(void *L) {
     void *frame = FrameAt(L);
     if (!Game::Lua::IsString(L, 2)) {
@@ -177,37 +178,43 @@ int __cdecl Script_RegisterUnitEvent(void *L) {
     }
     const char *eventName = Game::Lua::ToString(L, 2);
     const void *event = FindEvent(eventName);
-    const bool wasRegistered = event != nullptr && IsRegistered(event, frame);
+    if (event == nullptr) {
+        Game::Lua::PushBool(L, false);
+        return 1;
+    }
+
+    // Only real strings count as units (a number is not coerced).
+    std::vector<std::string> units;
+    const int top = Game::Lua::GetTop(L);
+    for (int idx = 3; idx <= top && static_cast<int>(units.size()) < kMaxUnits; ++idx) {
+        if (Game::Lua::Type(L, idx) != Game::Lua::TYPE_STRING)
+            break;
+        std::string unit = Game::Lua::ToString(L, idx);
+        if (unit.empty())
+            continue;
+        for (char &c : unit)
+            if (c >= 'A' && c <= 'Z')
+                c = static_cast<char>(c - 'A' + 'a');
+        units.push_back(std::move(unit));
+    }
+
+    const bool wasRegistered = IsRegistered(event, frame);
+    const Filter *old = wasRegistered ? FindFilter(frame, event) : nullptr;
+    const bool unchanged = wasRegistered && (old == nullptr ? units.empty() : old->units == units);
+
+    // The register co-hook drops any filter; the new one goes on after it.
     const bool registered =
         reinterpret_cast<RegisterScriptEvent_t>(Offsets::FUN_SCRIPTOBJECT_REGISTER_EVENT)(
             frame, nullptr, eventName) != 0;
+    if (registered && !units.empty())
+        g_filters[frame].push_back(Filter{event, std::move(units)});
 
-    // Like 5.4.8, only real strings count as units (a number is not coerced).
-    std::vector<std::string> units;
-    const int top = Game::Lua::GetTop(L);
-    for (int idx = 3; idx <= top; ++idx) {
-        if (Game::Lua::Type(L, idx) != Game::Lua::TYPE_STRING)
-            continue;
-        const char *s = Game::Lua::ToString(L, idx);
-        if (*s != '\0')
-            units.emplace_back(s);
-    }
-
-    // 5.4.8 node semantics (see the header). No usable unit → this was a plain
-    // RegisterEvent and an existing filter is left alone.
-    if (registered && !units.empty()) {
-        if (Filter *f = FindFilter(frame, event))
-            f->units = std::move(units);
-        else if (!wasRegistered)
-            g_filters[frame].push_back(Filter{event, std::move(units)});
-    }
-
-    Game::Lua::PushBool(L, registered);
+    Game::Lua::PushBool(L, registered && !unchanged);
     return 1;
 }
 
-// `frame:IsEventRegistered(event)` → registered [, unit…], units in
-// registration order.
+// `frame:IsEventRegistered(event)` → registered, unit… (units in registration
+// order), or registered, nil without a unit filter.
 int __cdecl Script_IsEventRegistered(void *L) {
     void *frame = FrameAt(L);
     if (!Game::Lua::IsString(L, 2)) {
@@ -218,8 +225,10 @@ int __cdecl Script_IsEventRegistered(void *L) {
     const bool registered = event != nullptr && IsRegistered(event, frame);
     Game::Lua::PushBool(L, registered);
     const Filter *f = registered ? FindFilter(frame, event) : nullptr;
-    if (f == nullptr || Game::Lua::CheckStack(L, static_cast<int>(f->units.size())) == 0)
-        return 1;
+    if (f == nullptr || Game::Lua::CheckStack(L, static_cast<int>(f->units.size())) == 0) {
+        Game::Lua::PushNil(L);
+        return 2;
+    }
     for (const std::string &u : f->units)
         Game::Lua::PushString(L, u.c_str());
     return 1 + static_cast<int>(f->units.size());
@@ -252,7 +261,15 @@ void __cdecl Execute_h(int luaRef, void *object, int argCount, const char *taint
     g_executeOriginal(luaRef, object, argCount, taint, event);
 }
 
-// ---- unregister co-hook (the filter dies with the registration) -----------------
+// ---- register / unregister co-hooks (each drops the filter) ---------------------
+
+int __fastcall RegisterScriptEvent_h(void *object, void *edx, const char *name) {
+    if (!g_filters.empty()) {
+        if (const void *event = FindEvent(name))
+            EraseFilter(object, event);
+    }
+    return g_registerOriginal(object, edx, name);
+}
 
 void __fastcall UnregisterScriptEvent_h(void *object, void *edx, const char *name) {
     if (!g_filters.empty()) {
@@ -281,6 +298,9 @@ const Game::ReloadAutoRegister _reloadReg{&PrepareForReload};
 const Game::HookAutoRegister _executeHook{
     Offsets::FUN_FRAMESCRIPT_EXECUTE, reinterpret_cast<void *>(&Execute_h),
     reinterpret_cast<void **>(&g_executeOriginal)};
+const Game::HookAutoRegister _registerHook{
+    Offsets::FUN_SCRIPTOBJECT_REGISTER_EVENT, reinterpret_cast<void *>(&RegisterScriptEvent_h),
+    reinterpret_cast<void **>(&g_registerOriginal)};
 const Game::HookAutoRegister _unregisterHook{
     Offsets::FUN_SCRIPTOBJECT_UNREGISTER_EVENT, reinterpret_cast<void *>(&UnregisterScriptEvent_h),
     reinterpret_cast<void **>(&g_unregisterOriginal)};

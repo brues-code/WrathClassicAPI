@@ -41,3 +41,4 @@ FrameXML\ModelScene\ModelSceneMixin.lua
 FrameXML\ModelScene\ModelSceneMixin.xml
 FrameXML\ModelScene\ModelSceneActorMixin.lua
 FrameXML\ModelScene\ModelSceneActorMixin.xml
+FrameXML\CooldownCountdown.lua

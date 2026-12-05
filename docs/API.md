@@ -198,10 +198,10 @@ Conventions:
 - [Textures](#textures)
   - [`Frame:CreateMaskTexture([name[, layer[, inherits]]])`](#framecreatemasktexturename-layer-inherits)
   - [`Texture:AddMaskTexture(mask)`](#textureaddmasktexturemask)
-  - [`Texture:RemoveMaskTexture([mask])`](#textureremovemasktexturemask)
+  - [`Texture:RemoveMaskTexture(mask)`](#textureremovemasktexturemask)
   - [`Texture:GetNumMaskTextures()`](#texturegetnummasktextures)
   - [`Texture:GetMaskTexture(index)`](#texturegetmasktextureindex)
-  - [`Texture:SetMask(path)`](#texturesetmaskpath)
+  - [`Texture:SetMask(file)`](#texturesetmaskfile)
   - [`Texture:SetDesaturation(amount)` / `Texture:GetDesaturation()`](#texturesetdesaturationamount--texturegetdesaturation)
 - [Time](#time)
   - [`GetServerTime()`](#getservertime)
@@ -656,11 +656,11 @@ getters return are in milliseconds.
 
 A `Cooldown` has every `Frame` method. The flag setters read `true`,
 `false`, numbers, and the strings XML uses (`"true"`, `"1"`). Called with
-no argument, they turn the flag on.
+no argument, they turn the flag off. `SetPaused` needs its argument.
 
 | Method | Description |
 |---|---|
-| `SetCooldown(start, duration [, modRate])` | Starts a cooldown of `duration` seconds at `start`, and shows the frame. `modRate` (default `1`) scales the end flash and `GetCooldownDisplayDuration`. The sweep still ends at `start + duration`. |
+| `SetCooldown(start, duration [, modRate])` | Starts a cooldown of `duration` seconds at `start`, and shows the frame. `modRate` (default `1`) scales the end flash and `GetCooldownDisplayDuration`. The sweep still ends at `start + duration`. A `modRate` that is not more than `0` counts as `1`. Calling it again with the cooldown the shown frame already runs does nothing. |
 | `SetCooldownDuration(duration [, modRate])` | Starts a cooldown now. |
 | `SetCooldownFromExpirationTime(expirationTime, duration [, modRate])` | Starts a cooldown that ends at `expirationTime`. |
 | `Clear()` | Ends the cooldown and hides the frame, without the flash or `OnCooldownDone`. |
@@ -696,15 +696,22 @@ reverse one, which stays covered.
 
 ### Countdown numbers
 
-Countdown numbers show on every `Cooldown` while the `countdownForCooldowns`
-CVar is `1`. It is `0` by default:
+A frame shows numbers while its sweep runs, unless it hides them or its
+cooldown is not longer than its minimum duration.
+
+The action bars follow the `countdownForCooldowns` CVar. It is `0` by
+default, which hides their numbers:
 
 ```lua
-SetCVar("countdownForCooldowns", "1")
+SetCVar("countdownForCooldowns", "1")   -- numbers on the action bars
 ```
 
-A frame shows numbers while its sweep runs, unless it hides them or its
-cooldown is not longer than its minimum duration. The time left is
+`ActionButton_UpdateCooldownNumberHidden(button)` applies the CVar to a
+button's cooldown. The stock action buttons call it whenever their cooldown
+updates, and again when `SetCVar` changes the CVar. The target, focus and
+target-of-target aura icons and the death knight runes hide their numbers.
+Every other `Cooldown`, an addon's included, shows them unless it hides
+them. The time left is
 rounded up: `57`, `1:56`, `3m`, `2h`, `2d`, and `4.3` under the
 milliseconds threshold. The font string is `Fonts\FRIZQT__.TTF` at size
 16 with an outline, centred on the frame. Change it with the font string's
@@ -917,11 +924,13 @@ d:GetElapsedPercent()      -- 0 to 1
 `modifier` is an `Enum.DurationTimeModifier`: `RealTime` (`0`, the
 default) or `BaseTime` (`1`). The mod rate changes only `BaseTime`
 answers: in base time the length is the real length divided by the mod
-rate, from the same start. So at 1 second into a 4 second span with a
-mod rate of `2`, the base time length is 2 seconds and 1 second is left.
+rate. A span set with `SetTimeFromStart` keeps its start, so at 1 second
+into a 4 second span with a mod rate of `2`, the base time length is 2
+seconds and 1 second is left. A span set with `SetTimeFromEnd` keeps its
+end, and its base time start moves later.
 
 A wrong argument raises an error that shows the method's usage. A mod
-rate must be more than `0`. `tostring(duration)` gives
+rate that is not more than `0` counts as `1`. `tostring(duration)` gives
 `"LuaDurationObject: <address>"`, and `getmetatable(duration)` is `false`.
 
 `StatusBar:SetTimerDuration` takes a duration object; see
@@ -1054,8 +1063,9 @@ every stock event plus any custom event WrathClassicAPI has appended.
 ### `Frame:RegisterUnitEvent(event, unit1 [, unit2, ...])`
 
 Registers the frame for `event`, but only delivers it when the event's
-first argument is one of the given unit tokens. Returns `true` if the
-event exists and the frame is now registered.
+first argument is one of the given unit tokens. Returns `true` when the
+registration changed, and `false` when the frame already had this exact
+registration or the event does not exist.
 
 ```lua
 local f = CreateFrame("Frame")
@@ -1065,28 +1075,28 @@ f:SetScript("OnEvent", function(self, event, unit)
 end)
 ```
 
-- Unit tokens compare case-insensitively. Non-string arguments are
-  ignored; with no unit at all, this is a plain `RegisterEvent`.
+- Up to four units are read. Reading stops at the first argument that
+  is not a string. With no unit, this is a plain `RegisterEvent`.
+- Unit tokens compare case-insensitively.
 - Events whose first argument isn't a string are delivered unfiltered.
-- On a frame already registered with `RegisterUnitEvent`, the new units
-  replace the old ones.
-- On a frame already registered with `RegisterEvent`, the registration
-  stays unfiltered. Call `UnregisterEvent` first to switch.
-- `RegisterEvent` on a unit-filtered registration keeps the filter.
+- The last registration wins. `RegisterUnitEvent` replaces the units of
+  an earlier registration, or adds them to an unfiltered one.
+  `RegisterEvent` removes the units, so the frame gets the event for
+  every unit.
 - `UnregisterEvent` and `UnregisterAllEvents` remove the filter.
 
 ### `Frame:IsEventRegistered(event)`
 
 Returns `true` if the frame is registered for `event`, else `false`.
-For a `RegisterUnitEvent` registration, the units follow, in the order
-they were given.
+For a `RegisterUnitEvent` registration, the units follow, in lower case
+and in the order they were given. Otherwise the second return is `nil`.
 
 ```lua
 f:RegisterUnitEvent("UNIT_HEALTH", "player", "target")
 f:IsEventRegistered("UNIT_HEALTH")  -- true, "player", "target"
 f:RegisterEvent("PLAYER_LOGIN")
-f:IsEventRegistered("PLAYER_LOGIN") -- true
-f:IsEventRegistered("UNIT_MANA")    -- false
+f:IsEventRegistered("PLAYER_LOGIN") -- true, nil
+f:IsEventRegistered("UNIT_MANA")    -- false, nil
 ```
 
 ### `GET_ITEM_INFO_RECEIVED` event
@@ -3061,8 +3071,8 @@ CanDualWield()   -- true on a rogue; false on a mage
 
 | Method | Description |
 |---|---|
-| `SetReverseFill(isReverseFill)` / `GetReverseFill()` | Fills the bar from the right, or from the top when it is vertical. Default `false`. |
-| `SetFillStyle(fillStyle)` / `GetFillStyle()` | How the bar fills as its value grows: an `Enum.StatusBarFillStyle` value, or one of the names `"STANDARD"`, `"STANDARD_NO_RANGE_FILL"`, `"CENTER"` and `"REVERSE"`. Default `Standard`. |
+| `SetReverseFill(isReverseFill)` / `GetReverseFill()` | Fills the bar from the right, or from the top when it is vertical. The same setting as the fill style: `SetReverseFill(true)` sets `Reverse` and `SetReverseFill(false)` sets `Standard`; `GetReverseFill()` is `true` while the style is `Reverse`. Default `false`. |
+| `SetFillStyle(fillStyle)` / `GetFillStyle()` | How the bar fills as its value grows: an `Enum.StatusBarFillStyle` value, or its name (`"Standard"`, `"StandardNoRangeFill"`, `"Center"`, `"Reverse"`; any case). Default `Standard`. |
 | `SetColorFill(r, g, b [, a])` | Fills the bar texture with a solid colour. A bar with no texture gets one. |
 | `SetStatusBarDesaturation(desaturation)` / `GetStatusBarDesaturation()` | How much colour the bar texture loses, from `0` (full colour) to `1` (grey): [`SetDesaturation`](#texturesetdesaturationamount--texturegetdesaturation) on the bar texture. A new bar image starts with full colour. |
 | `SetStatusBarDesaturated(desaturated)` / `IsStatusBarDesaturated()` | Sets the desaturation to `1` or `0`. `IsStatusBarDesaturated` returns `true` while it is more than `0`. |
@@ -3094,6 +3104,7 @@ bar:SetValue(40)
 ```
 
 XML attributes: `reverseFill` and `fillStyle` (one of the names above).
+When an element has both, `fillStyle` wins.
 
 ```xml
 <StatusBar name="MyBar" reverseFill="true" minValue="0" maxValue="100">
@@ -3116,8 +3127,8 @@ to its new place over a few tenths of a second instead of jumping there.
 | `SetToTargetValue()` | Ends the ease and shows the value at once. |
 
 `Enum.StatusBarInterpolation`: `Immediate` (`0`, the default) and
-`ExponentialEaseOut` (`1`). Any other `interpolation` value is treated as
-`Immediate`. A `SetValue` or `SetMinMaxValues` without `ExponentialEaseOut`
+`ExponentialEaseOut` (`1`). Any other value, except `nil`, raises the
+usage error. A `SetValue` or `SetMinMaxValues` without `ExponentialEaseOut`
 ends an ease. A hidden bar holds its ease until it is shown again.
 
 ```lua
@@ -3365,10 +3376,10 @@ be any Texture; one from `CreateMaskTexture` is hidden so only its
 shape is used. One mask can clip many textures, including textures on
 other frames.
 
-### `Texture:RemoveMaskTexture([mask])`
+### `Texture:RemoveMaskTexture(mask)`
 
-Removes `mask` from the texture. With no argument, removes all masks
-added with `AddMaskTexture`.
+Removes `mask` from the texture. A missing `mask`, or one that is not a
+texture, raises the usage error, as it does for `AddMaskTexture`.
 
 ### `Texture:GetNumMaskTextures()`
 
@@ -3378,10 +3389,11 @@ Returns the number of masks added with `AddMaskTexture`.
 
 Returns the `index`-th mask (in the order they were added), or `nil`.
 
-### `Texture:SetMask(path)`
+### `Texture:SetMask(file)`
 
-Clips the texture to the image at `path`, stretched over the
-texture's own rectangle. `SetMask(nil)` or `SetMask("")` removes it.
+Clips the texture to the image at `file`, stretched over the
+texture's own rectangle. `SetMask("")` removes it. A missing or
+non-string `file` raises the usage error.
 An image that can't be loaded leaves the current mask unchanged. This
 mask counts toward the 7-mask limit and applies together with any
 `AddMaskTexture` masks.
@@ -3404,8 +3416,9 @@ icon:GetDesaturation()      -- 0.5
 `SetDesaturated(true)` is the same as `SetDesaturation(1)`, and
 `SetDesaturated(false)` is the same as `SetDesaturation(0)`. All of these
 change the same setting, so `SetDesaturated(false)` also clears a partial
-amount. `IsDesaturated()` returns `1` while the amount is more than `0`,
-and `nil` at `0`.
+amount. `SetDesaturated()` with no argument is `SetDesaturated(false)`.
+`SetDesaturated` returns `1` when the client can draw the result, else
+`nil`. `IsDesaturated()` returns `true` while the amount is more than `0`.
 
 - A new image file (`SetTexture(path)`) sets the amount back to `0`, as it
   does for `SetDesaturated`. A solid colour (`SetTexture(r, g, b)`) keeps it.

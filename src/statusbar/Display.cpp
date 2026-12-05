@@ -222,11 +222,6 @@ bool EnumArg(void *L, int idx, int max, int dflt, int &out) {
     return true;
 }
 
-int InterpolationArg(void *L, int index) {
-    return Lua::Type(L, index) == Lua::TYPE_NUMBER && Lua::ToNumber(L, index) == INTERPOLATION_EXPONENTIAL_EASE_OUT
-               ? INTERPOLATION_EXPONENTIAL_EASE_OUT
-               : INTERPOLATION_IMMEDIATE;
-}
 
 // Script_SetValue (0x00971540): the bar's SetValue virtual, which the health
 // bar overrides.
@@ -234,15 +229,17 @@ int __cdecl Script_SetValue(void *L) {
     void *bar = Self(L);
     if (bar == nullptr)
         return 0;
-    if (!Lua::IsNumber(L, 2)) {
-        Lua::Error(L, "Usage: %s:SetValue(value)", FrameName(bar));
+    int interpolation = INTERPOLATION_IMMEDIATE;
+    if (!Lua::IsNumber(L, 2) ||
+        !EnumArg(L, 3, INTERPOLATION_EXPONENTIAL_EASE_OUT, INTERPOLATION_IMMEDIATE, interpolation)) {
+        Lua::Error(L, "Usage: %s:SetValue(value [, interpolation])", FrameName(bar));
         return 0;
     }
     const float from = Drawn(bar);
     using SetValue_t = void(__fastcall *)(void *bar, void *, float value);
     reinterpret_cast<SetValue_t>(At<const void *const *>(bar, 0)[Offsets::VTBL_STATUSBAR_SET_VALUE / 4])(
         bar, nullptr, static_cast<float>(Lua::ToNumber(L, 2)));
-    SetEase(bar, InterpolationArg(L, 3), from);
+    SetEase(bar, interpolation, from);
     return 0;
 }
 
@@ -251,8 +248,10 @@ int __cdecl Script_SetMinMaxValues(void *L) {
     void *bar = Self(L);
     if (bar == nullptr)
         return 0;
-    if (!Lua::IsNumber(L, 2) || !Lua::IsNumber(L, 3)) {
-        Lua::Error(L, "Usage: %s:SetMinMaxValues(min, max)", FrameName(bar));
+    int interpolation = INTERPOLATION_IMMEDIATE;
+    if (!Lua::IsNumber(L, 2) || !Lua::IsNumber(L, 3) ||
+        !EnumArg(L, 4, INTERPOLATION_EXPONENTIAL_EASE_OUT, INTERPOLATION_IMMEDIATE, interpolation)) {
+        Lua::Error(L, "Usage: %s:SetMinMaxValues(minValue, maxValue [, interpolation])", FrameName(bar));
         return 0;
     }
     const float min = static_cast<float>(Lua::ToNumber(L, 2));
@@ -269,7 +268,7 @@ int __cdecl Script_SetMinMaxValues(void *L) {
     reinterpret_cast<void(__fastcall *)(void *, void *, float, float)>(Offsets::FUN_STATUSBAR_SET_MIN_MAX_VALUES)(
         bar, nullptr, min, max);
     ClearTimer(bar);
-    SetEase(bar, InterpolationArg(L, 4), from);
+    SetEase(bar, interpolation, from);
     return 0;
 }
 

@@ -57,8 +57,13 @@
 //
 // The countdown numbers are a font string each Cooldown makes for itself at
 // creation (one of its regions, destroyed with it), shown while the sweep
-// runs when the countdownForCooldowns CVar is on, the frame does not hide
-// them, and the cooldown is longer than its minimum.
+// runs when the frame does not hide them and the cooldown is longer than its
+// minimum. The countdownForCooldowns CVar is registered here, but only the
+// action-bar Lua reads it, as retail's does.
+//
+// SetCooldown with the timer the frame already runs does nothing, so a
+// refresh mid-flash neither restarts the flash nor runs OnCooldownDone
+// again; a modRate that is not positive (or NaN) counts as 1.
 
 #include "Game.h"
 #include "Offsets.h"
@@ -379,9 +384,6 @@ void SetSlotTexture(void *frame, TextureSlot slot, const char *file, const uint3
 
 // ---- the countdown numbers ----------------------------------------------------------
 
-// Retail's switch for the numbers on every Cooldown (CVar *), off by default.
-uint8_t *g_countdownCVar = nullptr;
-
 // Screen units (what Lua's SetFont and SetPoint take) to DDC.
 float ToDdc(float units) {
     return units / (At<float>(reinterpret_cast<void *>(Offsets::VAR_ASPECT_COMPENSATION), 0) * 1024.0f) *
@@ -460,8 +462,7 @@ void UpdateCountdown(void *frame) {
     const uint32_t duration = Duration(frame);
     const uint32_t elapsed = Elapsed(frame);
     const bool shown = !f.hideCountdownNumbers && !Flashing(frame) && !f.done && duration > f.minCountdownDuration &&
-                       elapsed < duration && g_countdownCVar != nullptr &&
-                       At<int32_t>(g_countdownCVar, Offsets::OFF_CVAR_INT_VALUE) != 0;
+                       elapsed < duration;
     char numbers[16] = "";
     const char *text = numbers;
     void *L = nullptr;
@@ -494,6 +495,11 @@ void UpdateCountdown(void *frame) {
 // update.
 void SetCooldown(void *frame, uint32_t start, uint32_t duration, float modRate) {
     Fields &f = F(frame);
+    if (!(modRate >= 2.4e-7f))
+        modRate = 1.0f;
+    if (StartTime(frame) == start && Duration(frame) == duration && f.modRate == modRate && !f.done &&
+        At<uint32_t>(frame, Offsets::OFF_SIMPLEFRAME_IS_SHOWN) != 0)
+        return;
     const uint32_t now = NowMs();
     StartTime(frame) = start;
     Duration(frame) = duration;
@@ -777,7 +783,8 @@ const char *FrameName(void *frame) {
     return name != nullptr && *name != '\0' ? name : "<unnamed>";
 }
 
-bool Flag(void *L, int index) { return reinterpret_cast<int(__cdecl *)(void *, int, int)>(Offsets::FUN_LUA_TO_BOOL)(L, index, 1) != 0; }
+// A flag argument; a missing one is false.
+bool Flag(void *L, int index) { return reinterpret_cast<int(__cdecl *)(void *, int, int)>(Offsets::FUN_LUA_TO_BOOL)(L, index, 0) != 0; }
 
 // Seconds to ms on the GetTime() clock, as Script_SetCooldown converts them.
 uint32_t Ms(double seconds) { return static_cast<uint32_t>(static_cast<int64_t>(seconds * 1000.0)); }
@@ -871,8 +878,14 @@ int __cdecl Script_Resume(void *L) {
 }
 
 int __cdecl Script_SetPaused(void *L) {
-    if (void *frame = Self(L))
-        SetPaused(frame, Flag(L, 2));
+    void *frame = Self(L);
+    if (frame == nullptr)
+        return 0;
+    if (Game::Lua::Type(L, 2) <= Game::Lua::TYPE_NIL) {
+        Game::Lua::Error(L, "Usage: %s:SetPaused(paused)", FrameName(frame));
+        return 0;
+    }
+    SetPaused(frame, Flag(L, 2));
     return 0;
 }
 
@@ -1121,7 +1134,7 @@ void RegisterLuaFunctions() {
     // or this session before a /reload) stays.
     using Register_t = uint8_t *(__cdecl *)(const char *, const char *, uint32_t, const char *, void *, uint32_t, bool,
                                             void *, bool);
-    g_countdownCVar = reinterpret_cast<Register_t>(Offsets::FUN_CVAR_REGISTER)(
+    reinterpret_cast<Register_t>(Offsets::FUN_CVAR_REGISTER)(
         "countdownForCooldowns",
         "Whether to use number countdown instead of radial swipe for action button cooldowns or not.", 0, "0",
         nullptr, Offsets::CVAR_CATEGORY_GAME, true, nullptr, true);

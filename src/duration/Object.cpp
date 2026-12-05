@@ -28,8 +28,10 @@
 //   - SetTimeSpan with the end before the start keeps the start and a zero
 //     total. SetTimeFromEnd sets the start to end - duration.
 //   - modRate leaves every real-time answer alone. In base time the total is
-//     total / modRate from the same start: 1 s into a 4 s span at mod rate 2
-//     has 1 s left of a 2 s total.
+//     total / modRate, kept at the span's anchor as 3.80 keeps it: from the
+//     same start for SetTimeFromStart (1 s into a 4 s span at mod rate 2 has
+//     1 s left of a 2 s total), up to the same end for SetTimeFromEnd. A mod
+//     rate that is not more than 0 counts as 1.
 //   - Copy is independent of the original; Reset does not reach a copy.
 //
 // Times are GetTime() seconds on GetTime()'s clock (time/Clock), so a span
@@ -58,6 +60,7 @@ struct Span {
     double start = 0.0;
     double total = 0.0;
     double modRate = 1.0;
+    bool fromEnd = false; // SetTimeFromEnd: base time keeps the end
 };
 
 void Retain(Span *s) { ++s->refs; }
@@ -86,8 +89,14 @@ int AbsIndex(void *L, int idx) { return idx > 0 ? idx : Lua::GetTop(L) + idx + 1
 
 double Total(const Span &s, int m) { return m == MODIFIER_BASE_TIME ? s.total / s.modRate : s.total; }
 
+double Start(const Span &s, int m) {
+    return m == MODIFIER_BASE_TIME && s.fromEnd ? s.start + s.total - Total(s, m) : s.start;
+}
+
+double End(const Span &s, int m) { return Start(s, m) + Total(s, m); }
+
 double Elapsed(const Span &s, int m, double now) {
-    const double e = now - s.start;
+    const double e = now - Start(s, m);
     const double total = Total(s, m);
     return e < 0.0 ? 0.0 : (e > total ? total : e);
 }
@@ -102,10 +111,11 @@ double RemainingPct(const Span &s, int m, double now) {
     return total > 0.0 ? (total - Elapsed(s, m, now)) / total : 0.0;
 }
 
-void Set(Span &s, double start, double total, double modRate) {
+void Set(Span &s, double start, double total, double modRate, bool fromEnd = false) {
     s.start = start;
     s.total = total > 0.0 ? total : 0.0;
-    s.modRate = modRate;
+    s.modRate = modRate > 0.0 ? modRate : 1.0;
+    s.fromEnd = fromEnd;
 }
 
 // ---- arguments ------------------------------------------------------------------
@@ -129,15 +139,13 @@ bool Number(void *L, int idx, const char *usage, double &out) {
     return false;
 }
 
-// The optional mod rate at `idx`: 1 when nil, else a positive number.
+// The optional mod rate at `idx`: 1 when nil, else a number (Set makes one
+// that is not more than 0 into 1).
 bool ModRate(void *L, int idx, const char *usage, double &out) {
     out = 1.0;
     if (Lua::Type(L, idx) <= Lua::TYPE_NIL)
         return true;
-    if (Number(L, idx, usage, out) && out > 0.0)
-        return true;
-    Usage(L, idx, usage);
-    return false;
+    return Number(L, idx, usage, out);
 }
 
 // The optional DurationTimeModifier at `idx`: RealTime when nil.
@@ -168,12 +176,12 @@ template <typename Answer> int Query(void *L, const char *usage, Answer answer) 
 
 int __cdecl Script_GetStartTime(void *L) {
     return Query(L, "local startTime = self:GetStartTime([modifier])",
-                 [L](const Span &s, int, double) { Lua::PushNumber(L, s.start); });
+                 [L](const Span &s, int m, double) { Lua::PushNumber(L, Start(s, m)); });
 }
 
 int __cdecl Script_GetEndTime(void *L) {
     return Query(L, "local endTime = self:GetEndTime([modifier])",
-                 [L](const Span &s, int m, double) { Lua::PushNumber(L, s.start + Total(s, m)); });
+                 [L](const Span &s, int m, double) { Lua::PushNumber(L, End(s, m)); });
 }
 
 int __cdecl Script_GetTotalDuration(void *L) {
@@ -203,17 +211,17 @@ int __cdecl Script_GetRemainingPercent(void *L) {
 
 int __cdecl Script_HasStarted(void *L) {
     return Query(L, "local hasStarted = self:HasStarted([modifier])",
-                 [L](const Span &s, int, double now) { Lua::PushBool(L, now >= s.start); });
+                 [L](const Span &s, int m, double now) { Lua::PushBool(L, now >= Start(s, m)); });
 }
 
 int __cdecl Script_HasExpired(void *L) {
     return Query(L, "local hasExpired = self:HasExpired([modifier])",
-                 [L](const Span &s, int m, double now) { Lua::PushBool(L, now >= s.start + Total(s, m)); });
+                 [L](const Span &s, int m, double now) { Lua::PushBool(L, now >= End(s, m)); });
 }
 
 int __cdecl Script_IsActive(void *L) {
     return Query(L, "local isActive = self:IsActive([modifier])", [L](const Span &s, int m, double now) {
-        Lua::PushBool(L, now >= s.start && now < s.start + Total(s, m));
+        Lua::PushBool(L, now >= Start(s, m) && now < End(s, m));
     });
 }
 
@@ -322,7 +330,7 @@ int __cdecl Script_SetTimeFromEnd(void *L) {
         return 0;
     if (duration < 0.0)
         duration = 0.0;
-    Set(*s, end - duration, duration, modRate);
+    Set(*s, end - duration, duration, modRate, /*fromEnd=*/true);
     return 0;
 }
 
@@ -360,7 +368,7 @@ int __cdecl Script_Assign(void *L) {
         Usage(L, 2, kUsage);
         return 0;
     }
-    Set(*s, other->start, other->total, other->modRate);
+    Set(*s, other->start, other->total, other->modRate, other->fromEnd);
     return 0;
 }
 
@@ -369,7 +377,7 @@ int __cdecl Script_Copy(void *L) {
     if (s == nullptr)
         return 0;
     Span *copy = new Span;
-    Set(*copy, s->start, s->total, s->modRate);
+    Set(*copy, s->start, s->total, s->modRate, s->fromEnd);
     Push(L, copy);
     return 1;
 }

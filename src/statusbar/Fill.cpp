@@ -27,13 +27,15 @@
 // the filled part placed by the mode:
 //
 //     Standard            [0, v] from the left (bottom)
-//     Reverse / reverse   [1 - v, 1]
+//     Reverse             [1 - v, 1]
 //     Center              [(1 - v) / 2, (1 + v) / 2]
 //     StandardNoRangeFill as Standard, full for an empty range unless min
 //                         and max are both 0
 //
 // where v is the bar's GetAnimValue. A bar in the default mode runs the
-// engine's update unchanged.
+// engine's update unchanged. Reverse fill is the Reverse style, as in 3.80:
+// SetReverseFill(b) sets Reverse or Standard, and GetReverseFill asks whether
+// the style is Reverse.
 //
 // The modes live in a table by bar, for every StatusBar however it was made
 // (nameplates build theirs directly, and CGSimpleHealthBar derives from the
@@ -81,13 +83,9 @@ const Game::Lua::EnumIntegerEntry kFillStyles[] = {
     {"Reverse", STYLE_REVERSE},
 };
 
-// The names XML's `fillStyle` takes, which SetFillStyle takes too.
-const char *const kFillStyleNames[] = {"STANDARD", "STANDARD_NO_RANGE_FILL", "CENTER", "REVERSE"};
-
 struct Mode {
-    bool reverseFill = false;
     int fillStyle = STYLE_STANDARD;
-    bool IsDefault() const { return !reverseFill && fillStyle == STYLE_STANDARD; }
+    bool IsDefault() const { return fillStyle == STYLE_STANDARD; }
 };
 
 // Every bar given a mode; dropped when the bar dies.
@@ -153,7 +151,7 @@ void LayOut(void *bar, void *texture, const Mode &mode) {
     if (mode.fillStyle == STYLE_CENTER) {
         s0 = (1.0f - v) * 0.5f;
         s1 = (1.0f + v) * 0.5f;
-    } else if (mode.reverseFill || mode.fillStyle == STYLE_REVERSE) {
+    } else if (mode.fillStyle == STYLE_REVERSE) {
         s0 = 1.0f - v;
         s1 = 1.0f;
     }
@@ -197,11 +195,17 @@ const StatusBar::Lifetime::OnDestroyed _destroyed{&Forget};
 
 // ---- XML ----------------------------------------------------------------------------
 
+// The Enum.StatusBarFillStyle value named `name` ("Standard",
+// "StandardNoRangeFill", "Center", "Reverse"; any case), or -1.
 int StyleForName(const char *name) {
-    for (int i = 0; i < static_cast<int>(sizeof(kFillStyleNames) / sizeof(kFillStyleNames[0])); ++i)
-        if (_stricmp(name, kFillStyleNames[i]) == 0)
-            return i;
+    for (const Game::Lua::EnumIntegerEntry &style : kFillStyles)
+        if (_stricmp(name, style.key) == 0)
+            return style.value;
     return -1;
+}
+
+void SetStyle(void *bar, int style) {
+    Modify(bar, [style](Mode &m) { m.fillStyle = style; });
 }
 
 using LoadXML_t = void(__fastcall *)(void *layout, void *, const void *node, void *status);
@@ -209,7 +213,8 @@ LoadXML_t g_loadXML = nullptr;
 
 // The engine's loader, then `reverseFill` and `fillStyle`, each applied only
 // when present and non-empty, so a template's stays unless the element names
-// its own. An unknown fillStyle name changes nothing.
+// its own; `fillStyle` comes last, so it wins over `reverseFill`. An unknown
+// fillStyle name changes nothing.
 void __fastcall LoadXML_h(void *layout, void *, const void *node, void *status) {
     g_loadXML(layout, nullptr, node, status);
     if (node == nullptr)
@@ -217,11 +222,11 @@ void __fastcall LoadXML_h(void *layout, void *, const void *node, void *status) 
     void *bar = static_cast<uint8_t *>(layout) - Offsets::OFF_FRAME_LAYOUT;
     if (const char *v = Xml::Attr(node, "reverseFill"); v != nullptr && *v != '\0') {
         const bool reverse = reinterpret_cast<int(__cdecl *)(const char *)>(Offsets::FUN_STRING_TO_BOOL)(v) != 0;
-        Modify(bar, [reverse](Mode &m) { m.reverseFill = reverse; });
+        SetStyle(bar, reverse ? STYLE_REVERSE : STYLE_STANDARD);
     }
     if (const char *v = Xml::Attr(node, "fillStyle"); v != nullptr && *v != '\0')
         if (const int style = StyleForName(v); style >= 0)
-            Modify(bar, [style](Mode &m) { m.fillStyle = style; });
+            SetStyle(bar, style);
 }
 
 const Game::HookAutoRegister _loadXMLHook{Offsets::FUN_STATUSBAR_LOAD_XML, reinterpret_cast<void *>(&LoadXML_h),
@@ -253,8 +258,7 @@ int __cdecl Script_SetReverseFill(void *L) {
     void *bar = Self(L);
     if (bar == nullptr)
         return 0;
-    const bool reverse = Flag(L, 2);
-    Modify(bar, [reverse](Mode &m) { m.reverseFill = reverse; });
+    SetStyle(bar, Flag(L, 2) ? STYLE_REVERSE : STYLE_STANDARD);
     return 0;
 }
 
@@ -263,11 +267,11 @@ int __cdecl Script_GetReverseFill(void *L) {
     if (bar == nullptr)
         return 0;
     const Mode *mode = Find(bar);
-    Game::Lua::PushBool(L, mode != nullptr && mode->reverseFill);
+    Game::Lua::PushBool(L, mode != nullptr && mode->fillStyle == STYLE_REVERSE);
     return 1;
 }
 
-// An Enum.StatusBarFillStyle value, or one of XML's names.
+// An Enum.StatusBarFillStyle value, or its name (as XML's fillStyle takes).
 int __cdecl Script_SetFillStyle(void *L) {
     void *bar = Self(L);
     if (bar == nullptr)
@@ -284,7 +288,7 @@ int __cdecl Script_SetFillStyle(void *L) {
         Game::Lua::Error(L, "Usage: %s:SetFillStyle(fillStyle)", FrameName(bar));
         return 0;
     }
-    Modify(bar, [style](Mode &m) { m.fillStyle = style; });
+    SetStyle(bar, style);
     return 0;
 }
 

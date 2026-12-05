@@ -3481,6 +3481,9 @@ enum Offsets {
     // CSimpleFrame::Show / Hide — `int __thiscall(frame)`: m_isShown, then
     // ShowThis / HideThis, refused (0) for a protected frame in combat.
     FUN_SIMPLEFRAME_SHOW = 0x0048F660,
+    // CSimpleFrame::m_isShown — the frame's own shown flag (Show sets it to 1
+    // at 0x0048F660, Hide clears it); IsShown reads it.
+    OFF_SIMPLEFRAME_IS_SHOWN = 0xDC,
     FUN_SIMPLEFRAME_HIDE = 0x0048F620,
     // CRenderBatch::Queue — `__thiscall(batch, HTEXTURE, EGxBlend, int
     // posCount, const C3Vector *, const C2Vector *, int colorCount, const

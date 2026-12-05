@@ -256,13 +256,14 @@ int __cdecl Script_GetDesaturation(void *L) {
     return 1;
 }
 
-// Script_SetDesaturated: the flag defaults to true; 1 when the shader the flag
-// asks for exists, else nil.
+// Script_SetDesaturated, but a missing flag is false, as in 3.80; 1 when the
+// shader the flag asks for exists, else nil (the stock UI falls back to a
+// vertex colour on nil).
 int __cdecl Script_SetDesaturated(void *L) {
     void *texture = Self(L);
     if (texture == nullptr)
         return 0;
-    const bool on = reinterpret_cast<int(__cdecl *)(void *, int, int)>(Offsets::FUN_LUA_TO_BOOL)(L, 2, 1) != 0;
+    const bool on = reinterpret_cast<int(__cdecl *)(void *, int, int)>(Offsets::FUN_LUA_TO_BOOL)(L, 2, 0) != 0;
     Set(texture, on ? 1.0 : 0.0);
     if (Shader(on ? Offsets::IMAGE_MODE_DESATURATE : 0) != nullptr)
         Lua::PushNumber(L, 1.0);
@@ -271,15 +272,12 @@ int __cdecl Script_SetDesaturated(void *L) {
     return 1;
 }
 
-// 1 while any of the colour is gone, else nil.
+// True while any of the colour is gone.
 int __cdecl Script_IsDesaturated(void *L) {
     void *texture = Self(L);
     if (texture == nullptr)
         return 0;
-    if (Get(texture) > 0.0)
-        Lua::PushNumber(L, 1.0);
-    else
-        Lua::PushNil(L);
+    Lua::PushBool(L, Get(texture) > 0.0);
     return 1;
 }
 
