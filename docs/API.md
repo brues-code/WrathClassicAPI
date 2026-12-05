@@ -3568,9 +3568,14 @@ A `CalendarTime` table has these fields:
 Returns `nil` before login.
 
 Every call below that takes a `CalendarTime` needs all its fields except
-`day` as numbers. A missing field, or an argument that isn't a table,
-raises the call's usage error, for example
-`bad argument #1 to '?' (Usage: local newDate = C_DateAndTime.AdjustTimeByDays(date, days))`.
+`day` as numbers. An argument that isn't a table raises the call's usage
+error. A missing field, or one out of range, raises it with the field's
+name, for example
+`bad argument #3 to '?' (Current Field: [month], Usage: local newDate = C_DateAndTime.AdjustTimeByDays(date, days))`.
+
+A `month`, `monthDay` or `weekday` of `0`, a `year` before 2000, or a
+negative `hour` or `minute` means "not set". The calls below skip a field
+that isn't set.
 
 ### `C_DateAndTime.GetCalendarTimeFromEpoch(epoch)`
 
@@ -3585,7 +3590,9 @@ C_DateAndTime.GetCalendarTimeFromEpoch(GetServerTime() * 1000000)
 
 Returns a new `CalendarTime` that is `days` (or `minutes`) after `t`. A
 negative number goes back. Month and year changes are handled, and the
-new `weekday` is correct for the new date.
+new `weekday` is correct for the new date. `AdjustTimeByDays` keeps the
+`hour` and `minute`, even across a daylight-saving change. When the
+`year`, `month` or `monthDay` isn't set, the date doesn't move.
 
 ```lua
 local now = C_DateAndTime.GetCurrentCalendarTime()
@@ -3604,10 +3611,9 @@ C_DateAndTime.CompareCalendarTime(now, C_DateAndTime.AdjustTimeByDays(now, 1))  
 ```
 
 The fields are compared in this order: `year`, `month`, `monthDay`,
-`weekday`, `hour`, `minute`. A field is skipped when either side has it
-below its range (a `year` before 2000, a `month`, `monthDay` or `weekday`
-below `1`, a negative `hour` or `minute`). Out-of-range values are not
-corrected: `{month = 13}` is not January of the next year.
+`weekday`, `hour`, `minute`. A field that isn't set on either side is
+skipped. Values are not corrected: `{month = 13}` is not January of the
+next year.
 
 ### `C_DateAndTime.GetSecondsUntilDailyReset()`
 
