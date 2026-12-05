@@ -62,7 +62,7 @@ Per-function reference with shape, semantics, and edge cases is in
 | Talent    | `GetTalentSpellID`, `GetTalentIDByIndex` |
 | Textures  | `Frame:CreateMaskTexture`, `Texture:AddMaskTexture`, `Texture:RemoveMaskTexture`, `Texture:GetNumMaskTextures`, `Texture:GetMaskTexture`, `Texture:SetMask`, `Texture:SetDesaturation`, `Texture:GetDesaturation` |
 | Time      | `GetServerTime`, `GetTickTime`, `C_DateAndTime.AdjustTimeByDays`, `C_DateAndTime.AdjustTimeByMinutes`, `C_DateAndTime.CompareCalendarTime`, `C_DateAndTime.GetCalendarTimeFromEpoch`, `C_DateAndTime.GetCurrentCalendarTime`, `C_DateAndTime.GetSecondsUntilDailyReset`, `C_DateAndTime.GetServerTimeLocal` |
-| Timer     | `C_Timer.After`, `C_Timer.NewTimer`, `C_Timer.NewTicker` |
+| Timer     | `C_Timer.After`, `C_Timer.NewTimer`, `C_Timer.NewTicker`, `C_FunctionContainers.CreateCallback` |
 | Tooltip   | `GameTooltip:HasSpell`, `GameTooltip:HasItem`, `GameTooltip:HasUnit`, `GameTooltip:HasGameObject`, `GameTooltip:GetGameObject`, `OnTooltipSetGameObject` script |
 | UI Color  | `C_UIColor.GetColors` |
 | Unit      | `UnitClassID`, `UnitRaceID`, `UnitRaceBase`, `UnitPosition`, `UnitDistanceSquared`, `UnitHealthMissing`, `UnitPowerMissing`, `UnitTokenFromGUID`, `UnitNameFromGUID`, `UnitCreatedBySpell`, `UnitSubName`, `UnitOwnerGUID`, `UnitCreatureID`, `UnitCreatureTypeID`, `UnitHasIncomingResurrection`, `UnitGUID("player")` during addon loading |

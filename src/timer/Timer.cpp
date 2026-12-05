@@ -11,291 +11,319 @@
 // You should have received a copy of the GNU General Public License along with
 // WrathClassicAPI. If not, see <https://www.gnu.org/licenses/>.
 
-// `C_Timer.After` / `C_Timer.NewTimer` / `C_Timer.NewTicker` — modern
-// callback-scheduling API. 3.3.5 ships neither the namespace nor any
-// underlying engine primitive for "fire a Lua callback after N seconds",
-// so we drive the dispatch ourselves: hook `FrameScript_FireOnUpdate`
-// (called once per render frame), and walk a min-heap of pending
-// entries on each tick.
+// `C_Timer.After` / `NewTimer` / `NewTicker` as the 3.80.2 client has them
+// (FUN_140e15210 / FUN_140e15800 / FUN_140e154a0; queue FUN_141bad100,
+// FUN_141bad210, tick FUN_141bac9a0), ported from ClassicAPI.
 //
-// Per Blizzard's design note on the original C_Timer implementation:
-//   > the new C_Timer system uses a standard heap implementation.
-//   > It's only doing work when the timer is created or destroyed
-//   > (and even then, that work is fairly minimal).
-// So we use `std::priority_queue` keyed by `fireAt`. The frame-cost
-// when nothing is due is one comparison against the heap top.
-//
-// The per-frame drive comes from the shared `Tick::FrameTick`
-// subscription (which owns the single `FrameScript_FireOnUpdate`
-// hook), so this module coexists with other per-frame consumers.
-//
-// **Cancel semantics** — lazy deletion. The returned timer table
-// stores its `_ref` (callback registry key) and a `_cancelled`
-// boolean. `:Cancel()` clears `refs[_ref] = nil` and flips the flag;
-// the heap entry stays in place. On pop, if the callback ref no
-// longer resolves to a function, we skip and drop.
-//
-// **Tick source** — `GetTickCount()` (ms since boot) divided by
-// 1000.0. Monotonic, wraps every ~49 days, fine for timer math
-// (we always compare `now >= fireAt`, both in the same clock).
-// User-visible `GetTime()` advances at the same rate, so a 1.0s
-// timer fires ~1.0s after the call in either clock.
+//   - Arguments: seconds a finite number, the callback a Lua function or a
+//     C_FunctionContainers container (else the usage error at its argument),
+//     NewTicker's iterations an optional uint32.
+//   - A negative duration or one over 4294967.295 seconds makes no timer and
+//     raises "<Fn>(): <api> requires a non-negative duration" / "<api>
+//     duration is too large", where <api> is "C_Timer.NewTicker" for NewTimer
+//     too. 3.80.2 adds a "\nNo Lua Taint" line; there is no taint here.
+//   - Deadlines are whole milliseconds: now + (seconds * 1000) truncated, on
+//     GetTime's ms clock (Time::Clock) summed so it never wraps.
+//   - A 0 ms timer waits until the clock has moved past the moment it was
+//     made, then fires; a 0 ms ticker then fires every pass (3.80.2's pending
+//     and every-frame lists). The every-frame timers fire first, then the
+//     others by deadline.
+//   - The callback holds a container (a plain function gets a new one).
+//     After's callback gets no arguments; NewTimer's and NewTicker's get
+//     their handle. Errors go to the error handler. A cancelled container
+//     does not fire.
+//   - Deviation: 3.80.2 boxes a new userdata for every fire and for the
+//     return (FUN_140e2ddd0), equal to the others by __eq only. Here the
+//     timer keeps one box (the container passed in, else the one it makes)
+//     and passes it on every fire and returns it, so a ticker allocates
+//     nothing per fire, and the handle is rawequal to the fire argument.
+//   - NewTimer is a ticker of one iteration. A ticker that has fired is
+//     dropped when its container is cancelled or its count is used up (the
+//     container stays uncancelled, so IsCancelled() stays false), and
+//     otherwise set to now + period: no catch-up after a long frame.
+//   - NewTimer / NewTicker return the callback's container, so a container
+//     passed in comes back equal to itself, and Cancel on either stops the
+//     timer and anything else that holds it.
+//   - Not ported: LimitedLuaResources' "Timer" cap (FUN_141b723c0), which only
+//     binds tainted code.
 
 #include "Game.h"
+#include "event/FunctionContainer.h"
 #include "tick/FrameTick.h"
+#include "time/Clock.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
-#include <queue>
+#include <cstdio>
 #include <vector>
-
-#include <windows.h>
 
 namespace Timer {
 
 namespace {
 
+using Event::FunctionContainer::Container;
+
+constexpr double kMaxSeconds = 4294967.295;
+
+enum class Kind { After, NewTimer, NewTicker };
+
 struct Entry {
-    double fireAt;          // GetTickCount() seconds
-    double period;          // 0 for one-shot, > 0 for ticker
-    int    iterationsLeft;  // -1 = infinite, > 0 = remaining, 0 = done
-    int    refID;           // key into the refs table
+    int id;
+    uint64_t deadline;   // ms on C_Timer's clock
+    uint32_t period;     // ms; a ticker's interval
+    bool ticker;         // NewTimer / NewTicker; else After
+    bool zero;           // a 0 ms duration
+    bool armed;          // a zero timer that has come due: due every pass from here on
+    bool counted;        // iterations given (NewTimer: 1)
+    uint32_t remaining;  // fires left after the next one, while counted
+    bool done;
+    Container *callback; // one reference, owned by the entry
+    int box;             // NewTimer / NewTicker: registry ref to the handle userdata; else -1
 };
 
-struct EntryGreater {
-    bool operator()(const Entry &a, const Entry &b) const {
-        return a.fireAt > b.fireAt;
-    }
-};
+std::vector<Entry> g_timers;
+int g_nextID = 1;
 
-std::priority_queue<Entry, std::vector<Entry>, EntryGreater> g_heap;
-int g_nextRef = 1;
-
-// Private key into the Lua registry. The refs table maps integer
-// `refID` → user callback function. Registry-anchored so we don't
-// have to expose anything to user-visible globals.
-constexpr const char *kRefsRegistryKey = "WrathClassicAPI.C_Timer.Refs";
-
-double NowSec() {
-    return static_cast<double>(GetTickCount()) * 0.001;
-}
-
-// Pushes the refs table onto the Lua stack, lazily creating it on
-// first use. Leaves it at the top.
-void PushRefsTable(void *L) {
-    Game::Lua::GetField(L, Game::Lua::REGISTRY_INDEX, kRefsRegistryKey);
-    if (Game::Lua::Type(L, -1) != Game::Lua::TYPE_TABLE) {
-        Game::Lua::SetTop(L, -2);                                // pop the nil
-        Game::Lua::NewTable(L);                                  // create
-        Game::Lua::PushValue(L, -1);                             // dup for SetField pop
-        Game::Lua::SetField(L, Game::Lua::REGISTRY_INDEX,
-                            kRefsRegistryKey);                   // registry[key] = table
-        // Original copy stays on top.
-    }
-}
-
-// Stashes the value at `callbackStackIdx` in the refs table under a
-// fresh integer key. Returns the key. Does not modify the rest of
-// the stack.
-int RefCallback(void *L, int callbackStackIdx) {
-    const int ref = g_nextRef++;
-    PushRefsTable(L);                                  // [..., refs]
-    Game::Lua::PushValue(L, callbackStackIdx);         // [..., refs, callback]
-    Game::Lua::RawSetI(L, -2, ref);                    // refs[ref] = callback; pops
-    Game::Lua::SetTop(L, -2);                          // pop refs
-    return ref;
-}
-
-void ClearRef(void *L, int refID) {
-    PushRefsTable(L);
-    Game::Lua::PushNil(L);
-    Game::Lua::RawSetI(L, -2, refID);
-    Game::Lua::SetTop(L, -2);
-}
-
-// Walks heap, firing every entry whose fireAt has passed. Re-pushes
-// ticker entries with bumped fireAt. Drops the callback ref for
-// one-shots and final ticker iterations.
-void Tick() {
+// Drops what a live entry owns: its handle's registry ref, then its reference
+// to the container (the handle's own reference outlives it until collected).
+void Drop(const Entry &t) {
     void *L = Game::Lua::State();
-    if (L == nullptr || g_heap.empty())
+    if (L != nullptr && t.box != -1)
+        Game::Lua::Unref(L, Game::Lua::REGISTRY_INDEX, t.box);
+    Event::FunctionContainer::Release(t.callback);
+}
+
+// The earliest moment a live timer can be due: a pass before it has nothing
+// to fire and returns at once. Scheduling lowers it; the sweep at the end of
+// a firing pass recomputes it.
+uint64_t g_nextDue = UINT64_MAX;
+
+struct Due {
+    bool zero;
+    uint64_t deadline;
+    int id;
+};
+std::vector<Due> g_due; // kept for its capacity
+
+// ----- Clock -------------------------------------------------------------
+
+uint64_t g_nowMs = 0;
+uint32_t g_lastTick = 0;
+bool g_clockStarted = false;
+
+// GetTime's ms clock summed from its wrap-safe steps.
+uint64_t Now() {
+    const uint32_t tick = Time::Clock::NowMs();
+    if (g_clockStarted)
+        g_nowMs += tick - g_lastTick;
+    g_clockStarted = true;
+    g_lastTick = tick;
+    return g_nowMs;
+}
+
+// ----- Queue ---------------------------------------------------------------
+
+Entry *FindByID(int id) {
+    for (auto &t : g_timers) {
+        if (t.id == id)
+            return &t;
+    }
+    return nullptr;
+}
+
+// The first moment `t` can be due.
+uint64_t FirstDue(const Entry &t) {
+    if (t.zero)
+        return t.armed ? 0 : t.deadline + 1;
+    return t.deadline;
+}
+
+bool IsDue(const Entry &t, uint64_t now) { return !t.done && now >= FirstDue(t); }
+
+void FireDue(uint64_t now) {
+    if (g_timers.empty())
         return;
-    const double now = NowSec();
-    if (g_heap.top().fireAt > now)
-        return; // fast path
+    void *L = Game::Lua::State();
+    if (L == nullptr)
+        return;
 
-    PushRefsTable(L);
-    const int refsIdx = Game::Lua::GetTop(L);
+    // Pass 1: the due timers, every-frame ones first, then by deadline.
+    // Timers made while these fire wait for a later pass.
+    g_due.clear();
+    for (const auto &t : g_timers) {
+        if (IsDue(t, now))
+            g_due.push_back({t.zero, t.deadline, t.id});
+    }
+    std::sort(g_due.begin(), g_due.end(), [](const Due &a, const Due &b) {
+        if (a.zero != b.zero)
+            return a.zero;
+        if (!a.zero && a.deadline != b.deadline)
+            return a.deadline < b.deadline;
+        return a.id < b.id;
+    });
 
-    while (!g_heap.empty() && g_heap.top().fireAt <= now) {
-        Entry e = g_heap.top();
-        g_heap.pop();
-
-        Game::Lua::PushNumber(L, static_cast<double>(e.refID));
-        Game::Lua::RawGet(L, refsIdx);
-        if (Game::Lua::Type(L, -1) != Game::Lua::TYPE_FUNCTION) {
-            Game::Lua::SetTop(L, -2); // pop the not-function
-            continue;                 // cancelled / already-fired
+    // Pass 2: fire each. Re-find it each time, as a callback may have made or
+    // dropped timers.
+    for (const Due &due : g_due) {
+        Entry *t = FindByID(due.id);
+        if (t == nullptr || t->done)
+            continue;
+        if (t->zero)
+            t->armed = true;
+        Container *c = t->callback;
+        const bool ticker = t->ticker;
+        const int box = t->box;
+        Event::FunctionContainer::Retain(c); // a callback may drop the entry
+        const int top = Game::Lua::GetTop(L);
+        const int errfunc = Game::Lua::PushErrorHandler(L);
+        if (Event::FunctionContainer::PushFunction(L, c)) {
+            int nargs = 0;
+            if (ticker) {
+                Game::Lua::RawGetI(L, Game::Lua::REGISTRY_INDEX, box);
+                nargs = 1;
+            }
+            Game::Lua::PCall(L, nargs, 0, errfunc);
         }
+        Game::Lua::SetTop(L, top);
 
-        // pcall pops the function + nargs and pushes nresults or
-        // a single error message on failure. We want neither.
-        if (Game::Lua::PCall(L, /*nargs=*/0, /*nresults=*/0,
-                             /*errfunc=*/0) != 0) {
-            Game::Lua::SetTop(L, -2); // discard error message
-        }
-
-        // Re-schedule tickers.
-        if (e.period > 0.0) {
-            if (e.iterationsLeft > 0)
-                --e.iterationsLeft;
-            if (e.iterationsLeft != 0) {
-                e.fireAt = now + e.period;
-                g_heap.push(e);
-                continue;
+        t = FindByID(due.id);
+        if (t != nullptr) {
+            if (!ticker || Event::FunctionContainer::IsCancelled(c) || (t->counted && t->remaining == 0)) {
+                t->done = true;
+            } else {
+                if (t->counted)
+                    --t->remaining;
+                t->deadline = now + t->period;
             }
         }
-
-        // One-shot or final ticker iteration. Drop the ref so the
-        // callback is GC-eligible.
-        Game::Lua::PushNil(L);
-        Game::Lua::RawSetI(L, refsIdx, e.refID);
+        Event::FunctionContainer::Release(c);
     }
 
-    Game::Lua::SetTop(L, refsIdx - 1); // pop refs table
-}
-
-// Subscribed to the shared per-frame tick (runs after the engine's
-// OnUpdate dispatch) — matches the expectations of modern WoW where
-// C_Timer is logically a downstream consumer of the same tick.
-const Tick::FrameTick::AutoSubscribe _tickSub{&Tick};
-
-// `timer:Cancel()` — pops self off the stack, marks `_cancelled =
-// true`, clears the callback ref so the heap entry becomes a no-op
-// when it eventually reaches the top.
-int __cdecl Script_Timer_Cancel(void *L) {
-    if (Game::Lua::Type(L, 1) != Game::Lua::TYPE_TABLE)
-        return 0;
-    Game::Lua::GetField(L, 1, "_ref");
-    if (Game::Lua::Type(L, -1) == Game::Lua::TYPE_NUMBER) {
-        const int ref = static_cast<int>(Game::Lua::ToNumber(L, -1));
-        ClearRef(L, ref);
+    // Pass 3: drop finished timers and those whose container was cancelled,
+    // in one compacting pass, and find the next moment among the rest.
+    size_t keep = 0;
+    g_nextDue = UINT64_MAX;
+    for (const Entry &t : g_timers) {
+        if (t.done || Event::FunctionContainer::IsCancelled(t.callback)) {
+            Drop(t);
+            continue;
+        }
+        g_nextDue = (std::min)(g_nextDue, FirstDue(t));
+        g_timers[keep++] = t;
     }
-    Game::Lua::SetTop(L, -2);
-    Game::Lua::PushBool(L, true);
-    Game::Lua::SetField(L, 1, "_cancelled");
-    return 0;
+    g_timers.resize(keep);
 }
 
-int __cdecl Script_Timer_IsCancelled(void *L) {
-    if (Game::Lua::Type(L, 1) != Game::Lua::TYPE_TABLE) {
-        Game::Lua::PushBool(L, false);
-        return 1;
+void Tick() {
+    const uint64_t now = Now();
+    if (now < g_nextDue)
+        return;
+    FireDue(now);
+}
+
+void Schedule(Container *c, int box, uint64_t now, uint32_t durationMs, bool ticker, bool counted,
+              uint32_t remaining) {
+    Entry e{};
+    e.id = g_nextID++;
+    e.deadline = now + durationMs;
+    e.period = durationMs;
+    e.ticker = ticker;
+    e.zero = durationMs == 0;
+    e.counted = counted;
+    e.remaining = remaining;
+    e.callback = c;
+    e.box = box;
+    g_timers.push_back(e);
+    g_nextDue = (std::min)(g_nextDue, FirstDue(e));
+}
+
+// ----- Lua surface -------------------------------------------------------
+
+// The body of C_Timer.After / NewTimer / NewTicker. `usage` is the "Usage:
+// ..." text of argument errors, `api` the name in a duration error. Returns
+// the count of Lua results.
+int Script(void *L, Kind kind, const char *usage, const char *api) {
+    if (Game::Lua::Type(L, 1) <= Game::Lua::TYPE_NIL)
+        return Game::Lua::ArgError(L, 1, usage);
+    const double seconds = Game::Lua::IsNumber(L, 1) ? Game::Lua::ToNumber(L, 1) : NAN;
+    char detail[256];
+    if (!std::isfinite(seconds)) {
+        std::snprintf(detail, sizeof(detail), "must be a finite number - %s", usage);
+        return Game::Lua::ArgError(L, 1, detail);
     }
-    Game::Lua::GetField(L, 1, "_cancelled");
-    return 1;
+    if (!Event::FunctionContainer::IsCallbackArg(L, 2))
+        return Game::Lua::ArgError(L, 2, usage);
+    bool counted = kind == Kind::NewTimer;
+    uint32_t iterations = 1;
+    if (kind == Kind::NewTicker && Game::Lua::Type(L, 3) > Game::Lua::TYPE_NIL) {
+        const double v = Game::Lua::IsNumber(L, 3) ? Game::Lua::ToNumber(L, 3) : NAN;
+        if (!(v >= 0.0 && v <= 4294967295.0)) {
+            std::snprintf(detail, sizeof(detail), "outside of expected range 0 to 4294967295 - %s", usage);
+            return Game::Lua::ArgError(L, 3, detail);
+        }
+        iterations = static_cast<uint32_t>(v);
+        counted = true;
+    }
+    if (seconds < 0.0 || seconds > kMaxSeconds) {
+        static constexpr const char *kFn[] = {"After", "NewTimer", "NewTicker"};
+        return Game::Lua::Error(L, "%s(): %s %s", kFn[static_cast<int>(kind)], api,
+                                seconds < 0.0 ? "requires a non-negative duration" : "duration is too large");
+    }
+
+    Container *c = Event::FunctionContainer::FromCallbackArg(L, 2);
+    // The handle: the container userdata passed in, else a new one. The entry
+    // anchors it, so every fire passes this same object.
+    int box = -1;
+    if (kind != Kind::After) {
+        if (Game::Lua::Type(L, 2) == Game::Lua::TYPE_USERDATA)
+            Game::Lua::PushValue(L, 2);
+        else
+            Event::FunctionContainer::Push(L, c);
+        Game::Lua::PushValue(L, -1);
+        box = Game::Lua::Ref(L, Game::Lua::REGISTRY_INDEX);
+    }
+    // The count after the first fire: 1 iteration is 0 more, and 0 wraps to
+    // 0xFFFFFFFF, practically forever, as 3.80.2's stored iterations - 1 does.
+    Schedule(c, box, Now(), static_cast<uint32_t>(seconds * 1000.0), kind != Kind::After, counted,
+             iterations - 1);
+    return kind == Kind::After ? 0 : 1;
 }
 
-// Builds the returned `{Cancel, IsCancelled, _cancelled, _ref}`
-// table for NewTimer / NewTicker. Net stack effect: +1 (the table).
-void BuildTimerTable(void *L, int refID) {
-    Game::Lua::NewTable(L);
-    Game::Lua::SetFieldBool(L, "_cancelled", false);
-    Game::Lua::SetFieldNumber(L, "_ref", static_cast<double>(refID));
-    Game::Lua::PushCClosure(L, &Script_Timer_Cancel, 0);
-    Game::Lua::SetField(L, -2, "Cancel");
-    Game::Lua::PushCClosure(L, &Script_Timer_IsCancelled, 0);
-    Game::Lua::SetField(L, -2, "IsCancelled");
-}
-
-// Args: (seconds, callback). Returns nothing.
 int __cdecl Script_C_Timer_After(void *L) {
-    if (!Game::Lua::IsNumber(L, 1) ||
-        Game::Lua::Type(L, 2) != Game::Lua::TYPE_FUNCTION)
-        return Game::Lua::Error(L, "Usage: C_Timer.After(seconds, callback)");
-
-    const double sec = Game::Lua::ToNumber(L, 1);
-    const int refID = RefCallback(L, 2);
-
-    Entry e{};
-    e.fireAt = NowSec() + sec;
-    e.period = 0.0;
-    e.iterationsLeft = 1;
-    e.refID = refID;
-    g_heap.push(e);
-    return 0;
+    return Script(L, Kind::After, "Usage: C_Timer.After(seconds, callback)", "C_Timer.After");
 }
 
-// Args: (seconds, callback). Returns a timer object with
-// `Cancel()` / `IsCancelled()` methods.
 int __cdecl Script_C_Timer_NewTimer(void *L) {
-    if (!Game::Lua::IsNumber(L, 1) ||
-        Game::Lua::Type(L, 2) != Game::Lua::TYPE_FUNCTION)
-        return Game::Lua::Error(L,
-            "Usage: C_Timer.NewTimer(seconds, callback)");
-
-    const double sec = Game::Lua::ToNumber(L, 1);
-    const int refID = RefCallback(L, 2);
-
-    Entry e{};
-    e.fireAt = NowSec() + sec;
-    e.period = 0.0;
-    e.iterationsLeft = 1;
-    e.refID = refID;
-    g_heap.push(e);
-
-    BuildTimerTable(L, refID);
-    return 1;
+    return Script(L, Kind::NewTimer, "Usage: local cbObject = C_Timer.NewTimer(seconds, callback)",
+                  "C_Timer.NewTicker");
 }
 
-// Args: (seconds, callback[, iterations]). Returns a ticker object
-// with `Cancel()` / `IsCancelled()` methods. Omitted/non-positive
-// `iterations` means infinite — matches modern semantics.
 int __cdecl Script_C_Timer_NewTicker(void *L) {
-    if (!Game::Lua::IsNumber(L, 1) ||
-        Game::Lua::Type(L, 2) != Game::Lua::TYPE_FUNCTION)
-        return Game::Lua::Error(L,
-            "Usage: C_Timer.NewTicker(seconds, callback [, iterations])");
-
-    const double sec = Game::Lua::ToNumber(L, 1);
-    const int iterations = Game::Lua::IsNumber(L, 3)
-        ? static_cast<int>(Game::Lua::ToNumber(L, 3))
-        : -1;
-    const int refID = RefCallback(L, 2);
-
-    Entry e{};
-    e.fireAt = NowSec() + sec;
-    e.period = sec;
-    e.iterationsLeft = (iterations > 0) ? iterations : -1;
-    e.refID = refID;
-    g_heap.push(e);
-
-    BuildTimerTable(L, refID);
-    return 1;
+    return Script(L, Kind::NewTicker,
+                  "Usage: local cbObject = C_Timer.NewTicker(seconds, callback [, iterations])",
+                  "C_Timer.NewTicker");
 }
 
 void RegisterLuaFunctions() {
-    Game::Lua::RegisterTableFunction("C_Timer", "After",
-                                     &Script_C_Timer_After);
-    Game::Lua::RegisterTableFunction("C_Timer", "NewTimer",
-                                     &Script_C_Timer_NewTimer);
-    Game::Lua::RegisterTableFunction("C_Timer", "NewTicker",
-                                     &Script_C_Timer_NewTicker);
+    Game::Lua::RegisterTableFunction("C_Timer", "After", &Script_C_Timer_After);
+    Game::Lua::RegisterTableFunction("C_Timer", "NewTimer", &Script_C_Timer_NewTimer);
+    Game::Lua::RegisterTableFunction("C_Timer", "NewTicker", &Script_C_Timer_NewTicker);
 }
 
-// The in-game Lua state (and its registry, where every pending timer's
-// callback ref lives) is about to be destroyed on /reload or /logout. Drop
-// all pending timers: the heap holds refIDs into the dying registry, and a
-// reload cancels pending C_Timer callbacks anyway (modern WoW behaves the
-// same — the callbacks are closures that don't survive the reset). Clearing
-// the C++ heap is enough; the refs table dies with the state.
+// A /reload (or logout) resets the Lua state: drop every timer, as their
+// callbacks die with it. The handles' registry refs die with the state too.
 void PrepareForReload() {
-    decltype(g_heap) empty;
-    g_heap.swap(empty);
-    g_nextRef = 1;
+    for (const Entry &t : g_timers)
+        Event::FunctionContainer::Release(t.callback);
+    g_timers.clear();
+    g_nextID = 1;
+    g_nextDue = UINT64_MAX;
 }
 
 const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};
 const Game::ReloadAutoRegister _reloadReg{&PrepareForReload};
+const Tick::FrameTick::AutoSubscribe _tick{&Tick};
 
 } // namespace
 } // namespace Timer

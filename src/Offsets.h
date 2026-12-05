@@ -987,6 +987,7 @@ enum Offsets {
     LUA_PUSH_VALUE    = 0x0084DE50, // void lua_pushvalue(L, idx)
     LUA_TYPE          = 0x0084DEB0, // int  lua_type(L, idx)
     LUA_TYPE_NAME     = 0x0084DED0, // const char *lua_typename(L, t)
+    LUA_IS_C_FUNCTION = 0x0084DEF0, // int lua_iscfunction(L, idx)
     LUA_IS_NUMBER     = 0x0084DF20, // int  lua_isnumber(L, idx)
     LUA_IS_STRING     = 0x0084DF60, // int  lua_isstring(L, idx)
     LUA_TO_NUMBER     = 0x0084E030, // double lua_tonumber(L, idx)
@@ -3146,6 +3147,9 @@ enum Offsets {
     LUA_RAW_GETI = 0x0084E670,    // void lua_rawgeti(L, idx, n)
     LUAL_REF = 0x0084F6C0,        // int luaL_ref(L, t)
     LUAL_UNREF = 0x0084F7A0,      // void luaL_unref(L, t, ref)
+    // The registry ref of the function seterrorhandler set (geterrorhandler
+    // 0x00817420 pushes registry[ref]).
+    VAR_FRAMESCRIPT_ERROR_HANDLER_REF = 0x00AF5770,
 
     // FrameXML (Engine/Source/FrameXML/FrameXML.cpp).
     // FrameXML_RegisterFactory — `int __cdecl(const char *type, CSimpleFrame

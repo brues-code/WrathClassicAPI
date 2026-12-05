@@ -57,7 +57,10 @@ namespace Lua {
     F(NewUserdata, lua_newuserdata, LUA_NEW_USERDATA) \
     F(GetMetatable,lua_getmetatable,LUA_GET_METATABLE)\
     F(SetMetatable,lua_setmetatable,LUA_SET_METATABLE)\
-    F(ToPointer,   lua_topointer,   LUA_TO_POINTER)
+    F(ToPointer,   lua_topointer,   LUA_TO_POINTER)   \
+    F(IsCFunction, lua_iscfunction, LUA_IS_C_FUNCTION)\
+    F(Ref,         luaL_ref,        LUAL_REF)         \
+    F(Unref,       luaL_unref,      LUAL_UNREF)
 
 #define WRATHCLASSICAPI_BIND_LUA(Name, Typedef, Offset) \
     const Typedef##_t Name = reinterpret_cast<Typedef##_t>(Offsets::Offset);
@@ -76,6 +79,15 @@ using FrameScript_RegisterFunction_t = void(__cdecl *)(const char *name, CFuncti
 
 void *State() {
     return *reinterpret_cast<void **>(static_cast<uintptr_t>(Offsets::VAR_LUA_STATE));
+}
+
+int PushErrorHandler(void *L) {
+    const int ref = *reinterpret_cast<const int *>(
+        static_cast<uintptr_t>(Offsets::VAR_FRAMESCRIPT_ERROR_HANDLER_REF));
+    if (ref <= 0)
+        return 0;
+    RawGetI(L, REGISTRY_INDEX, ref);
+    return GetTop(L);
 }
 
 void RegisterGlobalFunction(const char *name, CFunction func) {

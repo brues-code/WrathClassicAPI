@@ -73,7 +73,6 @@ bool HasMethod(const void *scripts) {
 // frame at stack index `index`.
 void BindMethods(void *L, int index, void *frame, const void *scripts, void *status) {
     using GetScript_t = ScriptIx *(__thiscall *)(void *, const char *, ScriptData *);
-    using Unref_t = void(__cdecl *)(void *, int, int);
     for (const void *c = FirstChild(scripts); c != nullptr; c = NextSibling(c)) {
         const char *method = Attr(c, "method");
         if (method == nullptr || *method == '\0')
@@ -84,7 +83,7 @@ void BindMethods(void *L, int index, void *frame, const void *scripts, void *sta
             continue; // the engine's pass has warned about the element
         const int ref = Method::Ref(L, index, method, status, FrameName(frame), Tag(c));
         if (slot->luaRef > 0)
-            reinterpret_cast<Unref_t>(Offsets::LUAL_UNREF)(L, Game::Lua::REGISTRY_INDEX, slot->luaRef);
+            Game::Lua::Unref(L, Game::Lua::REGISTRY_INDEX, slot->luaRef);
         slot->luaRef = ref;
         slot->taint = nullptr;
     }

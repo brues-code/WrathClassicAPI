@@ -26,7 +26,7 @@ int Ref(void *L, int index, const char *method, void *status, const char *owner,
         Warn(status, "%s: Unknown method %s in element %s", owner, method, element);
         return 0;
     }
-    return reinterpret_cast<int(__cdecl *)(void *, int)>(Offsets::LUAL_REF)(L, Game::Lua::REGISTRY_INDEX);
+    return Game::Lua::Ref(L, Game::Lua::REGISTRY_INDEX);
 }
 
 } // namespace Xml::Method

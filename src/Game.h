@@ -96,6 +96,9 @@ using lua_newuserdata_t = void *(__cdecl *)(void *L, unsigned int size);
 using lua_getmetatable_t = int(__cdecl *)(void *L, int idx);
 using lua_setmetatable_t = int(__cdecl *)(void *L, int idx);
 using lua_topointer_t = const void *(__cdecl *)(void *L, int idx);
+using lua_iscfunction_t = int(__cdecl *)(void *L, int idx);
+using luaL_ref_t = int(__cdecl *)(void *L, int t);
+using luaL_unref_t = void(__cdecl *)(void *L, int t, int ref);
 
 extern const lua_isnumber_t IsNumber;
 extern const lua_isstring_t IsString;
@@ -187,6 +190,11 @@ extern const lua_getmetatable_t GetMetatable;
 extern const lua_setmetatable_t SetMetatable;
 // The value's address (tables, functions, userdata, threads), else null.
 extern const lua_topointer_t ToPointer;
+// True for a C function.
+extern const lua_iscfunction_t IsCFunction;
+// luaL_ref(L, t): pops the top value into table `t` and returns its key.
+extern const luaL_ref_t Ref;
+extern const luaL_unref_t Unref;
 
 // lua_tostring is implemented in 5.1 as `lua_tolstring(L, idx, NULL)`.
 // Wrap it so callers can write `Game::Lua::ToString(L, n)`.
@@ -210,6 +218,10 @@ inline void RawGetI(void *L, int idx, int i) {
     PushNumber(L, static_cast<double>(i));
     RawGet(L, idx);
 }
+
+// Pushes the error handler seterrorhandler set and returns its stack index,
+// for lua_pcall's `errfunc`; pushes nothing and returns 0 when there is none.
+int PushErrorHandler(void *L);
 
 // Returns the global `lua_State *` (read on demand from the engine's global).
 // Callable outside a Lua callback, e.g. during LoadScriptFunctions setup.

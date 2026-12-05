@@ -107,12 +107,8 @@ using CreateName_t = void(__fastcall *)(void *object, void *, const char *source
 using RunScript_t = void(__fastcall *)(void *object, void *, const ScriptIx *script, int argCount,
                                        const char *taint);
 
-int LuaRef(void *L) {
-    return reinterpret_cast<int(__cdecl *)(void *, int)>(Offsets::LUAL_REF)(L, Game::Lua::REGISTRY_INDEX);
-}
-void LuaUnref(void *L, int ref) {
-    reinterpret_cast<void(__cdecl *)(void *, int, int)>(Offsets::LUAL_UNREF)(L, Game::Lua::REGISTRY_INDEX, ref);
-}
+int LuaRef(void *L) { return Game::Lua::Ref(L, Game::Lua::REGISTRY_INDEX); }
+void LuaUnref(void *L, int ref) { Game::Lua::Unref(L, Game::Lua::REGISTRY_INDEX, ref); }
 const char *LuaTainted() { return Global<const char *>(Offsets::VAR_LUA_TAINTED); }
 
 void ReleaseM2(void *model) { reinterpret_cast<void(__fastcall *)(void *, void *)>(Offsets::FUN_M2MODEL_RELEASE)(model, nullptr); }
