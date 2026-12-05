@@ -33,6 +33,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 
 namespace Model::ModelInfo {
 
@@ -52,10 +53,21 @@ template <typename Row, size_t N> const Row *Find(const Row (&rows)[N], uint32_t
     return nullptr;
 }
 
-bool IdArg(void *L, uint32_t &id) {
-    if (!Game::Lua::IsNumber(L, 1))
+// The uint32 ID (3.80's reader 0x140A6E2D0): a missing or non-number one
+// raises `usage`, one out of range the range error. False when it raised.
+bool IdArg(void *L, const char *usage, uint32_t &id) {
+    if (!Game::Lua::IsNumber(L, 1)) {
+        Game::Lua::ArgError(L, 1, usage);
         return false;
-    id = static_cast<uint32_t>(Game::Lua::ToNumber(L, 1));
+    }
+    const double v = Game::Lua::ToNumber(L, 1);
+    if (!(v >= 0.0 && v <= 4294967295.0)) {
+        char detail[320];
+        std::snprintf(detail, sizeof(detail), "outside of expected range 0 to 4294967295 - %s", usage);
+        Game::Lua::ArgError(L, 1, detail);
+        return false;
+    }
+    id = static_cast<uint32_t>(v);
     return true;
 }
 
@@ -87,7 +99,12 @@ template <typename Row, size_t N> void PushSceneIDs(void *L, const Row (&rows)[N
 
 int __cdecl Script_GetModelSceneInfoByID(void *L) {
     uint32_t id = 0;
-    const SceneRow *scene = IdArg(L, id) ? Find(kScenes, id) : nullptr;
+    if (!IdArg(L,
+               "Usage: local modelSceneType, modelCameraIDs, modelActorsIDs, flags = "
+               "C_ModelInfo.GetModelSceneInfoByID(modelSceneID)",
+               id))
+        return 0;
+    const SceneRow *scene = Find(kScenes, id);
     if (scene == nullptr)
         return 0;
     Game::Lua::PushNumber(L, scene->uiSystemType);
@@ -99,7 +116,11 @@ int __cdecl Script_GetModelSceneInfoByID(void *L) {
 
 int __cdecl Script_GetModelSceneCameraInfoByID(void *L) {
     uint32_t id = 0;
-    const CameraRow *camera = IdArg(L, id) ? Find(kCameras, id) : nullptr;
+    if (!IdArg(L,
+               "Usage: local modelSceneCameraInfo = C_ModelInfo.GetModelSceneCameraInfoByID(modelSceneCameraID)",
+               id))
+        return 0;
+    const CameraRow *camera = Find(kCameras, id);
     if (camera == nullptr)
         return 0;
     Game::Lua::NewTable(L);
@@ -123,7 +144,11 @@ int __cdecl Script_GetModelSceneCameraInfoByID(void *L) {
 
 int __cdecl Script_GetModelSceneActorInfoByID(void *L) {
     uint32_t id = 0;
-    const ActorRow *actor = IdArg(L, id) ? Find(kActors, id) : nullptr;
+    if (!IdArg(L,
+               "Usage: local actorInfo = C_ModelInfo.GetModelSceneActorInfoByID(modelActorID)",
+               id))
+        return 0;
+    const ActorRow *actor = Find(kActors, id);
     if (actor == nullptr)
         return 0;
     Game::Lua::NewTable(L);
@@ -145,7 +170,12 @@ int __cdecl Script_GetModelSceneActorInfoByID(void *L) {
 
 int __cdecl Script_GetModelSceneActorDisplayInfoByID(void *L) {
     uint32_t id = 0;
-    const ActorDisplayRow *display = IdArg(L, id) ? Find(kActorDisplays, id) : nullptr;
+    if (!IdArg(L,
+               "Usage: local actorDisplayInfo = "
+               "C_ModelInfo.GetModelSceneActorDisplayInfoByID(modelActorDisplayID)",
+               id))
+        return 0;
+    const ActorDisplayRow *display = Find(kActorDisplays, id);
     if (display == nullptr)
         return 0;
     Game::Lua::NewTable(L);
@@ -170,6 +200,35 @@ const Game::Lua::EnumIntegerEntry kModelSceneSetting[] = {
     {"AlignLightToOrbitDelta", 1},
 };
 
+// Enum.ModelSceneType (3.80 UIModelInfoShared): GetModelSceneInfoByID's
+// modelSceneType.
+const Game::Lua::EnumIntegerEntry kModelSceneType[] = {
+    {"MountJournal", 0},
+    {"PetJournalCard", 1},
+    {"ShopCard", 2},
+    {"EncounterJournal", 3},
+    {"PetJournalLoadout", 4},
+    {"ArtifactTier2", 5},
+    {"ArtifactTier2ForgingScene", 6},
+    {"ArtifactTier2SlamEffect", 7},
+    {"CommentatorVictoryFanfare", 8},
+    {"ArtifactRelicTalentEffect", 9},
+    {"PvPWarModeOrb", 10},
+    {"PvPWarModeFire", 11},
+    {"PartyPose", 12},
+    {"AzeriteItemLevelUpToast", 13},
+    {"AzeritePowers", 14},
+    {"AzeriteRewardGlow", 15},
+};
+
+// Enum.UIModelSceneFlags (3.80 UiModelSceneConstants): the scene rows' flags.
+const Game::Lua::EnumIntegerEntry kUIModelSceneFlags[] = {
+    {"SheatheWeapon", 1},
+    {"HideWeapon", 2},
+    {"Autodress", 4},
+    {"NoCameraSpin", 8},
+};
+
 // Enum.UIModelSceneActorFlag.
 const Game::Lua::EnumIntegerEntry kActorFlag[] = {
     {"Deprecated1", 0x1},
@@ -183,6 +242,10 @@ void RegisterLuaFunctions() {
                                    static_cast<int>(sizeof kModelSceneSetting / sizeof kModelSceneSetting[0]));
     Game::Lua::RegisterIntegerEnum("Enum", "UIModelSceneActorFlag", kActorFlag,
                                    static_cast<int>(sizeof kActorFlag / sizeof kActorFlag[0]));
+    Game::Lua::RegisterIntegerEnum("Enum", "ModelSceneType", kModelSceneType,
+                                   static_cast<int>(sizeof kModelSceneType / sizeof kModelSceneType[0]));
+    Game::Lua::RegisterIntegerEnum("Enum", "UIModelSceneFlags", kUIModelSceneFlags,
+                                   static_cast<int>(sizeof kUIModelSceneFlags / sizeof kUIModelSceneFlags[0]));
     Game::Lua::RegisterTableFunction("C_ModelInfo", "GetModelSceneInfoByID", &Script_GetModelSceneInfoByID);
     Game::Lua::RegisterTableFunction("C_ModelInfo", "GetModelSceneCameraInfoByID",
                                      &Script_GetModelSceneCameraInfoByID);

@@ -141,6 +141,8 @@ class Actor {
     bool paused = false;
     bool globalPaused = false;
     int32_t heldTimeMs = -1; // the paused frame, once read from a loaded model
+    // Holds or releases the pose; `affectsGlobalPause` sets globalPaused too.
+    void Pause(bool held, bool affectsGlobalPause);
 
     // The spell visual kit shown (model/SceneKit.cpp), 0 for none. It is
     // applied once the model has loaded, and again on each new model.
@@ -231,9 +233,14 @@ int ActorMetaTable();
 void CreateActorMetaTable();
 void ReleaseActorMetaTable();
 
-// True when the `count` arguments from `first` are numbers; else the
-// engine's usage error, "Usage: <owner>:<usage>".
-bool NumberArgs(void *L, int first, int count, const char *owner, const char *usage);
+// True when the `count` arguments from `first` are numbers; else the argument
+// error "bad argument #n to '<method>' (<usage>)" at the first that is not.
+bool NumberArgs(void *L, int first, int count, const char *usage);
+// A finite number in float range at `idx`, as 3.80's method readers take one;
+// else the argument error. False when it raised.
+bool NumberArg(void *L, int idx, const char *usage, float &out);
+// A number in int32 range at `idx`, truncated; else the argument error.
+bool IntegerArg(void *L, int idx, const char *usage, int &out);
 float FloatArg(void *L, int index);
 
 } // namespace Model::Scene

@@ -62,8 +62,9 @@
 //
 // Fog is the Model frame's own (+0x330..+0x33C): the colour arms it, ClearFog
 // disarms it only. It starts with retail's values (near 1e7, far 1e8, white),
-// which fog nothing. SetPaused stops the scene clock: every actor holds its
-// pose.
+// which fog nothing. SetPaused(paused [, affectsGlobalPause = true]) pauses
+// each actor that has a model now, as 3.80 does (0x140C5EED0); it stores
+// nothing on the scene, and the scene clock always advances.
 //
 // View insets and translation (retail screenshots, ClassicAPI): the camera's
 // picture is built over the frame's rect less the insets, moved by the
@@ -83,8 +84,11 @@
 #include "ui/FrameObject.h"
 #include "xml/Node.h"
 
+#include <cfloat>
+#include <climits>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <vector>
@@ -102,6 +106,8 @@ template <typename T> T Global(uintptr_t address) { return *reinterpret_cast<T *
 constexpr float kDefaultFieldOfView = 0.9424778f;
 constexpr float kDefaultNearClip = 0.2f;
 constexpr float kDefaultFarClip = 100.0f;
+// 3.80's axis tolerance (DAT_14415B534): a dot product this close to 0 is 0.
+constexpr float kAxisEpsilon = 2.3841858e-7f;
 
 struct Fields {
     std::vector<Actor *> actors; // owned, in creation order
@@ -116,7 +122,6 @@ struct Fields {
     bool lightVisible = true;
     Vec3 lightDirection{0.0f, 1.0f, 0.0f};
     Vec3 lightPosition{0.0f, 0.0f, 0.0f};
-    bool paused = false;
     bool allowOverlappedModels = false;
     // In the frame's own units: left, right, top, bottom; then x, y (y up).
     float viewInsets[4] = {};
@@ -262,7 +267,11 @@ void ApplyCamera(void *frame) {
 // forward = (cos p cos y, cos p sin y, -sin p), positive pitch looking down;
 // right = (0, 1, 0) and up = (0, 0, 1) at rest, and roll turns both about
 // forward).
-void SetOrientation(Fields &f, float yaw, float pitch, float roll) {
+struct Axes {
+    Vec3 forward, right, up;
+};
+
+void SetOrientation(Axes &f, float yaw, float pitch, float roll) {
     const float cy = std::cos(yaw), sy = std::sin(yaw);
     const float cp = std::cos(pitch), sp = std::sin(pitch);
     const float cr = std::cos(roll), sr = std::sin(roll);
@@ -297,7 +306,13 @@ void SetLightVisible(void *frame, bool visible) {
     F(frame).lightVisible = visible;
     reinterpret_cast<LightSetInt_t>(Offsets::FUN_M2LIGHT_SET_VISIBLE)(LightOf(frame), nullptr, visible ? 1 : 0);
 }
-void SetLightDirection(void *frame, const Vec3 &v) {
+// Normalized, unless too short to (3.80's light setter).
+void SetLightDirection(void *frame, Vec3 v) {
+    const float lengthSq = v.x * v.x + v.y * v.y + v.z * v.z;
+    if (lengthSq > kAxisEpsilon) {
+        const float inverse = 1.0f / std::sqrt(lengthSq);
+        v = {v.x * inverse, v.y * inverse, v.z * inverse};
+    }
     F(frame).lightDirection = v;
     reinterpret_cast<LightSetVec_t>(Offsets::FUN_M2LIGHT_SET_DIRECTION)(LightOf(frame), nullptr, &v.x);
 }
@@ -534,7 +549,7 @@ const char *__fastcall GetObjectTypeName(void *, void *) { return kTypeName; }
 
 // The frame's own clock and scripts (Frame's update), then what
 // CSimpleModel::OnLayerUpdate does for its model, for each actor: linked
-// while the frame is visible, the scene advanced unless paused.
+// while the frame is visible, the scene advanced.
 void __fastcall OnLayerUpdate(void *self, void *, float elapsedSec) {
     reinterpret_cast<void(__fastcall *)(void *, void *, float)>(Offsets::FUN_SIMPLEFRAME_ON_LAYER_UPDATE)(
         self, nullptr, elapsedSec);
@@ -544,9 +559,8 @@ void __fastcall OnLayerUpdate(void *self, void *, float elapsedSec) {
         for (Actor *actor : F(self).actors)
             actor->Link();
     void *scene = Scene(self);
-    if (!F(self).paused)
-        reinterpret_cast<void(__fastcall *)(void *, void *, uint32_t)>(Offsets::FUN_M2SCENE_ADVANCE_TIME)(
-            scene, nullptr, static_cast<uint32_t>(std::lround(elapsedSec * 1000.0f)));
+    reinterpret_cast<void(__fastcall *)(void *, void *, uint32_t)>(Offsets::FUN_M2SCENE_ADVANCE_TIME)(
+        scene, nullptr, static_cast<uint32_t>(std::lround(elapsedSec * 1000.0f)));
     // By index: an actor's script may create another.
     std::vector<Actor *> &actors = F(self).actors;
     for (size_t i = 0; i < actors.size(); ++i)
@@ -719,10 +733,12 @@ int __cdecl Script_GetNumActors(void *L) {
 
 int __cdecl Script_GetActorAtIndex(void *L) {
     void *frame = Self(L);
-    if (frame == nullptr || !NumberArgs(L, 2, 1, FrameName(frame), "GetActorAtIndex(index)"))
+    if (frame == nullptr)
         return 0;
+    if (!Game::Lua::IsNumber(L, 2))
+        return Game::Lua::Error(L, "%s:GetActorAtIndex(): Invalid index passed", FrameName(frame));
     const std::vector<Actor *> &actors = F(frame).actors;
-    const double index = Game::Lua::ToNumber(L, 2);
+    const double index = std::trunc(Game::Lua::ToNumber(L, 2));
     if (!(index >= 1.0 && index <= static_cast<double>(actors.size())))
         return 0;
     UI::FrameObject::Push(L, actors[static_cast<size_t>(index) - 1]);
@@ -731,7 +747,7 @@ int __cdecl Script_GetActorAtIndex(void *L) {
 
 int __cdecl Script_SetCameraPosition(void *L) {
     void *frame = Self(L);
-    if (frame == nullptr || !NumberArgs(L, 2, 3, FrameName(frame), "SetCameraPosition(x, y, z)"))
+    if (frame == nullptr || !NumberArgs(L, 2, 3, "Usage: self:SetCameraPosition(position)"))
         return 0;
     F(frame).position = Vec3Args(L, 2);
     ApplyCamera(frame);
@@ -743,29 +759,49 @@ int __cdecl Script_GetCameraPosition(void *L) {
     return frame != nullptr ? PushVec3(L, F(frame).position) : 0;
 }
 
-int __cdecl Script_SetCameraOrientationByYawPitchRoll(void *L) {
-    void *frame = Self(L);
-    if (frame == nullptr ||
-        !NumberArgs(L, 2, 3, FrameName(frame), "SetCameraOrientationByYawPitchRoll(yaw, pitch, roll)"))
-        return 0;
-    SetOrientation(F(frame), FloatArg(L, 2), FloatArg(L, 3), FloatArg(L, 4));
+// The orthonormal test of 3.80's axis setter (0x14194DC20): each vector of
+// squared length within 0.001 of 1, each pair's dot product within 2.38e-7
+// of 0.
+bool Orthonormal(const Vec3 &a, const Vec3 &b, const Vec3 &c) {
+    auto dot = [](const Vec3 &u, const Vec3 &v) { return u.x * v.x + u.y * v.y + u.z * v.z; };
+    for (const Vec3 *v : {&a, &b, &c})
+        if (!(std::fabs(dot(*v, *v) - 1.0f) < 0.001f))
+            return false;
+    return std::fabs(dot(a, b)) < kAxisEpsilon && std::fabs(dot(a, c)) < kAxisEpsilon &&
+           std::fabs(dot(b, c)) < kAxisEpsilon;
+}
+
+// The axis setter: the vectors stored when they are orthonormal, else its
+// error and nothing stored. YawPitchRoll goes through it too.
+int SetAxes(void *L, void *frame, const Axes &axes) {
+    if (!Orthonormal(axes.forward, axes.right, axes.up))
+        return Game::Lua::Error(L, "%s:SetCameraOrientationByAxisVectors(): Each vector must be orthonormal",
+                                FrameName(frame));
+    Fields &f = F(frame);
+    f.forward = axes.forward;
+    f.right = axes.right;
+    f.up = axes.up;
     ApplyCamera(frame);
     return 0;
 }
 
+int __cdecl Script_SetCameraOrientationByYawPitchRoll(void *L) {
+    constexpr char kUsage[] = "Usage: self:SetCameraOrientationByYawPitchRoll(yaw, pitch, roll)";
+    void *frame = Self(L);
+    float yaw = 0.0f, pitch = 0.0f, roll = 0.0f;
+    if (frame == nullptr || !NumberArg(L, 2, kUsage, yaw) || !NumberArg(L, 3, kUsage, pitch) ||
+        !NumberArg(L, 4, kUsage, roll))
+        return 0;
+    Axes axes;
+    SetOrientation(axes, yaw, pitch, roll);
+    return SetAxes(L, frame, axes);
+}
+
 int __cdecl Script_SetCameraOrientationByAxisVectors(void *L) {
     void *frame = Self(L);
-    if (frame == nullptr ||
-        !NumberArgs(L, 2, 9, FrameName(frame),
-                    "SetCameraOrientationByAxisVectors(forwardX, forwardY, forwardZ, rightX, rightY, rightZ, upX, "
-                    "upY, upZ)"))
+    if (frame == nullptr || !NumberArgs(L, 2, 9, "Usage: self:SetCameraOrientationByAxisVectors(forward, right, up)"))
         return 0;
-    Fields &f = F(frame);
-    f.forward = Vec3Args(L, 2);
-    f.right = Vec3Args(L, 5);
-    f.up = Vec3Args(L, 8);
-    ApplyCamera(frame);
-    return 0;
+    return SetAxes(L, frame, {Vec3Args(L, 2), Vec3Args(L, 5), Vec3Args(L, 8)});
 }
 
 template <Vec3 Fields::*Field> int __cdecl GetVec3(void *L) {
@@ -773,15 +809,26 @@ template <Vec3 Fields::*Field> int __cdecl GetVec3(void *L) {
     return frame != nullptr ? PushVec3(L, F(frame).*Field) : 0;
 }
 
-constexpr char kUsageSetFieldOfView[] = "SetCameraFieldOfView(fov)";
-constexpr char kUsageSetNearClip[] = "SetCameraNearClip(nearClip)";
-constexpr char kUsageSetFarClip[] = "SetCameraFarClip(farClip)";
+// The one-number camera setters (0x140C5CE70, 0x140C5D050, 0x140C5CC90): a
+// finite number; the field of view held to [0, 2 pi], a clip at or below 0
+// made 0.
+constexpr char kUsageSetFieldOfView[] = "Usage: self:SetCameraFieldOfView(fov)";
+constexpr char kUsageSetNearClip[] = "Usage: self:SetCameraNearClip(nearClip)";
+constexpr char kUsageSetFarClip[] = "Usage: self:SetCameraFarClip(farClip)";
 
-template <float Fields::*Field, const char *Usage> int __cdecl SetCameraScalar(void *L) {
+float ClampFieldOfView(float v) {
+    constexpr float kTwoPi = 6.2831855f;
+    return v > 0.0f ? (v < kTwoPi ? v : kTwoPi) : 0.0f;
+}
+
+float ClampClip(float v) { return v > 0.0f ? v : 0.0f; }
+
+template <float Fields::*Field, const char *Usage, float (*Clamp)(float)> int __cdecl SetCameraScalar(void *L) {
     void *frame = Self(L);
-    if (frame == nullptr || !NumberArgs(L, 2, 1, FrameName(frame), Usage))
+    float value = 0.0f;
+    if (frame == nullptr || !NumberArg(L, 2, Usage, value))
         return 0;
-    F(frame).*Field = FloatArg(L, 2);
+    F(frame).*Field = Clamp(value);
     ApplyCamera(frame);
     return 0;
 }
@@ -804,10 +851,8 @@ int __cdecl Script_SetDrawLayer(void *L) {
     if (frame == nullptr)
         return 0;
     uint32_t layer = 0;
-    if (!Game::Lua::IsString(L, 2) || !DrawLayerFromName(Game::Lua::ToString(L, 2), layer)) {
-        Game::Lua::Error(L, "Usage: %s:SetDrawLayer(layer)", FrameName(frame));
-        return 0;
-    }
+    if (!Game::Lua::IsString(L, 2) || !DrawLayerFromName(Game::Lua::ToString(L, 2), layer))
+        return Game::Lua::ArgError(L, 2, "Usage: self:SetDrawLayer(layer)");
     Fields &f = F(frame);
     if (layer == f.drawLayer)
         return 0;
@@ -829,14 +874,27 @@ int __cdecl Script_GetDrawLayer(void *L) {
 }
 
 int __cdecl Script_SetPaused(void *L) {
-    if (void *frame = Self(L))
-        F(frame).paused = Game::Lua::ToBoolean(L, 2) != 0;
+    void *frame = Self(L);
+    if (frame == nullptr)
+        return 0;
+    if (Game::Lua::Type(L, 2) <= Game::Lua::TYPE_NIL)
+        return Game::Lua::ArgError(L, 2, "Usage: self:SetPaused(paused [, affectsGlobalPause])");
+    const bool paused = Game::Lua::ToBoolean(L, 2) != 0;
+    const bool affectsGlobalPause = Game::Lua::Type(L, 3) <= Game::Lua::TYPE_NIL || Game::Lua::ToBoolean(L, 3) != 0;
+    for (Actor *actor : F(frame).actors)
+        if (actor->model != nullptr)
+            actor->Pause(paused, affectsGlobalPause);
     return 0;
 }
 
+// A required bool (0x140C5CAB0): nil raises the usage error.
 int __cdecl Script_SetAllowOverlappedModels(void *L) {
-    if (void *frame = Self(L))
-        F(frame).allowOverlappedModels = Game::Lua::ToBoolean(L, 2) != 0;
+    void *frame = Self(L);
+    if (frame == nullptr)
+        return 0;
+    if (Game::Lua::Type(L, 2) <= Game::Lua::TYPE_NIL)
+        return Game::Lua::ArgError(L, 2, "Usage: self:SetAllowOverlappedModels(allowOverlappedModels)");
+    F(frame).allowOverlappedModels = Game::Lua::ToBoolean(L, 2) != 0;
     return 0;
 }
 
@@ -850,7 +908,7 @@ int __cdecl Script_GetAllowOverlappedModels(void *L) {
 
 int __cdecl Script_Project3DPointTo2D(void *L) {
     void *frame = Self(L);
-    if (frame == nullptr || !NumberArgs(L, 2, 3, FrameName(frame), "Project3DPointTo2D(pointX, pointY, pointZ)"))
+    if (frame == nullptr || !NumberArgs(L, 2, 3, "Usage: self:Project3DPointTo2D(pointX, pointY, pointZ)"))
         return 0;
     double out[3];
     if (!Project(frame, Vec3Args(L, 2), out))
@@ -862,7 +920,7 @@ int __cdecl Script_Project3DPointTo2D(void *L) {
 
 int __cdecl Script_SetViewInsets(void *L) {
     void *frame = Self(L);
-    if (frame == nullptr || !NumberArgs(L, 2, 4, FrameName(frame), "SetViewInsets(left, right, top, bottom)"))
+    if (frame == nullptr || !NumberArgs(L, 2, 4, "Usage: self:SetViewInsets(left, right, top, bottom)"))
         return 0;
     for (int i = 0; i < 4; ++i)
         F(frame).viewInsets[i] = FloatArg(L, 2 + i);
@@ -880,7 +938,7 @@ int __cdecl Script_GetViewInsets(void *L) {
 
 int __cdecl Script_SetViewTranslation(void *L) {
     void *frame = Self(L);
-    if (frame == nullptr || !NumberArgs(L, 2, 2, FrameName(frame), "SetViewTranslation(x, y)"))
+    if (frame == nullptr || !NumberArgs(L, 2, 2, "Usage: self:SetViewTranslation(translationX, translationY)"))
         return 0;
     F(frame).viewTranslation[0] = FloatArg(L, 2);
     F(frame).viewTranslation[1] = FloatArg(L, 3);
@@ -896,11 +954,17 @@ int __cdecl Script_GetViewTranslation(void *L) {
     return 2;
 }
 
+// The light type reader (0x140C62970): a number, truncated, 0 (Directional)
+// or 1 (Point); else the usage error.
 int __cdecl Script_SetLightType(void *L) {
+    constexpr char kUsage[] = "Usage: self:SetLightType(lightType)";
     void *frame = Self(L);
-    if (frame == nullptr || !NumberArgs(L, 2, 1, FrameName(frame), "SetLightType(lightType)"))
+    if (frame == nullptr)
         return 0;
-    SetLightType(frame, Game::Lua::ToNumber(L, 2) != 0.0 ? 1u : 0u);
+    const double v = Game::Lua::IsNumber(L, 2) ? std::trunc(Game::Lua::ToNumber(L, 2)) : -1.0;
+    if (!(v >= 0.0 && v <= 1.0))
+        return Game::Lua::ArgError(L, 2, kUsage);
+    SetLightType(frame, static_cast<uint32_t>(v));
     return 0;
 }
 
@@ -928,7 +992,7 @@ int __cdecl Script_IsLightVisible(void *L) {
 
 int __cdecl Script_SetLightDirection(void *L) {
     void *frame = Self(L);
-    if (frame == nullptr || !NumberArgs(L, 2, 3, FrameName(frame), "SetLightDirection(x, y, z)"))
+    if (frame == nullptr || !NumberArgs(L, 2, 3, "Usage: self:SetLightDirection(direction)"))
         return 0;
     SetLightDirection(frame, Vec3Args(L, 2));
     return 0;
@@ -936,17 +1000,21 @@ int __cdecl Script_SetLightDirection(void *L) {
 
 int __cdecl Script_SetLightPosition(void *L) {
     void *frame = Self(L);
-    if (frame == nullptr || !NumberArgs(L, 2, 3, FrameName(frame), "SetLightPosition(x, y, z)"))
+    if (frame == nullptr || !NumberArgs(L, 2, 3, "Usage: self:SetLightPosition(position)"))
         return 0;
     SetLightPosition(frame, Vec3Args(L, 2));
     return 0;
 }
 
+// The colour reader (0x140A6CC50) clamps and quantizes each channel, so the
+// light keeps, and the getters give back, the 1/255 steps (0x140C5E280,
+// 0x140C5BE70).
 template <float *(*Color)(void *), const char *Usage> int __cdecl SetLightColor(void *L) {
     void *frame = Self(L);
-    if (frame == nullptr || !NumberArgs(L, 2, 3, FrameName(frame), Usage))
+    if (frame == nullptr || !NumberArgs(L, 2, 3, Usage))
         return 0;
-    SetColor(Color(frame), Vec3Args(L, 2));
+    const Vec3 c = Vec3Args(L, 2);
+    SetColor(Color(frame), {ColorByte(c.x) / 255.0f, ColorByte(c.y) / 255.0f, ColorByte(c.z) / 255.0f});
     return 0;
 }
 
@@ -958,12 +1026,12 @@ template <float *(*Color)(void *)> int __cdecl GetLightColor(void *L) {
     return PushVec3(L, {c[0], c[1], c[2]});
 }
 
-constexpr char kUsageSetAmbient[] = "SetLightAmbientColor(colorR, colorG, colorB)";
-constexpr char kUsageSetDiffuse[] = "SetLightDiffuseColor(colorR, colorG, colorB)";
+constexpr char kUsageSetAmbient[] = "Usage: self:SetLightAmbientColor(color)";
+constexpr char kUsageSetDiffuse[] = "Usage: self:SetLightDiffuseColor(color)";
 
 int __cdecl Script_SetFogColor(void *L) {
     void *frame = Self(L);
-    if (frame == nullptr || !NumberArgs(L, 2, 3, FrameName(frame), "SetFogColor(colorR, colorG, colorB)"))
+    if (frame == nullptr || !NumberArgs(L, 2, 3, "Usage: self:SetFogColor(color)"))
         return 0;
     SetFogColor(frame, Vec3Args(L, 2));
     return 0;
@@ -977,11 +1045,14 @@ int __cdecl Script_GetFogColor(void *L) {
     return PushVec3(L, {((c >> 16) & 0xFF) / 255.0f, ((c >> 8) & 0xFF) / 255.0f, (c & 0xFF) / 255.0f});
 }
 
+// SetFogNear / SetFogFar (0x140C5E0B0, 0x140C5DEE0): a finite number, stored
+// as given.
 template <uintptr_t Offset, const char *Usage> int __cdecl SetFogDistance(void *L) {
     void *frame = Self(L);
-    if (frame == nullptr || !NumberArgs(L, 2, 1, FrameName(frame), Usage))
+    float value = 0.0f;
+    if (frame == nullptr || !NumberArg(L, 2, Usage, value))
         return 0;
-    At<float>(frame, Offset) = FloatArg(L, 2);
+    At<float>(frame, Offset) = value;
     return 0;
 }
 
@@ -993,8 +1064,8 @@ template <uintptr_t Offset> int __cdecl GetFogDistance(void *L) {
     return 1;
 }
 
-constexpr char kUsageSetFogNear[] = "SetFogNear(near)";
-constexpr char kUsageSetFogFar[] = "SetFogFar(far)";
+constexpr char kUsageSetFogNear[] = "Usage: self:SetFogNear(near)";
+constexpr char kUsageSetFogFar[] = "Usage: self:SetFogFar(far)";
 
 int __cdecl Script_ClearFog(void *L) {
     if (void *frame = Self(L))
@@ -1018,11 +1089,11 @@ const Method kMethods[] = {
     {"GetCameraForward", &GetVec3<&Fields::forward>},
     {"GetCameraRight", &GetVec3<&Fields::right>},
     {"GetCameraUp", &GetVec3<&Fields::up>},
-    {"SetCameraFieldOfView", &SetCameraScalar<&Fields::fieldOfView, kUsageSetFieldOfView>},
+    {"SetCameraFieldOfView", &SetCameraScalar<&Fields::fieldOfView, kUsageSetFieldOfView, &ClampFieldOfView>},
     {"GetCameraFieldOfView", &GetCameraScalar<&Fields::fieldOfView>},
-    {"SetCameraNearClip", &SetCameraScalar<&Fields::nearClip, kUsageSetNearClip>},
+    {"SetCameraNearClip", &SetCameraScalar<&Fields::nearClip, kUsageSetNearClip, &ClampClip>},
     {"GetCameraNearClip", &GetCameraScalar<&Fields::nearClip>},
-    {"SetCameraFarClip", &SetCameraScalar<&Fields::farClip, kUsageSetFarClip>},
+    {"SetCameraFarClip", &SetCameraScalar<&Fields::farClip, kUsageSetFarClip, &ClampClip>},
     {"GetCameraFarClip", &GetCameraScalar<&Fields::farClip>},
     {"SetDrawLayer", &Script_SetDrawLayer},
     {"GetDrawLayer", &Script_GetDrawLayer},
@@ -1064,7 +1135,15 @@ void __cdecl RegisterScriptMethods(void *L) {
         L, kMethods, static_cast<int>(sizeof(kMethods) / sizeof(kMethods[0])));
 }
 
+// Enum.ModelLightType (3.80 FrameAPIModelSceneFrameShared): SetLightType's.
+const Game::Lua::EnumIntegerEntry kModelLightType[] = {
+    {"Directional", 0},
+    {"Point", 1},
+};
+
 void RegisterLuaFunctions() {
+    Game::Lua::RegisterIntegerEnum("Enum", "ModelLightType", kModelLightType,
+                                   static_cast<int>(sizeof kModelLightType / sizeof kModelLightType[0]));
     void *L = Game::Lua::State();
     using CreateMeta_t = int(__cdecl *)(void *, void(__cdecl *)(void *));
     g_metaTable = reinterpret_cast<CreateMeta_t>(Offsets::FUN_FRAMESCRIPT_CREATE_SCRIPT_META_TABLE)(
@@ -1096,13 +1175,51 @@ float FrameAlpha(void *sceneFrame) {
     return static_cast<float>(static_cast<uint8_t>(alpha * parentAlpha / 255)) / 255.0f;
 }
 
-bool NumberArgs(void *L, int first, int count, const char *owner, const char *usage) {
+bool NumberArgs(void *L, int first, int count, const char *usage) {
     for (int i = 0; i < count; ++i) {
-        if (Game::Lua::IsNumber(L, first + i) == 0) {
-            Game::Lua::Error(L, "Usage: %s:%s", owner, usage);
+        if (!Game::Lua::IsNumber(L, first + i)) {
+            Game::Lua::ArgError(L, first + i, usage);
             return false;
         }
     }
+    return true;
+}
+
+bool NumberArg(void *L, int idx, const char *usage, float &out) {
+    if (!Game::Lua::IsNumber(L, idx)) {
+        Game::Lua::ArgError(L, idx, usage);
+        return false;
+    }
+    const double v = Game::Lua::ToNumber(L, idx);
+    char detail[320];
+    if (!std::isfinite(v)) {
+        std::snprintf(detail, sizeof(detail), "must be a finite number - %s", usage);
+        Game::Lua::ArgError(L, idx, detail);
+        return false;
+    }
+    if (v < -static_cast<double>(FLT_MAX) || v > static_cast<double>(FLT_MAX)) {
+        std::snprintf(detail, sizeof(detail), "outside of expected range %e to %e - %s",
+                      -static_cast<double>(FLT_MAX), static_cast<double>(FLT_MAX), usage);
+        Game::Lua::ArgError(L, idx, detail);
+        return false;
+    }
+    out = static_cast<float>(v);
+    return true;
+}
+
+bool IntegerArg(void *L, int idx, const char *usage, int &out) {
+    if (!Game::Lua::IsNumber(L, idx)) {
+        Game::Lua::ArgError(L, idx, usage);
+        return false;
+    }
+    const double v = Game::Lua::ToNumber(L, idx);
+    if (!(v >= static_cast<double>(INT_MIN) && v <= static_cast<double>(INT_MAX))) {
+        char detail[320];
+        std::snprintf(detail, sizeof(detail), "outside of expected range %i to %i - %s", INT_MIN, INT_MAX, usage);
+        Game::Lua::ArgError(L, idx, detail);
+        return false;
+    }
+    out = static_cast<int>(v);
     return true;
 }
 

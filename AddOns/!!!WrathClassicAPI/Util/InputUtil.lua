@@ -14,3 +14,11 @@ function InputUtil.GetCursorDelta(parent)
 	local scale = parent:GetEffectiveScale();
 	return x / scale, y / scale;
 end
+
+-- 3.80's Blizzard_UIParent/Shared/UIParent.lua: the cursor's move in
+-- UIParent's units, which its OrbitCameraMixin reads.
+function GetScaledCursorDelta()
+	local uiScale = UIParent:GetEffectiveScale();
+	local x, y = GetCursorDelta();
+	return x / uiScale, y / uiScale;
+end

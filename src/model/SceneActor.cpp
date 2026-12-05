@@ -305,6 +305,13 @@ void Actor::RunScript(int index, int nargs) {
 
 // ---- the model ----------------------------------------------------------------------
 
+void Actor::Pause(bool held, bool affectsGlobalPause) {
+    paused = held;
+    if (affectsGlobalPause)
+        globalPaused = held;
+    heldTimeMs = -1;
+}
+
 void Actor::ReleaseModel() {
     if (model == nullptr)
         return;
@@ -586,6 +593,11 @@ namespace {
 
 Actor *Self(void *L) { return static_cast<Actor *>(UI::FrameObject::ResolveSelf(L, ActorTypeId())); }
 
+// 3.80's animation bound (0x74A): an animation at or past it is not played.
+constexpr uint32_t kAnimationEnd = 0x74A;
+// AnimationData.dbc's Mount, what AttachToMount plays for 0.
+constexpr uint32_t kAnimMount = 91;
+
 // HasScript / GetScript / SetScript / HookScript, as the engine's animation
 // objects have them (CSimpleAnimGroup_Scripts.cpp 0x004A7480..0x004A7780).
 ScriptIx *ScriptArg(void *L, Actor *actor, const char *usage) {
@@ -705,10 +717,14 @@ bool ShowCreatureDisplay(Actor &actor, uint32_t displayID) {
 
 int __cdecl Script_SetModelByCreatureDisplayID(void *L) {
     Actor *actor = Self(L);
+    int displayID = 0;
     if (actor == nullptr ||
-        !NumberArgs(L, 2, 1, actor->DisplayName(), "SetModelByCreatureDisplayID(creatureDisplayID)"))
+        !IntegerArg(L, 2,
+                    "Usage: local success = self:SetModelByCreatureDisplayID(creatureDisplayID [, "
+                    "useActivePlayerCustomizations])",
+                    displayID))
         return 0;
-    Game::Lua::PushBool(L, ShowCreatureDisplay(*actor, static_cast<uint32_t>(Game::Lua::ToNumber(L, 2))));
+    Game::Lua::PushBool(L, ShowCreatureDisplay(*actor, static_cast<uint32_t>(displayID)));
     return 1;
 }
 
@@ -716,14 +732,15 @@ int __cdecl Script_SetModelByPath(void *L) {
     Actor *actor = Self(L);
     if (actor == nullptr)
         return 0;
-    if (!Game::Lua::IsString(L, 2)) {
-        Game::Lua::Error(L, "Usage: %s:SetModelByPath(asset)", actor->DisplayName());
-        return 0;
-    }
+    if (!Game::Lua::IsString(L, 2))
+        return Game::Lua::ArgError(L, 2, "Usage: local success = self:SetModelByPath(asset [, useMips])");
+    // A path that makes no model leaves the old one (3.80 0x140C58CF0).
     const char *path = Game::Lua::ToString(L, 2);
-    actor->ClearModel();
     void *model = *path != '\0' ? CreateM2(actor->SceneFrame(), path, 1) : nullptr;
-    actor->SetModel(model, path, nullptr);
+    if (model != nullptr) {
+        actor->ClearModel();
+        actor->SetModel(model, path, nullptr);
+    }
     Game::Lua::PushBool(L, model != nullptr);
     return 1;
 }
@@ -752,7 +769,7 @@ int __cdecl Script_GetModelPath(void *L) {
 
 int __cdecl Script_SetPosition(void *L) {
     Actor *actor = Self(L);
-    if (actor == nullptr || !NumberArgs(L, 2, 3, actor->DisplayName(), "SetPosition(x, y, z)"))
+    if (actor == nullptr || !NumberArgs(L, 2, 3, "Usage: self:SetPosition(position)"))
         return 0;
     for (int i = 0; i < 3; ++i)
         actor->position[i] = FloatArg(L, 2 + i);
@@ -768,16 +785,21 @@ int __cdecl Script_GetPosition(void *L) {
     return 3;
 }
 
-constexpr char kUsageSetYaw[] = "SetYaw(yaw)";
-constexpr char kUsageSetPitch[] = "SetPitch(pitch)";
-constexpr char kUsageSetRoll[] = "SetRoll(roll)";
-constexpr char kUsageSetScale[] = "SetScale(scale)";
+constexpr char kUsageSetYaw[] = "Usage: self:SetYaw(yaw)";
+constexpr char kUsageSetPitch[] = "Usage: self:SetPitch(pitch)";
+constexpr char kUsageSetRoll[] = "Usage: self:SetRoll(roll)";
+constexpr char kUsageSetScale[] = "Usage: self:SetScale(scale)";
 
-template <float Actor::*Field, const char *Usage> int __cdecl SetFloat(void *L) {
+float Unclamped(float v) { return v; }
+float ClampScale(float v) { return v > 0.01f ? v : 0.01f; }
+
+template <float Actor::*Field, const char *Usage, float (*Clamp)(float) = &Unclamped>
+int __cdecl SetFloat(void *L) {
     Actor *actor = Self(L);
-    if (actor == nullptr || !NumberArgs(L, 2, 1, actor->DisplayName(), Usage))
+    float value = 0.0f;
+    if (actor == nullptr || !NumberArg(L, 2, Usage, value))
         return 0;
-    actor->*Field = FloatArg(L, 2);
+    actor->*Field = Clamp(value);
     return 0;
 }
 
@@ -791,9 +813,9 @@ template <float Actor::*Field> int __cdecl GetFloat(void *L) {
 
 int __cdecl Script_SetAlpha(void *L) {
     Actor *actor = Self(L);
-    if (actor == nullptr || !NumberArgs(L, 2, 1, actor->DisplayName(), "SetAlpha(alpha)"))
+    float a = 0.0f;
+    if (actor == nullptr || !NumberArg(L, 2, "Usage: self:SetAlpha(alpha)", a))
         return 0;
-    const float a = FloatArg(L, 2);
     actor->alpha = a < 0.0f ? 0.0f : (a > 1.0f ? 1.0f : a);
     actor->ApplyAlpha();
     return 0;
@@ -851,15 +873,42 @@ int __cdecl Script_IsVisible(void *L) {
     return 1;
 }
 
+// luaL_optnumber: `fallback` when the argument is nil or missing, else a
+// number, or the argument error "number expected, got <type>".
+bool OptLuaNumber(void *L, int idx, float fallback, float &out) {
+    if (Game::Lua::Type(L, idx) <= Game::Lua::TYPE_NIL) {
+        out = fallback;
+        return true;
+    }
+    if (!Game::Lua::IsNumber(L, idx)) {
+        char message[96];
+        std::snprintf(message, sizeof message, "number expected, got %s",
+                      Game::Lua::TypeName(L, Game::Lua::Type(L, idx)));
+        Game::Lua::ArgError(L, idx, message);
+        return false;
+    }
+    out = static_cast<float>(Game::Lua::ToNumber(L, idx));
+    return true;
+}
+
+// 3.80 (as ClassicAPI ports it): the animation a number read as a uint16,
+// one at or past kAnimationEnd ignored; speed and offset luaL_optnumber.
 int __cdecl Script_SetAnimation(void *L) {
     Actor *actor = Self(L);
-    if (actor == nullptr || !NumberArgs(L, 2, 1, actor->DisplayName(),
-                                        "SetAnimation(animation [, variation, animSpeed, animOffsetSeconds])"))
+    if (actor == nullptr)
         return 0;
-    actor->animation = static_cast<uint32_t>(Game::Lua::ToNumber(L, 2));
+    if (!Game::Lua::IsNumber(L, 2))
+        return Game::Lua::Error(L, "%s:SetAnimation(): Invalid animation type used", actor->DisplayName());
+    const auto animation = static_cast<uint16_t>(static_cast<int64_t>(Game::Lua::ToNumber(L, 2)));
+    float speed = 1.0f, offset = 0.0f;
+    if (!OptLuaNumber(L, 4, 1.0f, speed) || !OptLuaNumber(L, 5, 0.0f, offset))
+        return 0;
+    if (animation >= kAnimationEnd)
+        return 0;
+    actor->animation = animation;
     actor->variation = Game::Lua::IsNumber(L, 3) ? static_cast<int>(Game::Lua::ToNumber(L, 3)) : -1;
-    actor->animSpeed = Game::Lua::IsNumber(L, 4) ? FloatArg(L, 4) : 1.0f;
-    actor->animOffsetSec = Game::Lua::IsNumber(L, 5) ? FloatArg(L, 5) : 0.0f;
+    actor->animSpeed = speed;
+    actor->animOffsetSec = offset;
     actor->PlayAnimation();
     return 0;
 }
@@ -892,21 +941,24 @@ int __cdecl Script_SetModelByUnit(void *L) {
     Actor *actor = Self(L);
     if (actor == nullptr)
         return 0;
-    if (!Game::Lua::IsString(L, 2)) {
-        Game::Lua::Error(L, "Usage: %s:SetModelByUnit(unit [, sheatheWeapons, autoDress, hideWeapons, usePlayerNativeForm])",
-                         actor->DisplayName());
-        return 0;
-    }
+    if (!Game::Lua::IsString(L, 2))
+        return Game::Lua::ArgError(L, 2,
+                                   "Usage: local success = self:SetModelByUnit(unit [, sheatheWeapons, autoDress, "
+                                   "hideWeapons, usePlayerNativeForm, holdBowString, customRaceID])");
     Game::Lua::PushBool(L, actor->SetModelByUnit(Game::Lua::ToString(L, 2), OptBool(L, 3, false), OptBool(L, 4, true),
                                                  OptBool(L, 5, false), OptBool(L, 6, true)));
     return 1;
 }
 
-// GetModelUnitGUID() -> the shown unit's GUID, or nil.
+// GetModelUnitGUID() -> the shown unit's GUID, or nil (3.80 0x140C56770).
 int __cdecl Script_GetModelUnitGUID(void *L) {
     Actor *actor = Self(L);
-    if (actor == nullptr || (actor->unitGuid[0] == 0 && actor->unitGuid[1] == 0))
+    if (actor == nullptr)
         return 0;
+    if (actor->unitGuid[0] == 0 && actor->unitGuid[1] == 0) {
+        Game::Lua::PushNil(L);
+        return 1;
+    }
     char buf[Guid::STRING_SIZE];
     Game::Lua::PushString(L, Guid::Format({actor->unitGuid[0], actor->unitGuid[1]}, buf, sizeof buf));
     return 1;
@@ -979,14 +1031,14 @@ int __cdecl Script_Undress(void *L) {
 
 int __cdecl Script_UndressSlot(void *L) {
     Actor *actor = Self(L);
-    if (actor != nullptr && NumberArgs(L, 2, 1, actor->DisplayName(), "UndressSlot(inventorySlot)"))
+    if (actor != nullptr && NumberArgs(L, 2, 1, "Usage: self:UndressSlot(inventorySlots)"))
         actor->UndressSlot(static_cast<int>(Game::Lua::ToNumber(L, 2)));
     return 0;
 }
 
 int __cdecl Script_DressPlayerSlot(void *L) {
     Actor *actor = Self(L);
-    if (actor != nullptr && NumberArgs(L, 2, 1, actor->DisplayName(), "DressPlayerSlot(inventorySlot)"))
+    if (actor != nullptr && NumberArgs(L, 2, 1, "Usage: self:DressPlayerSlot(invSlot)"))
         actor->DressPlayerSlot(static_cast<int>(Game::Lua::ToNumber(L, 2)));
     return 0;
 }
@@ -999,8 +1051,12 @@ int __cdecl Script_Dress(void *L) {
 
 // SetSheathed(sheathed [, hidden])
 int __cdecl Script_SetSheathed(void *L) {
-    if (Actor *actor = Self(L))
-        actor->SetSheathed(Game::Lua::ToBoolean(L, 2) != 0, OptBool(L, 3, false));
+    Actor *actor = Self(L);
+    if (actor == nullptr)
+        return 0;
+    if (Game::Lua::Type(L, 2) <= Game::Lua::TYPE_NIL)
+        return Game::Lua::ArgError(L, 2, "Usage: self:SetSheathed(sheathed [, hidden])");
+    actor->SetSheathed(Game::Lua::ToBoolean(L, 2) != 0, OptBool(L, 3, false));
     return 0;
 }
 
@@ -1029,10 +1085,12 @@ int __cdecl Script_GetAutoDress(void *L) {
 // SetSpellVisualKit([spellVisualKitID [, oneShot]]): 0 or none removes the kit.
 int __cdecl Script_SetSpellVisualKit(void *L) {
     Actor *actor = Self(L);
-    if (actor == nullptr)
+    int kitID = 0;
+    if (actor == nullptr ||
+        (Game::Lua::Type(L, 2) > Game::Lua::TYPE_NIL &&
+         !IntegerArg(L, 2, "Usage: self:SetSpellVisualKit([spellVisualKitID, oneShot])", kitID)))
         return 0;
-    const auto kitID = Game::Lua::IsNumber(L, 2) ? static_cast<uint32_t>(Game::Lua::ToNumber(L, 2)) : 0u;
-    actor->SetSpellVisualKit(kitID, Game::Lua::ToBoolean(L, 3) != 0);
+    actor->SetSpellVisualKit(static_cast<uint32_t>(kitID), Game::Lua::ToBoolean(L, 3) != 0);
     return 0;
 }
 
@@ -1045,11 +1103,13 @@ int __cdecl Script_GetSpellVisualKit(void *L) {
 }
 
 // This client has no animation kits (AnimKit data is a later client's):
-// there is nothing to play or stop.
+// there is nothing to play or stop. PlayAnimationKit still reads its
+// arguments (3.80 0x140C57600): the kit is a required int32.
 int __cdecl Script_PlayAnimationKit(void *L) {
     Actor *actor = Self(L);
+    int kit = 0;
     if (actor != nullptr)
-        NumberArgs(L, 2, 1, actor->DisplayName(), "PlayAnimationKit(animationKit [, isLooping])");
+        IntegerArg(L, 2, "Usage: self:PlayAnimationKit(animationKit [, isLooping])", kit);
     return 0;
 }
 
@@ -1060,9 +1120,13 @@ int __cdecl Script_StopAnimationKit(void *L) {
 
 int __cdecl Script_SetAnimationBlendOperation(void *L) {
     Actor *actor = Self(L);
-    if (actor == nullptr || !NumberArgs(L, 2, 1, actor->DisplayName(), "SetAnimationBlendOperation(blendOperation)"))
+    if (actor == nullptr)
         return 0;
-    actor->blendOperation = Game::Lua::ToNumber(L, 2) != 0.0 ? 1u : 0u;
+    // 3.80 0x140C625C0: an integer 0 (None) or 1 (Anim), else the usage error.
+    const double v = Game::Lua::IsNumber(L, 2) ? std::trunc(Game::Lua::ToNumber(L, 2)) : -1.0;
+    if (!(v >= 0.0 && v <= 1.0))
+        return Game::Lua::ArgError(L, 2, "Usage: self:SetAnimationBlendOperation(blendOp)");
+    actor->blendOperation = static_cast<uint32_t>(v);
     return 0;
 }
 
@@ -1074,41 +1138,47 @@ int __cdecl Script_GetAnimationBlendOperation(void *L) {
     return 1;
 }
 
-// Six numbers, bottom x, y, z then top x, y, z (what the retail getters
-// return and ModelSceneActorMixin reads); nothing until the model loads.
-int PushBox(void *L, const float (&box)[6]) {
-    for (float v : box)
-        Game::Lua::PushNumber(L, v);
+// Six numbers, bottom x, y, z then top x, y, z (what ModelSceneActorMixin
+// reads), or six nils until the model loads (3.80's pusher 0x140C624E0).
+int PushBox(void *L, const float (&box)[6], bool valid) {
+    for (float v : box) {
+        if (valid)
+            Game::Lua::PushNumber(L, v);
+        else
+            Game::Lua::PushNil(L);
+    }
     return 6;
 }
 
 int __cdecl Script_GetActiveBoundingBox(void *L) {
     Actor *actor = Self(L);
-    if (actor == nullptr || !actor->loaded)
+    if (actor == nullptr)
         return 0;
-    float box[6];
-    ActiveBounds(actor->model, box);
-    return PushBox(L, box);
+    float box[6] = {};
+    if (actor->loaded)
+        ActiveBounds(actor->model, box);
+    return PushBox(L, box, actor->loaded);
 }
 
 int __cdecl Script_GetMaxBoundingBox(void *L) {
     Actor *actor = Self(L);
-    if (actor == nullptr || !actor->loaded)
+    if (actor == nullptr)
         return 0;
-    float box[6];
-    reinterpret_cast<void *(__fastcall *)(void *, void *, float *)>(Offsets::FUN_M2MODEL_GET_BOUNDING_BOX)(
-        actor->model, nullptr, box);
-    return PushBox(L, box);
+    float box[6] = {};
+    if (actor->loaded)
+        reinterpret_cast<void *(__fastcall *)(void *, void *, float *)>(Offsets::FUN_M2MODEL_GET_BOUNDING_BOX)(
+            actor->model, nullptr, box);
+    return PushBox(L, box, actor->loaded);
 }
 
 int __cdecl Script_SetPaused(void *L) {
     Actor *actor = Self(L);
     if (actor == nullptr)
         return 0;
-    actor->paused = Game::Lua::ToBoolean(L, 2) != 0;
-    if (Game::Lua::Type(L, 3) <= Game::Lua::TYPE_NIL || Game::Lua::ToBoolean(L, 3) != 0)
-        actor->globalPaused = actor->paused;
-    actor->heldTimeMs = -1;
+    if (Game::Lua::Type(L, 2) <= Game::Lua::TYPE_NIL)
+        return Game::Lua::ArgError(L, 2, "Usage: self:SetPaused(paused [, affectsGlobalPause])");
+    actor->Pause(Game::Lua::ToBoolean(L, 2) != 0,
+                 Game::Lua::Type(L, 3) <= Game::Lua::TYPE_NIL || Game::Lua::ToBoolean(L, 3) != 0);
     return 0;
 }
 
@@ -1136,21 +1206,29 @@ Actor *RiderArg(void *L, const Actor *mount, const char *usage) {
         reinterpret_cast<IsA_t>(At<const void *const *>(object, 0)[Offsets::VTBL_OFF_SCRIPTOBJECT_IS_A / 4])(
             object, nullptr, ActorTypeId()))
         return static_cast<Actor *>(object);
-    Game::Lua::Error(L, "Usage: %s:%s", mount->DisplayName(), usage);
+    Game::Lua::ArgError(L, 2, usage);
     return nullptr;
 }
 
+// 3.80 (0x140C51FA0): the animation a number below kAnimationEnd, 0 standing
+// for Mount (91); the kit always set, 0 clearing the rider's.
 int __cdecl Script_AttachToMount(void *L) {
-    constexpr char kUsage[] = "AttachToMount(rider, animation [, spellKitVisualID])";
+    constexpr char kUsage[] = "Usage: local success = self:AttachToMount(rider, animation [, spellKitVisualID])";
     Actor *mount = Self(L);
     if (mount == nullptr)
         return 0;
     Actor *rider = RiderArg(L, mount, kUsage);
-    if (rider == nullptr || !NumberArgs(L, 3, 1, mount->DisplayName(), kUsage))
+    if (rider == nullptr || !NumberArgs(L, 3, 1, kUsage))
         return 0;
-    const bool seated = mount->Seat(*rider, static_cast<uint32_t>(Game::Lua::ToNumber(L, 3)));
-    if (seated && Game::Lua::IsNumber(L, 4) && Game::Lua::ToNumber(L, 4) != 0.0)
-        rider->SetSpellVisualKit(static_cast<uint32_t>(Game::Lua::ToNumber(L, 4)), false);
+    const double animation = std::trunc(Game::Lua::ToNumber(L, 3));
+    if (!(animation >= 0.0 && animation < kAnimationEnd))
+        return Game::Lua::ArgError(L, 3, kUsage);
+    int kit = 0;
+    if (Game::Lua::Type(L, 4) > Game::Lua::TYPE_NIL && !IntegerArg(L, 4, kUsage, kit))
+        return 0;
+    const bool seated = mount->Seat(*rider, animation != 0.0 ? static_cast<uint32_t>(animation) : kAnimMount);
+    if (seated)
+        rider->SetSpellVisualKit(static_cast<uint32_t>(kit), false);
     Game::Lua::PushBool(L, seated);
     return 1;
 }
@@ -1158,7 +1236,7 @@ int __cdecl Script_AttachToMount(void *L) {
 // Only takes the rider off: it keeps the seat animation.
 int __cdecl Script_DetachFromMount(void *L) {
     Actor *mount = Self(L);
-    Actor *rider = mount != nullptr ? RiderArg(L, mount, "DetachFromMount(rider)") : nullptr;
+    Actor *rider = mount != nullptr ? RiderArg(L, mount, "Usage: local success = self:DetachFromMount(rider)") : nullptr;
     if (rider == nullptr)
         return 0;
     const bool seated = mount->model != nullptr && rider->model != nullptr &&
@@ -1174,7 +1252,7 @@ int __cdecl Script_DetachFromMount(void *L) {
 // CreatureModelScale. The rider fits the mount at 1 over it.
 int __cdecl Script_CalculateMountScale(void *L) {
     Actor *mount = Self(L);
-    if (mount == nullptr || RiderArg(L, mount, "CalculateMountScale(rider)") == nullptr)
+    if (mount == nullptr || RiderArg(L, mount, "Usage: local scale = self:CalculateMountScale(rider)") == nullptr)
         return 0;
     Game::Lua::PushNumber(L, mount->displayScale);
     return 1;
@@ -1218,7 +1296,7 @@ const Method kMethods[] = {
     {"GetPitch", &GetFloat<&Actor::pitch>},
     {"SetRoll", &SetFloat<&Actor::roll, kUsageSetRoll>},
     {"GetRoll", &GetFloat<&Actor::roll>},
-    {"SetScale", &SetFloat<&Actor::scale, kUsageSetScale>},
+    {"SetScale", &SetFloat<&Actor::scale, kUsageSetScale, &ClampScale>},
     {"GetScale", &GetFloat<&Actor::scale>},
     {"SetAlpha", &Script_SetAlpha},
     {"GetAlpha", &GetFloat<&Actor::alpha>},
