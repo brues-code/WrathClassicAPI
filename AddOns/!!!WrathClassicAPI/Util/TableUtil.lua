@@ -58,6 +58,27 @@ function CreateTableReverseEnumerator(tbl, minIndex, maxIndex)
     return Enumerator, tbl, maxIndex
 end
 
+function tDeleteItem(tbl, item)
+	local size = #tbl;
+	local index = size;
+	while index > 0 do
+		if item == tbl[index] then
+			tRemove(tbl, index);
+		end
+		index = index - 1;
+	end
+	return size - #tbl;
+end
+
+function tContains(tbl, item)
+	for k, v in pairs(tbl) do
+		if item == v then
+			return true;
+		end
+	end
+	return false;
+end
+
 function tIndexOf(tbl, item)
     for i, v in ipairs(tbl) do
         if item == v then
@@ -269,8 +290,8 @@ function TableUtil.Transform(tbl, op)
     local result = {}
     for k, v in pairs(tbl) do
         tInsert(result, op(v))
-        return result
     end
+    return result
 end
 
 -- Returns the value in a table deemed smallest by evaluating each value returned by the op function parameter.
@@ -401,8 +422,8 @@ function SafePack(...)
     return tbl
 end
 
-function SafeUnpack(tbl)
-    return unpack(tbl, 1, tbl.n)
+function SafeUnpack(tbl, startIndex)
+    return unpack(tbl, startIndex or 1, tbl.n)
 end
 
 -- Returns the length of a table, accounting for the possibility of a table constructed using SafePack.
@@ -520,8 +541,7 @@ end
 
 function TableUtil.GetTableValueListFromEnumeration(tableKey, ...)
     local values = {}
-    local enumeration = ...
-    for enumerationKey, tbl in enumeration do
+    for enumerationKey, tbl in ... do
         tInsert(values, tbl[tableKey])
     end
 
@@ -608,9 +628,16 @@ function TableUtil.CreatePriorityTable(comparator, isAssociative)
 
     local t = {}
 
+    local function GetKey(k)
+        if isAssociative then
+            return keyToPosMap[k]
+        end
+        return k
+    end
+
     function t:Get(k)
-        local key = isAssociative and keyToPosMap[k] or k
-        return sortedArray[key]
+        local key = GetKey(k)
+        return key and sortedArray[key] or nil
     end
 
     if not isAssociative then
@@ -620,12 +647,14 @@ function TableUtil.CreatePriorityTable(comparator, isAssociative)
     end
 
     function t:Remove(k)
-        local key = isAssociative and keyToPosMap[k] or k
-        tRemove(sortedArray, key)
-        if isAssociative then
-            keyToPosMap[k] = nil
-            local shiftUp = false
-            ShiftPositionMap(key, shiftUp)
+        local key = GetKey(k)
+        if key then
+            tRemove(sortedArray, key)
+            if isAssociative then
+                keyToPosMap[k] = nil
+                local shiftUp = false
+                ShiftPositionMap(key, shiftUp)
+            end
         end
     end
 

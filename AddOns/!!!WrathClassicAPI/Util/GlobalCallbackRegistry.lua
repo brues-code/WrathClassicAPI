@@ -81,3 +81,8 @@ function EventRegistry:GetEventCounts(...)
 end
 
 EventRegistry:OnLoad()
+
+-- Meant for use in secure outbound files.
+function SecureOutboundUtil_TriggerEvent(event, ...)
+    EventRegistry:TriggerEvent(event, ...)
+end

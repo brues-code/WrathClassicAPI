@@ -994,9 +994,10 @@ enum Offsets {
     // `FrameScript_FireOnUpdate` — engine's per-frame dispatcher that
     // fires every Lua-bound `OnUpdate` handler. Cross-checked against
     // awesome_wotlk (uses this same offset for its own per-frame hook).
-    // `__cdecl(int a1, int a2, int a3, int a4)`; body is just a pair
-    // of helper calls (dispatch all frame OnUpdates + process delayed
-    // events). We hook to drive `C_Timer.*` dispatch — args ignored.
+    // `__cdecl PaintScreen(param, rect, visible, float elapsedSec)`; body
+    // is `CSimpleTop::OnLayerUpdate(elapsedSec)` + `OnLayerRender()`. We
+    // hook to drive `C_Timer.*` dispatch and to record `elapsedSec` for
+    // `GetTickTime`.
     FUN_FRAMESCRIPT_FIRE_ON_UPDATE = 0x00495810,
 
     // Player spell-knowledge bitmap pointer — single-deref global

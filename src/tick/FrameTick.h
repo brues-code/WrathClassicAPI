@@ -41,4 +41,8 @@ struct AutoSubscribeBefore {
     AutoSubscribeBefore *next;
 };
 
+// Elapsed seconds of the current (or last) render frame: the value the
+// frame's OnUpdate handlers receive.
+float ElapsedSeconds();
+
 } // namespace Tick::FrameTick

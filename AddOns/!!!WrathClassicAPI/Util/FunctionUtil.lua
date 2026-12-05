@@ -4,24 +4,6 @@
 --   - 3.3.5 Lua 5.1's xpcall is strictly (f, handler) — no trailing args.
 --     We wrap the script call in a local closure that captures frame
 --     and arg pack.
---   - CallErrorHandler isn't in 3.3.5; route through geterrorhandler()
---     (same pattern as ItemUtil.lua).
---   - `assertsafe` isn't a global in stock 3.3.5; defined as a local
---     fallback so this file stays self-contained.
-
-local function CallErrorHandler(err)
-	local h = geterrorhandler and geterrorhandler()
-	if h then return h(err) end
-end
-
--- Match the modern assertsafe semantics: only fires when `condition` is
--- falsy. Calls with just a message string are no-ops (the message ends
--- up as the condition and is truthy) — matches Blizzard's source.
-local function assertsafe(condition, msg)
-	if not condition then
-		CallErrorHandler(msg or "assertion failed!")
-	end
-end
 
 function ExecuteFrameScript(frame, scriptName, ...)
 	local script = frame:GetScript(scriptName);
@@ -138,7 +120,7 @@ local function GenerateClosureInternal(generatorArray, f, ...)
 		return generator(f, ...);
 	end
 
-	assertsafe(false, "Closure generation does not support more than " .. (#generatorArray - 1) .. " parameters");
+	assertsafe("Closure generation does not support more than " .. (#generatorArray - 1) .. " parameters");
 	return nil;
 end
 

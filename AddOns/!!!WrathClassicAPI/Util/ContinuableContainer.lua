@@ -1,7 +1,6 @@
 -- Backport of Blizzard_ObjectAPI/ContinuableContainer.lua to 3.3.5a / Lua 5.1.
 --
 -- Implementation differences from the modern source:
---   - CallErrorHandler isn't in 3.3.5; route through geterrorhandler().
 --   - RecheckEvictableContinuables re-requests the evicted object itself;
 --     the modern source names an undefined `continuable` there and errors.
 
@@ -19,11 +18,6 @@ ContinuableContainer = {}
         -- code to execute once all continuables are ready, could be immediate
     end)
 ]]
-
-local function ContinuableContainerErrorHandler(err)
-    local h = geterrorhandler and geterrorhandler()
-    if h then return h(err) end
-end
 
 --[[static]] function ContinuableContainer:Create()
     return CreateFromMixins(self)
@@ -85,7 +79,7 @@ function ContinuableContainer:CheckIfSatisifed()
         self.continuables = nil
         self.evictableObjects = nil
 
-        xpcall(callbackFunction, ContinuableContainerErrorHandler)
+        xpcall(callbackFunction, CallErrorHandler)
     end
 end
 

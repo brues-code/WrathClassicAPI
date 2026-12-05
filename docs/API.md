@@ -206,6 +206,7 @@ Conventions:
   - [`Texture:SetDesaturation(amount)` / `Texture:GetDesaturation()`](#texturesetdesaturationamount--texturegetdesaturation)
 - [Time](#time)
   - [`GetServerTime()`](#getservertime)
+  - [`GetTickTime()`](#getticktime)
   - [`C_DateAndTime.GetCurrentCalendarTime()`](#c_dateandtimegetcurrentcalendartime)
   - [`C_DateAndTime.GetCalendarTimeFromEpoch(epoch)`](#c_dateandtimegetcalendartimefromepochepoch)
   - [`C_DateAndTime.AdjustTimeByDays(t, days)` / `AdjustTimeByMinutes(t, minutes)`](#c_dateandtimeadjusttimebydayst-days--adjusttimebyminutest-minutes)
@@ -2083,9 +2084,10 @@ reusable sets of methods and fields.
 ### `Mixin(object, ...)` / `CreateFromMixins(...)`
 
 `Mixin(object, ...)` shallow-copies every key/value from each following table
-argument onto `object` and returns `object`; non-table arguments are skipped.
-`CreateFromMixins(...)` is `Mixin({}, ...)` — it returns a fresh table with the
-mixins applied.
+argument onto `object` and returns `object`. `CreateFromMixins(...)` is
+`Mixin({}, ...)` — it returns a fresh table with the mixins applied. Every
+argument must be a table: a `nil` or other non-table argument (usually a
+misspelt or not-yet-loaded mixin) raises a usage error.
 
 ```lua
 local o = Mixin({ x = 1 }, { y = 2 }, { z = 3 })
@@ -3464,6 +3466,16 @@ granularity only — we interpolate seconds via `GetTickCount` deltas
 between minute boundaries. **Cold-start caveat**: the first reported
 minute lands at :00 (off by up to 59s); subsequent calls are accurate
 within a few hundred ms once we've observed a minute rollover.
+
+### `GetTickTime()`
+
+Returns the elapsed time of the current frame in seconds: the same value
+this frame's `OnUpdate` handlers receive as `elapsed`. `FrameDeltaLerp`
+uses it to make a per-frame lerp independent of the frame rate.
+
+```lua
+local value = FrameDeltaLerp(current, target, 0.25)  -- eases toward target
+```
 
 ### `C_DateAndTime.GetCurrentCalendarTime()`
 

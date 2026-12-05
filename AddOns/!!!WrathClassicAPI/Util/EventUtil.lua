@@ -1,10 +1,8 @@
 -- Backport of FrameXML/EventUtil.lua to 3.3.5a / Lua 5.1.
 --
 -- Implementation differences from the modern source:
---   - 3.3.5 has no C_AddOns; the legacy IsAddOnLoaded(name) global fills
---     the same role.
---   - 3.3.5 has no secureexecuterange; queued callbacks are dispatched
---     by a plain ipairs loop.
+--   - 3.3.5 has no secureexecuterange; each queued callback runs in its
+--     own protected call, so an error is reported and the rest still run.
 --   - AreVariablesLoaded in the modern source sniffs GlueParent /
 --     UIParent.firstTimeLoaded. 3.3.5's UIParent.firstTimeLoaded isn't
 --     reliable here, so we track a private flag flipped on
@@ -78,14 +76,13 @@ function EventUtil.TriggerOnVariablesLoaded()
     variablesLoaded = true
 
     for _, callback in ipairs(eventUtilVariablesLoadedCallbacks) do
-        callback()
+        xpcall(callback, CallErrorHandler)
     end
 end
 
 function EventUtil.ContinueOnAddOnLoaded(addOnName, callback)
-    -- 3.3.5's IsAddOnLoaded returns a single bool; modern WoW split that
-    -- into (isLoadedOrLoading, isLoaded). Treat truthy as "ready to use".
-    if IsAddOnLoaded(addOnName) then
+    local isLoadedOrLoading, isLoaded = C_AddOns.IsAddOnLoaded(addOnName)
+    if isLoaded then
         callback()
         return
     end

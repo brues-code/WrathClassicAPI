@@ -127,7 +127,7 @@ local itemCache = setmetatable({}, {
 function GetItemIDFromHyperlink(link)
 	local item = itemCache[link]
 	if item then
-		return item.itemID
+		return item[1]
 	end
 end
 

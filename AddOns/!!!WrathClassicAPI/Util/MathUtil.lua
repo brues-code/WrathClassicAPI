@@ -2,16 +2,25 @@
 -- (no `1/0` workaround needed) and the modern source's securecallfunction
 -- in CreateCounter still has no analogue on 3.3.5 — drop to a plain call.
 
+MathUtil =
+{
+	Epsilon = .000001,
+};
+
+MathUtil.ApproxZero = MathUtil.Epsilon;
+MathUtil.ApproxOne = 1.0 - MathUtil.Epsilon;
+
 local ceil = math.ceil
 local floor = math.floor
 local random = math.random
 local atan2 = math.atan2
 local sqrt = math.sqrt
 
-function CreateCounter(initialCount)
+function CreateCounter(initialCount, step)
     local count = initialCount or 0
+    step = step or 1
     return function()
-        count = count + 1
+        count = count + step
         return count
     end
 end
@@ -66,8 +75,8 @@ function DeltaLerp(startValue, endValue, amount, timeSec)
     return Lerp(startValue, endValue, Saturate(amount * timeSec * TARGET_FRAME_PER_SEC))
 end
 
-function FrameDeltaLerp(startValue, endValue, amount, elapsed)
-    return DeltaLerp(startValue, endValue, amount, elapsed)
+function FrameDeltaLerp(startValue, endValue, amount)
+    return DeltaLerp(startValue, endValue, amount, GetTickTime())
 end
 
 function RandomFloatInRange(minValue, maxValue)
@@ -124,4 +133,32 @@ end
 
 function CalculateAngleBetween(x1, y1, x2, y2)
     return atan2(y2 - y1, x2 - x1)
+end
+
+AccumulatorMixin = {};
+
+function AccumulatorMixin:Init(initialCount)
+	self.count = initialCount or 0;
+end
+
+function AccumulatorMixin:Add(count)
+	self.count = self.count + count;
+	return self.count;
+end
+
+function AccumulatorMixin:Subtract(count)
+	self.count = self.count - count;
+	return self.count;
+end
+
+function AccumulatorMixin:Count()
+	return self.count;
+end
+
+function AccumulatorMixin:Reset(resetCount)
+	self.count = resetCount or 0;
+end
+
+function CreateAccumulator(initialCount)
+	return CreateAndInitFromMixin(AccumulatorMixin, initialCount);
 end

@@ -1,23 +1,23 @@
 -- Backport of FrameXML/CallbackRegistryMixin.lua to 3.3.5a / Lua 5.1.
 --
 -- Implementation differences from the modern source:
---   - 3.3.5 has no taint or Secure-Templates system, so the entire
+--   - 3.3.5 has no taint or Secure-Templates system, so the
 --     AttributeDelegate/SetForbidden machinery for inserting event keys
---     into the callback tables is unnecessary. Sub-tables are allocated
---     lazily inside RegisterCallback instead.
---   - securecallfunction/secureexecuterange don't exist; they reduce to
---     direct calls / explicit for-loops here.
+--     and creating deferred-callback tables is unnecessary; the tables are
+--     created directly.
+--   - securecallfunction/secureexecuterange don't exist. ExecuteRange
+--     below reproduces secureexecuterange: each callback runs protected,
+--     an error goes to the error handler, and the walk continues.
 --   - EnumUtil.MakeEnum is inlined as a plain string table.
---   - GenerateClosure doesn't exist in 3.3.5; provide a local one that
---     captures registration-time varargs.
+--   - GenerateClosure is a local that binds any number of varargs.
 
 local generateOwnerID = CreateCounter()
 
 local CallbackType = { Closure = "Closure", Function = "Function" }
 
 -- Local GenerateClosure: binds `func` plus all of `...` so a later call
--- invokes func(boundArgs..., callArgs...). Mirrors the modern helper of
--- the same name. Pack via select("#", ...) so embedded nils survive.
+-- invokes func(boundArgs..., callArgs...). Pack via select("#", ...) so
+-- embedded nils survive.
 local function GenerateClosure(func, ...)
     local boundN = select("#", ...)
     local bound = { ... }
@@ -30,6 +30,25 @@ local function GenerateClosure(func, ...)
     end
 end
 
+-- secureexecuterange(tbl, func, ...): calls func(key, value, ...) for every
+-- pair, each in its own protected call.
+local function ExecuteRange(tbl, func, ...)
+    local n = select("#", ...)
+    local args = { ... }
+    for key, value in pairs(tbl) do
+        xpcall(function() func(key, value, unpack(args, 1, n)) end, CallErrorHandler)
+    end
+end
+
+local function GetOrCreateEntry(tbl, key)
+    local entry = tbl[key]
+    if entry == nil then
+        entry = {}
+        tbl[key] = entry
+    end
+    return entry
+end
+
 CallbackRegistryMixin = CallbackRegistryMixin or {}
 
 function CallbackRegistryMixin:OnLoad()
@@ -38,6 +57,9 @@ function CallbackRegistryMixin:OnLoad()
         callbackTables[value] = {}
     end
     self.callbackTables = callbackTables
+
+    self.executingEvents = {}
+    self.deferredCallbacks = {}
 end
 
 function CallbackRegistryMixin:SetUndefinedEventsAllowed(allowed)
@@ -57,6 +79,19 @@ function CallbackRegistryMixin:GetCallbacksByEvent(callbackType, event)
     return callbackTable[event]
 end
 
+-- Returns either the underlying callback table or a temporary table depending
+-- on if the event is currently being dispatched. The callbacks stored in the
+-- temporary table are merged into the underlying callback table after the
+-- dispatch is complete.
+function CallbackRegistryMixin:GetMutableCallbacksByEvent(callbackType, event)
+    if self.executingEvents[event] == nil then
+        return self:GetCallbacksByEvent(callbackType, event)
+    end
+
+    local deferrals = GetOrCreateEntry(self.deferredCallbacks, event)
+    return GetOrCreateEntry(deferrals, callbackType)
+end
+
 function CallbackRegistryMixin:HasRegistrantsForEvent(event)
     for _, callbackTable in pairs(self:GetCallbackTables()) do
         local callbacks = callbackTable[event]
@@ -67,9 +102,6 @@ function CallbackRegistryMixin:HasRegistrantsForEvent(event)
     return false
 end
 
--- Lazy allocation of per-event sub-tables. In the modern source this went
--- through a forbidden attribute frame for taint-isolation reasons; that's
--- a no-op consideration on 3.3.5, so we just assign here.
 function CallbackRegistryMixin:SecureInsertEvent(event)
     for _, callbackTable in pairs(self:GetCallbackTables()) do
         if not callbackTable[event] then
@@ -93,16 +125,15 @@ function CallbackRegistryMixin:RegisterCallback(event, func, owner, ...)
 
     self:SecureInsertEvent(event)
 
-    for _, callbackTable in pairs(self:GetCallbackTables()) do
-        local callbacks = callbackTable[event]
-        callbacks[owner] = nil
-    end
+    -- An owner can have a single callback per event. The simplest way to ensure
+    -- this is to remove all callbacks for the owner prior to new registration.
+    self:UnregisterCallback(event, owner)
 
     if select("#", ...) > 0 then
-        local callbacks = self:GetCallbacksByEvent(CallbackType.Closure, event)
+        local callbacks = self:GetMutableCallbacksByEvent(CallbackType.Closure, event)
         callbacks[owner] = GenerateClosure(func, owner, ...)
     else
-        local callbacks = self:GetCallbacksByEvent(CallbackType.Function, event)
+        local callbacks = self:GetMutableCallbacksByEvent(CallbackType.Function, event)
         callbacks[owner] = func
     end
 
@@ -124,6 +155,36 @@ function CallbackRegistryMixin:RegisterCallbackWithHandle(event, func, owner, ..
     return CreateCallbackHandle(self, event, owner)
 end
 
+function CallbackRegistryMixin:ReconcileDeferredCallbacks(event, closures, funcs)
+    self:CopyDeferredCallbacks(CallbackType.Closure, event, closures)
+    self:CopyDeferredCallbacks(CallbackType.Function, event, funcs)
+    self.deferredCallbacks[event] = nil
+end
+
+function CallbackRegistryMixin:CopyDeferredCallbacks(callbackType, event, target)
+    local deferrals = self.deferredCallbacks[event]
+    if deferrals == nil then
+        return
+    end
+
+    local callbacks = deferrals[callbackType]
+    if callbacks == nil then
+        return
+    end
+
+    for owner, callback in pairs(callbacks) do
+        target[owner] = callback
+    end
+end
+
+local function ExecuteClosurePair(owner, closure, ...)
+    closure(...)
+end
+
+local function ExecuteOwnerPair(owner, func, ...)
+    func(owner, ...)
+end
+
 function CallbackRegistryMixin:TriggerEvent(event, ...)
     if type(event) ~= "string" then
         error("CallbackRegistryMixin:TriggerEvent 'event' requires string type.")
@@ -131,20 +192,24 @@ function CallbackRegistryMixin:TriggerEvent(event, ...)
         error(string.format("CallbackRegistryMixin:TriggerEvent event '%s' doesn't exist.", event))
     end
 
+    -- Reentrant calls are supported; only the outermost one reconciles.
+    local count = (self.executingEvents[event] or 0) + 1
+    self.executingEvents[event] = count
+
     local closures = self:GetCallbacksByEvent(CallbackType.Closure, event)
     if closures then
-        for _, closure in pairs(closures) do
-            closure(...)
-        end
+        ExecuteRange(closures, ExecuteClosurePair, ...)
     end
 
     local funcs = self:GetCallbacksByEvent(CallbackType.Function, event)
     if funcs then
-        for owner, func in pairs(funcs) do
-            -- Stock callback passes the owner as the first arg so callers
-            -- can distinguish multiple registrations of the same function.
-            func(owner, ...)
-        end
+        ExecuteRange(funcs, ExecuteOwnerPair, ...)
+    end
+
+    if count == 1 then
+        self.executingEvents[event] = nil
+
+        self:ReconcileDeferredCallbacks(event, closures, funcs)
     end
 end
 
@@ -156,37 +221,50 @@ function CallbackRegistryMixin:UnregisterCallback(event, owner)
     end
 
     for _, callbackTable in pairs(self:GetCallbackTables()) do
+        -- Only assign nil if the owner is present in the table, otherwise
+        -- its insertion could cause a rehash during a dispatch.
         local callbacks = callbackTable[event]
-        if callbacks then
+        if callbacks and callbacks[owner] then
+            callbacks[owner] = nil
+        end
+    end
+
+    local deferrals = self.deferredCallbacks[event]
+    if deferrals then
+        for _, callbacks in pairs(deferrals) do
             callbacks[owner] = nil
         end
     end
 end
 
-function CallbackRegistryMixin:UnregisterEvents(eventTable)
-    if eventTable then
-        for _, callbackTable in pairs(self:GetCallbackTables()) do
-            for event in pairs(eventTable) do
-                if callbackTable[event] then
-                    callbackTable[event] = nil
-                end
-            end
-        end
-    else
-        for _, callbackTable in pairs(self:GetCallbackTables()) do
-            for k in pairs(callbackTable) do
-                callbackTable[k] = nil
-            end
+function CallbackRegistryMixin:UnregisterEvents()
+    for _, callbackTable in pairs(self:GetCallbackTables()) do
+        wipe(callbackTable)
+    end
+end
+
+function CallbackRegistryMixin:UnregisterEventsByEventTable(eventTable)
+    if type(eventTable) ~= "table" then
+        error("CallbackRegistryMixin:UnregisterEventsByEventTable 'eventTable' requires table type.")
+    end
+
+    for _, callbackTable in pairs(self:GetCallbackTables()) do
+        for event in pairs(eventTable) do
+            callbackTable[event] = nil
         end
     end
 end
 
-function CallbackRegistryMixin:GenerateCallbackEvents(events)
+function CallbackRegistryMixin:GenerateCallbackEvents(eventTable)
     if not self.Event then
         self.Event = {}
     end
 
-    for eventIndex, eventName in ipairs(events) do
+    if type(eventTable) ~= "table" then
+        error("CallbackRegistryMixin:GenerateCallbackEvents 'eventTable' requires table type.")
+    end
+
+    for eventIndex, eventName in ipairs(eventTable) do
         if self.Event[eventName] then
             error(string.format("CallbackRegistryMixin:GenerateCallbackEvents: event '%s' already exists.", eventName))
         end

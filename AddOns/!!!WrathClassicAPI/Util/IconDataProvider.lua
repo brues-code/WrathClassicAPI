@@ -76,12 +76,13 @@ IconDataProviderMixin = {}
 IconDataProviderIconType = { Spell = 1, Item = 2 }
 
 IconDataProviderExtraType = {
-    Spellbook = 1,
-    Equipment = 2,
-    None = 3,
+    None = 1,
+    Spellbook = 2,
+    Equipment = 3,
+    Transmog = 4,
 }
 
-local function FillOutExtraIconsMapWithSpells(extraIconsMap)
+function IconDataProviderMixin:FillOutExtraIconsMapWithSpells(extraIconsMap)
     for tab = 1, GetNumSpellTabs() do
         local _, _, offset, numSpells = GetSpellTabInfo(tab)
         offset = offset + 1
@@ -99,7 +100,7 @@ end
 -- talents with no points invested; the whole tree is "relevant to my class" for
 -- picker purposes. GetTalentInfo(tab, idx) returns (name, icon, ...); we read
 -- the icon (second return) directly.
-local function FillOutExtraIconsMapWithTalents(extraIconsMap)
+function IconDataProviderMixin:FillOutExtraIconsMapWithTalents(extraIconsMap)
     for tab = 1, GetNumTalentTabs() do
         local numTalents = GetNumTalents(tab)
         for talent = 1, numTalents do
@@ -111,7 +112,7 @@ local function FillOutExtraIconsMapWithTalents(extraIconsMap)
     end
 end
 
-local function FillOutExtraIconsMapWithEquipment(extraIconsMap)
+function IconDataProviderMixin:FillOutExtraIconsMapWithEquipment(extraIconsMap)
     for slot = 1, 19 do
         local itemTexture = GetInventoryItemTexture("player", slot)
         if itemTexture then
@@ -127,12 +128,12 @@ function IconDataProviderMixin:Init(extraType, extraIconsOnly, requestedIconType
 
     if extraType == IconDataProviderExtraType.Spellbook then
         local extraIconsMap = {}
-        FillOutExtraIconsMapWithSpells(extraIconsMap)
-        FillOutExtraIconsMapWithTalents(extraIconsMap)
+        self:FillOutExtraIconsMapWithSpells(extraIconsMap)
+        self:FillOutExtraIconsMapWithTalents(extraIconsMap)
         self.extraIcons = GetKeysArray(extraIconsMap)
     elseif extraType == IconDataProviderExtraType.Equipment then
         local extraIconsMap = {}
-        FillOutExtraIconsMapWithEquipment(extraIconsMap)
+        self:FillOutExtraIconsMapWithEquipment(extraIconsMap)
         self.extraIcons = GetKeysArray(extraIconsMap)
     end
 
@@ -190,6 +191,12 @@ function IconDataProviderMixin:GetIconByIndex(index)
     else
         return nil
     end
+end
+
+function IconDataProviderMixin:GetRandomIcon()
+    local numIcons = self:GetNumIcons()
+    local avoidQuestionMarkIndex = 2
+    return self:GetIconByIndex(math.random(avoidQuestionMarkIndex, numIcons))
 end
 
 function IconDataProviderMixin:GetIconForSaving(index)

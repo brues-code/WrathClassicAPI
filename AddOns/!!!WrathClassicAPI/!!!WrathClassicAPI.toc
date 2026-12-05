@@ -6,7 +6,7 @@
 ## DefaultState: enabled
 
 Util\EnvironmentUtil.lua
-Util\Constants.lua
+Util\ErrorUtil.lua
 Util\Mixin.lua
 Util\TableUtil.lua
 Util\MathUtil.lua
@@ -15,6 +15,7 @@ Util\CallbackRegistry.lua
 Util\GlobalCallbackRegistry.lua
 Util\Color.lua
 Util\ColorUtil.lua
+Util\Constants.lua
 Util\ItemLocation.lua
 Util\EventUtil.lua
 Util\ItemUtil.lua

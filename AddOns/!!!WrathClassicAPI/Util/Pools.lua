@@ -1,23 +1,16 @@
 -- Backport of FrameXML/Pools.lua to 3.3.5a / Lua 5.1.
 --
 -- Implementation differences from the modern source:
---   - 3.3.5 has no taint/secure system, so the entire Secure*/Proxy
---     machinery (SecureTypes, ProxyUtil, securecallfunction,
---     CreateForbiddenFrame) is dropped. Only the Unsecured pools and
---     pool collections exist; the canonical `CreateObjectPool` /
---     `CreateFramePool` / etc. globals are aliased to them at the
---     bottom of the file.
+--   - 3.3.5 has no taint/secure system, so the Proxy machinery
+--     (SecureTypes, ProxyUtil, securecallfunction, CreateForbiddenFrame)
+--     is dropped. The CreateSecure* functions keep their signatures and
+--     defaults (a nil resetFunc on an object pool means `nop`; a frame
+--     pool takes forbidden/postCreate) but build the same pools as the
+--     Unsecured ones and return them directly. The canonical
+--     `CreateObjectPool` / `CreateFramePool` / etc. globals alias the
+--     Secure variants, as in the modern source.
 --   - FrameUtil.SpecializeFrameWithMixins isn't a thing in 3.3.5; the
 --     "table specialization" branch is inlined as a plain Mixin().
---   - assertsafe isn't a global in stock 3.3.5; defined as a local
---     fallback (same pattern as FunctionUtil.lua).
-
-local function assertsafe(condition, msg)
-	if not condition then
-		local h = geterrorhandler and geterrorhandler()
-		if h then h(msg or "assertion failed!") end
-	end
-end
 
 local ObjectPoolBaseMixin = {};
 
@@ -497,14 +490,38 @@ function CreateUnsecuredFontStringPoolCollection()
 	return poolCollection;
 end
 
--- Canonical API aliases. On modern WoW these point at the Secure variants;
--- on 3.3.5 there's no taint system, so they all go straight to the Unsecured
--- implementations.
-CreateObjectPool = CreateUnsecuredObjectPool;
-CreateFramePool = CreateUnsecuredFramePool;
-CreateTexturePool = CreateUnsecuredTexturePool;
-CreateFontStringPool = CreateUnsecuredFontStringPool;
-CreateActorPool = CreateUnsecuredActorPool;
-CreateFramePoolCollection = CreateUnsecuredFramePoolCollection;
-CreateFontStringPoolCollection = CreateUnsecuredFontStringPoolCollection;
+function CreateSecureObjectPool(createFunc, resetFunc, capacity)
+	return CreateUnsecuredObjectPool(createFunc, resetFunc or nop, capacity);
+end
+
+-- `forbidden` has no meaning without the taint system and is ignored.
+function CreateSecureFramePool(frameType, parent, template, resetFunc, forbidden, postCreate, capacity)
+	local function Create()
+		local name = nil;
+		local frame = CreateFrame(frameType, name, parent, template);
+
+		if postCreate then
+			postCreate(frame);
+		end
+
+		return frame;
+	end
+	return CreateUnsecuredRegionPoolInstance(template, Create, resetFunc, capacity);
+end
+
+CreateSecureTexturePool = CreateUnsecuredTexturePool;
+CreateSecureFontStringPool = CreateUnsecuredFontStringPool;
+CreateSecureActorPool = CreateUnsecuredActorPool;
+CreateSecureMaskTexturePool = CreateUnsecuredMaskTexturePool;
+CreateSecureFramePoolCollection = CreateUnsecuredFramePoolCollection;
+CreateSecureFontStringPoolCollection = CreateUnsecuredFontStringPoolCollection;
+
+CreateObjectPool = CreateSecureObjectPool;
+CreateFramePool = CreateSecureFramePool;
+CreateTexturePool = CreateSecureTexturePool;
+CreateFontStringPool = CreateSecureFontStringPool;
+CreateActorPool = CreateSecureActorPool;
+CreateFramePoolCollection = CreateSecureFramePoolCollection;
+CreateFontStringPoolCollection = CreateSecureFontStringPoolCollection;
+CreateMaskTexturePool = CreateSecureMaskTexturePool;
 CreateMaskTexturePool = CreateUnsecuredMaskTexturePool;

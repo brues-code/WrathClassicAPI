@@ -5,7 +5,6 @@
 --     stock 3.3.5; WrathClassicAPI.dll fills those in. We shim a couple
 --     of trivial entry points to the stock globals so this file loads
 --     standalone, and leave the DLL-provided helpers to overwrite them.
---   - CallErrorHandler isn't in 3.3.5; route through geterrorhandler().
 --   - 3.3.5 OnEvent scripts receive (self, event, ...) rather than the
 --     1.12-style `event`/`arg1` globals.
 --   - 3.3.5 has no concept of an item GUID and no public item-lock API,
@@ -321,12 +320,6 @@ function ItemMixin:IsDataEvictable()
     return true
 end
 
--- Default error handler routing: stock 3.3.5 has no CallErrorHandler.
-local function ItemUtilErrorHandler(err)
-    local h = geterrorhandler and geterrorhandler()
-    if h then return h(err) end
-end
-
 function ItemMixin:ContinueOnItemLoad(callbackFunction)
     if type(callbackFunction) ~= "function" or self:IsItemEmpty() then
         error("Usage: NonEmptyItem:ContinueOnLoad(callbackFunction)", 2)
@@ -388,7 +381,7 @@ function ItemEventListener:FireCallbacks(itemID)
         self:ClearCallbacks(itemID)
         for i, callback in ipairs(callbacks) do
             if callback ~= CANCELED_SENTINEL then
-                xpcall(callback, ItemUtilErrorHandler)
+                xpcall(callback, CallErrorHandler)
             end
         end
 

@@ -18,11 +18,11 @@
 // composite `CreateAndInitFromMixin` (which calls a Lua `:Init` method) stays
 // Lua-side in the addon, mirroring retail's Mixin.lua.
 //
-// Behaviour matches the canonical Lua implementation exactly:
 //   Mixin(object, ...)      -- shallow-copy every key/value from each table
 //                              argument onto `object`; returns `object`.
 //   CreateFromMixins(...)   -- Mixin({}, ...); returns the new table.
-// Non-table extra arguments are skipped (the Lua form guards nil the same way).
+// Every argument must be a table; anything else raises the usage error (3.80
+// natives FUN_140c6a530 / FUN_140c695b0 check each argument the same way).
 
 #include "baselib/Mixin.h"
 
@@ -48,24 +48,24 @@ namespace {
 
 int __cdecl Script_Mixin(void *L) {
     const int top = Game::Lua::GetTop(L);
-    if (top < 1 || Game::Lua::Type(L, 1) != Game::Lua::TYPE_TABLE) {
-        Game::Lua::Error(L, "Usage: Mixin(object, ...)");
-        return 0; // unreachable
-    }
+    for (int i = 1; i <= (top < 1 ? 1 : top); ++i)
+        if (Game::Lua::Type(L, i) != Game::Lua::TYPE_TABLE)
+            Game::Lua::Error(L, "Usage: local outObject = Mixin(object, ...)");
     for (int i = 2; i <= top; ++i)
-        if (Game::Lua::Type(L, i) == Game::Lua::TYPE_TABLE)
-            Into(L, 1, i);
+        Into(L, 1, i);
     Game::Lua::PushValue(L, 1); // return object
     return 1;
 }
 
 int __cdecl Script_CreateFromMixins(void *L) {
     const int top = Game::Lua::GetTop(L);
+    for (int i = 1; i <= top; ++i)
+        if (Game::Lua::Type(L, i) != Game::Lua::TYPE_TABLE)
+            Game::Lua::Error(L, "Usage: local object = CreateFromMixins(...)");
     Game::Lua::NewTable(L); // new object at index top + 1
     const int objIdx = top + 1;
     for (int i = 1; i <= top; ++i)
-        if (Game::Lua::Type(L, i) == Game::Lua::TYPE_TABLE)
-            Into(L, objIdx, i);
+        Into(L, objIdx, i);
     Game::Lua::SetTop(L, objIdx); // the new table is the sole result
     return 1;
 }
