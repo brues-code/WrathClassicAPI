@@ -1,7 +1,5 @@
--- Stock 3.3.5 returns (localizedName, fileName) from UnitClass — no classID.
--- UnitClassBase is a Wrath-era / private-server extension; WrathClassicAPI.dll
--- is expected to register it, but we degrade gracefully so this file still
--- loads without the DLL.
+-- UnitClass returns (localizedName, fileName) with no classID, so the
+-- classID comes from UnitClassID.
 local className, classFile = UnitClass('player')
 local classID = UnitClassID('player')
 
@@ -30,6 +28,11 @@ end
 function PlayerUtil.GetClassColor()
     local r, g, b = GetClassColor(PlayerUtil.GetClassFile())
 	return CreateColor(r, g, b);
+end
+
+-- Every race shows its own model.
+function PlayerUtil.ShouldUseNativeFormInModelScene()
+	return true;
 end
 
 function PlayerUtil.GetCurrentSpeed()

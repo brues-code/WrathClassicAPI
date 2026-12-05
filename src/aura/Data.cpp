@@ -16,12 +16,14 @@
 #include "Data.h"
 
 #include "Game.h"
+#include "Guid.h"
 #include "Offsets.h"
 #include "spell/Lookup.h"
 #include "unit/Resolve.h"
 
 #include <cstdint>
 #include <cstring>
+#include <string>
 
 namespace Aura::Data {
 
@@ -45,6 +47,9 @@ struct SpellRecordBuffer {
 using IsAuraStealable_t = bool(__cdecl *)(const uint8_t *targetUnit,
                                           const uint8_t *auraEntry,
                                           const uint8_t *spellRecord);
+using IsAuraCaster_t = int(__cdecl *)(uint32_t guidLo, uint32_t guidHi, const uint32_t *caster);
+using FindRaidBuff_t = int(__cdecl *)(int spellID);
+using FindRaidDispel_t = int(__cdecl *)(int dispelType);
 
 // Resolve an aura's caster to a unit token. The caster GUID pair sits at the
 // start of the entry (OFF_AURA_CASTER_GUID_LO); Unit::GuidToToken wraps the
@@ -84,9 +89,57 @@ uint32_t ReadExpirationMs(const uint8_t *entry) {
     return *reinterpret_cast<const uint32_t *>(entry + Offsets::OFF_AURA_EXPIRATION_MS);
 }
 
-bool MatchesFilter(const uint8_t *entry, Filter filter) {
-    const bool harmful = (ReadFlagsByteFromEntry(entry) & Offsets::AURA_FLAG_HARMFUL) != 0;
-    return (filter == Filter::Helpful) ? !harmful : harmful;
+bool IsHarmful(const uint8_t *entry) {
+    return (ReadFlagsByteFromEntry(entry) & Offsets::AURA_FLAG_HARMFUL) != 0;
+}
+
+const uint32_t *CasterGuid(const uint8_t *entry) {
+    return reinterpret_cast<const uint32_t *>(entry + Offsets::OFF_AURA_CASTER_GUID_LO);
+}
+
+// The PLAYER filter: cast by the local player, their pet, or their charm.
+bool IsCastByActivePlayer(const uint8_t *entry) {
+    const uint64_t g = reinterpret_cast<uint64_t(__cdecl *)()>(
+        static_cast<uintptr_t>(Offsets::FUN_LOCAL_PLAYER_GUID))();
+    return reinterpret_cast<IsAuraCaster_t>(Offsets::FUN_SPELLBOOK_IS_AURA_CASTER)(
+               static_cast<uint32_t>(g), static_cast<uint32_t>(g >> 32), CasterGuid(entry)) != 0;
+}
+
+uint32_t DispelType(const uint8_t *record) {
+    return *reinterpret_cast<const uint32_t *>(record + Offsets::OFF_SPELL_DISPEL_TYPE_ID);
+}
+
+bool CanPlayerDispel(uint32_t dispelType) {
+    return reinterpret_cast<FindRaidDispel_t>(Offsets::FUN_SPELLBOOK_FIND_RAID_DISPEL)(
+               static_cast<int>(dispelType)) != 0;
+}
+
+// The RAID filter: a buff the player can cast on others, or a debuff the
+// player can dispel. `record` is the aura's spell record, or null without one.
+bool IsRaidAura(const uint8_t *entry, const uint8_t *record) {
+    if (!IsHarmful(entry))
+        return reinterpret_cast<FindRaidBuff_t>(Offsets::FUN_SPELLBOOK_FIND_RAID_BUFF)(
+                   static_cast<int>(ReadSpellIDFromEntry(entry))) != 0;
+    return record != nullptr && CanPlayerDispel(DispelType(record));
+}
+
+// isFromPlayerOrPlayerPet: cast by a player, or by a unit a player charms or
+// created (pets, guardians, totems, vehicles).
+bool IsFromPlayerOrPlayerPet(const uint8_t *entry) {
+    const uint32_t *caster = CasterGuid(entry);
+    const Guid::Pair casterGuid{caster[0], caster[1]};
+    if (casterGuid.IsPlayer())
+        return true;
+    const uint8_t *desc = Unit::Descriptor(Guid::ResolveObject(casterGuid, Offsets::OBJ_FLAGS_UNIT));
+    if (desc == nullptr)
+        return false;
+    const auto *owner = reinterpret_cast<const uint32_t *>(desc + Offsets::OFF_UNIT_FIELD_CHARMED_BY);
+    Guid::Pair ownerGuid{owner[0], owner[1]};
+    if (!ownerGuid.valid()) {
+        owner = reinterpret_cast<const uint32_t *>(desc + Offsets::OFF_UNIT_FIELD_CREATED_BY);
+        ownerGuid = {owner[0], owner[1]};
+    }
+    return ownerGuid.IsPlayer();
 }
 
 bool IsLiveSlot(const uint8_t *entry) {
@@ -95,16 +148,12 @@ bool IsLiveSlot(const uint8_t *entry) {
     return (ReadFlagsByteFromEntry(entry) & Offsets::AURA_FLAG_EFF_INDEX_MASK) != 0;
 }
 
-// True unless `spellID`'s Spell.dbc record marks it a hidden/system aura —
-// see the `SPELL_ATTR_HIDDEN_CLIENTSIDE` / `SPELL_ATTR_EX_NO_AURA_ICON` /
+// True unless the spell record marks it a hidden/system aura — see the
+// `SPELL_ATTR_HIDDEN_CLIENTSIDE` / `SPELL_ATTR_EX_NO_AURA_ICON` /
 // `SPELL_AURA_TRACK_*` / `SPELL_AURA_MOD_STALKED` comments in Offsets.h.
-// Fails closed (hidden) for a spellID with no record, matching the engine's
-// own convention for an unresolvable aura.
-bool IsVisible(uint32_t spellID) {
-    SpellRecordBuffer record{};
-    if (!::Spell::Lookup::CopyRecord(spellID, record.bytes))
-        return false;
-
+// Callers treat an aura with no record as hidden, matching the engine's own
+// convention for an unresolvable aura.
+bool IsVisible(const SpellRecordBuffer &record) {
     const uint32_t attributes = *reinterpret_cast<const uint32_t *>(
         record.bytes + Offsets::OFF_SPELL_RECORD_ATTRIBUTES);
     if ((attributes & Offsets::SPELL_ATTR_HIDDEN_CLIENTSIDE) != 0)
@@ -178,67 +227,94 @@ bool IsSlotPopulated(const uint8_t *unit, int slot) {
     return IsLiveSlot(entry);
 }
 
-bool IsHelpful(const uint8_t *entry) {
-    if (entry == nullptr)
+namespace {
+
+// Whether the live aura `entry` passes `filter`, in the engine's order: the
+// cheap entry tests first, then the ones that need the spell record.
+bool Matches(const uint8_t *entry, const Filter &filter) {
+    const uint8_t flags = ReadFlagsByteFromEntry(entry);
+    if (IsHarmful(entry) != filter.harmful)
         return false;
-    return (ReadFlagsByteFromEntry(entry) & Offsets::AURA_FLAG_HARMFUL) == 0;
-}
-
-bool IsVisibleSlot(const uint8_t *unit, int slot) {
-    const uint8_t *entry = EntryAt(unit, slot);
-    if (entry == nullptr)
+    if (filter.player && !IsCastByActivePlayer(entry))
+        return false;
+    if ((flags & Offsets::AURA_FLAG_CANCELABLE) ? filter.notCancelable : filter.cancelable)
+        return false;
+    if (filter.includeHidden && !filter.raid)
         return true;
-    return IsVisible(ReadSpellIDFromEntry(entry));
+    SpellRecordBuffer record{};
+    const bool haveRecord = ::Spell::Lookup::CopyRecord(ReadSpellIDFromEntry(entry), record.bytes);
+    if (!filter.includeHidden && (!haveRecord || !IsVisible(record)))
+        return false;
+    return !filter.raid || IsRaidAura(entry, haveRecord ? record.bytes : nullptr);
 }
 
-int FindNthSlot(const uint8_t *unit, int oneBasedIndex, Filter filter,
-               bool includeHidden) {
-    if (unit == nullptr || oneBasedIndex < 1)
+} // namespace
+
+Filter ParseFilter(const char *filter) {
+    Filter out;
+    if (filter == nullptr)
+        return out;
+    const char *p = filter;
+    while (*p != '\0') {
+        while (*p == ' ' || *p == '|')
+            ++p;
+        const char *start = p;
+        while (*p != '\0' && *p != ' ' && *p != '|')
+            ++p;
+        if (p == start)
+            break;
+        const std::string token(start, p);
+        const char *t = token.c_str();
+        if (_stricmp(t, "HELPFUL") == 0)
+            out.harmful = false;
+        else if (_stricmp(t, "HARMFUL") == 0)
+            out.harmful = true;
+        else if (_stricmp(t, "PLAYER") == 0)
+            out.player = true;
+        else if (_stricmp(t, "RAID") == 0)
+            out.raid = true;
+        else if (_stricmp(t, "CANCELABLE") == 0)
+            out.cancelable = true;
+        else if (_stricmp(t, "NOT_CANCELABLE") == 0)
+            out.notCancelable = true;
+        else if (_stricmp(t, "HIDDEN") == 0)
+            out.includeHidden = true;
+    }
+    return out;
+}
+
+int FindNthSlot(const uint8_t *unit, int oneBasedIndex, const Filter &filter) {
+    if (oneBasedIndex < 1)
         return -1;
-    const int total = SlotCount(unit);
     int matches = 0;
-    for (int slot = 0; slot < total; ++slot) {
-        const uint8_t *entry = EntryAt(unit, slot);
-        if (entry == nullptr || !IsLiveSlot(entry))
-            continue;
-        if (!MatchesFilter(entry, filter))
-            continue;
-        if (!includeHidden && !IsVisible(ReadSpellIDFromEntry(entry)))
-            continue;
+    for (int slot = NextSlot(unit, 0, filter); slot >= 0; slot = NextSlot(unit, slot + 1, filter))
         if (++matches == oneBasedIndex)
             return slot;
-    }
     return -1;
 }
 
-int NextSlot(const uint8_t *unit, int fromSlot, Filter filter, bool includeHidden) {
+int NextSlot(const uint8_t *unit, int fromSlot, const Filter &filter) {
     if (unit == nullptr)
         return -1;
     const int total = SlotCount(unit);
     for (int slot = (fromSlot > 0) ? fromSlot : 0; slot < total; ++slot) {
         const uint8_t *entry = EntryAt(unit, slot);
-        if (entry != nullptr && IsLiveSlot(entry) && MatchesFilter(entry, filter) &&
-            (includeHidden || IsVisible(ReadSpellIDFromEntry(entry))))
+        if (entry != nullptr && IsLiveSlot(entry) && Matches(entry, filter))
             return slot;
     }
     return -1;
 }
 
-int FindSlotBySpellID(const uint8_t *unit, uint32_t spellID,
-                      const Filter *filter, bool includeHidden) {
+int FindSlotBySpellID(const uint8_t *unit, uint32_t spellID, const Filter *filter) {
     if (unit == nullptr || spellID == 0)
         return -1;
     const int total = SlotCount(unit);
     for (int slot = 0; slot < total; ++slot) {
         const uint8_t *entry = EntryAt(unit, slot);
-        if (entry == nullptr || !IsLiveSlot(entry) ||
-            ReadSpellIDFromEntry(entry) != spellID)
+        if (entry == nullptr || !IsLiveSlot(entry) || ReadSpellIDFromEntry(entry) != spellID)
             continue;
-        if (filter != nullptr && !MatchesFilter(entry, *filter))
-            continue;
-        if (!includeHidden && !IsVisible(spellID))
-            continue;
-        return slot;
+        if (filter == nullptr || Matches(entry, *filter))
+            return slot;
     }
     return -1;
 }
@@ -261,12 +337,14 @@ struct Resolved {
     bool helpful = false;
     bool fromPlayerOrPet = false;
     bool stealable = false;
+    bool raid = false;
+    bool canDispel = false;
 };
 
 Resolved ResolveAura(const uint8_t *unit, int slot) {
     const uint8_t *entry = EntryAt(unit, slot);
     const uint32_t spellID = (entry != nullptr) ? ReadSpellIDFromEntry(entry) : 0;
-    const bool helpful = IsHelpful(entry);
+    const bool helpful = entry != nullptr && !IsHarmful(entry);
 
     SpellRecordBuffer record{};
     const bool haveSpell = ::Spell::Lookup::CopyRecord(spellID, record.bytes);
@@ -290,22 +368,23 @@ Resolved ResolveAura(const uint8_t *unit, int slot) {
         ? MsToSeconds(ReadDurationMs(entry)) : 0.0;
     const double expiration = (entry != nullptr)
         ? MsToSeconds(ReadExpirationMs(entry)) : 0.0;
-    const char *source = (entry != nullptr) ? ResolveCasterToken(entry) : nullptr;
 
-    const bool fromPlayerOrPet = source != nullptr &&
-        (std::strcmp(source, "player") == 0 || std::strcmp(source, "pet") == 0);
+    const bool fromPlayerOrPet = entry != nullptr && IsFromPlayerOrPlayerPet(entry);
 
-    // Stealable predicate. Gated on (a) Spell.dbc record present —
-    // engine helper indexes into it — and (b) the aura being on a
-    // unit other than self. The engine helper short-circuits to
-    // false when DAT_00BE5D68 (the player's stealable-dispel mask)
-    // is zero, so non-mages always read false here.
+    // The engine's own Spellsteal predicate (it needs the spell record). It is
+    // false for a harmful aura, an aura the player can't attack, and when the
+    // player has no steal ability.
     bool stealable = false;
-    if (entry != nullptr && haveSpell && helpful) {
+    if (entry != nullptr && haveSpell) {
         auto fn = reinterpret_cast<IsAuraStealable_t>(
             static_cast<uintptr_t>(Offsets::FUN_AURA_IS_STEALABLE));
         stealable = fn(unit, entry, record.bytes);
     }
+
+    const bool raid = entry != nullptr && IsRaidAura(entry, haveSpell ? record.bytes : nullptr);
+
+    // Last: the token may live in an engine buffer the next engine call reuses.
+    const char *source = (entry != nullptr) ? ResolveCasterToken(entry) : nullptr;
 
     Resolved out;
     out.spellID = spellID;
@@ -319,6 +398,8 @@ Resolved ResolveAura(const uint8_t *unit, int slot) {
     out.helpful = helpful;
     out.fromPlayerOrPet = fromPlayerOrPet;
     out.stealable = stealable;
+    out.raid = raid;
+    out.canDispel = raid && !helpful;
     return out;
 }
 
@@ -338,6 +419,8 @@ void BuildTable(void *L, const Resolved &a) {
     Game::Lua::SetFieldString(L, "sourceUnit", a.source);
     Game::Lua::SetFieldBool(L, "isFromPlayerOrPlayerPet", a.fromPlayerOrPet);
     Game::Lua::SetFieldBool(L, "isStealable", a.stealable);
+    Game::Lua::SetFieldBool(L, "isRaid", a.raid);
+    Game::Lua::SetFieldBool(L, "canActivePlayerDispel", a.canDispel);
     Game::Lua::SetFieldNumber(L, "timeMod", 1.0);
 
     // `points` — modern's per-effect value list. 3.3.5 doesn't keep per-aura
@@ -357,8 +440,6 @@ void BuildTable(void *L, const Resolved &a) {
     Game::Lua::SetFieldBool(L, "nameplateShowPersonal", false);
     Game::Lua::SetFieldBool(L, "hideOnPartyFrames", false);
     Game::Lua::SetFieldBool(L, "canApplyAura", false);
-    Game::Lua::SetFieldBool(L, "canActivePlayerDispel", false);
-    Game::Lua::SetFieldBool(L, "isRaid", false);
     Game::Lua::SetFieldBool(L, "isTankRoleAura", false);
     Game::Lua::SetFieldBool(L, "isHealerRoleAura", false);
     Game::Lua::SetFieldBool(L, "isDPSRoleAura", false);

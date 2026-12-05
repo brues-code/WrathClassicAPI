@@ -232,7 +232,7 @@ Conventions:
   - [`UnitPosition(unit)`](#unitpositionunit)
   - [`UnitDistanceSquared(unit)`](#unitdistancesquaredunit)
   - [`UnitHealthMissing(unit)`](#unithealthmissingunit)
-  - [`UnitPowerMissing(unit[, powerType])`](#unitpowermissingunit-powertype)
+  - [`UnitPowerMissing(unit[, powerType[, unmodified]])`](#unitpowermissingunit-powertype-unmodified)
   - [`UnitTokenFromGUID(guid)`](#unittokenfromguidguid)
   - [`UnitNameFromGUID(guid)`](#unitnamefromguidguid)
   - [`UnitCreatedBySpell(unit)`](#unitcreatedbyspellunit)
@@ -243,13 +243,14 @@ Conventions:
   - [`UnitHasIncomingResurrection(unit)`](#unithasincomingresurrectionunit)
   - [`UnitGUID("player")`](#unitguidplayer)
 - [Unit Auras](#unit-auras)
+  - [Filters](#filters)
   - [`C_UnitAuras.GetAuraDataByIndex(unit, index[, filter])`](#c_unitaurasgetauradatabyindexunit-index-filter)
   - [`C_UnitAuras.GetBuffDataByIndex(unit, index[, filter])` / `GetDebuffDataByIndex(unit, index[, filter])`](#c_unitaurasgetbuffdatabyindexunit-index-filter--getdebuffdatabyindexunit-index-filter)
   - [`C_UnitAuras.GetAuraSlots(unit[, filter[, maxSlots[, continuationToken]]])`](#c_unitaurasgetauraslotsunit-filter-maxslots-continuationtoken)
   - [`C_UnitAuras.GetAuraDataBySlot(unit, slot)` / `UnitAuraBySlot(unit, slot)`](#c_unitaurasgetauradatabyslotunit-slot--unitaurabyslotunit-slot)
   - [`C_UnitAuras.GetUnitAuraBySpellID(unit, spellID[, filter])`](#c_unitaurasgetunitaurabyspellidunit-spellid-filter)
   - [`C_UnitAuras.GetPlayerAuraBySpellID(spellID)`](#c_unitaurasgetplayeraurabyspellidspellid)
-  - [`C_UnitAuras.GetUnitAuras(unit[, filter])`](#c_unitaurasgetunitaurasunit-filter)
+  - [`C_UnitAuras.GetUnitAuras(unit, filter[, maxCount[, sortRule[, sortDirection]]])`](#c_unitaurasgetunitaurasunit-filter-maxcount-sortrule-sortdirection)
   - [`C_UnitAuras.GetAuraDispelTypeColor(type)`](#c_unitaurasgetauradispeltypecolortype)
   - [`AuraData` table shape](#auradata-table-shape)
 - [XML Templates](#xml-templates)
@@ -1709,7 +1710,7 @@ outside. `groupType` picks which one to ask about:
 
 | `groupType` | Asks about |
 |---|---|
-| *(none)* | Either group |
+| *(none)* | `IsInGroup`: either group. `IsInRaid`: your instance group when you're in one, else your home group |
 | `LE_PARTY_CATEGORY_HOME` (1) | Your home group |
 | `LE_PARTY_CATEGORY_INSTANCE` (2) | Your battleground or arena group |
 
@@ -1736,6 +1737,9 @@ Returns `true` if you're in a raid. A party returns `false`.
 ```lua
 local channel = IsInRaid() and "RAID" or "PARTY"
 ```
+
+With no `groupType`, it asks about the group you're playing in: inside an
+arena party, it returns `false` even while your home raid waits outside.
 
 ---
 
@@ -2391,7 +2395,7 @@ if GetSheathState() == 3 then
 end
 ```
 
-Returns `1` before you've entered the world. A `ToggleSheath()` shows up
+Returns `nil` before you've entered the world. A `ToggleSheath()` shows up
 right away. To change the state, use `ToggleSheath()`.
 
 ### `GetShapeshiftFormID()`
@@ -3735,12 +3739,9 @@ UnitClassID("target")    -- depends on selected target
 UnitClassID("partyN")    -- N=1..4
 ```
 
-Why this exists: 3.3.5's `UnitClass(unit)` and `UnitClassBase(unit)`
-both return `(localizedName, englishToken)` — neither returns the
-class ID. Modern Blizzard's `UnitClass` adds it as a third return,
-and `UnitClassBase` returns `(englishToken, classID)`. This call is
-the additive backport so addons can dispatch on the integer ID
-without a token→ID lookup table.
+`UnitClass(unit)` and `UnitClassBase(unit)` both return
+`(localizedName, englishToken)` with no class ID; this call gives the
+integer ID so addons can dispatch on it without a token→ID lookup table.
 
 Accepts any standard unit token (`"player"`, `"target"`, `"partyN"`,
 `"raidN"`, `"mouseover"`, etc.). For `"player"` specifically, reads
@@ -3785,16 +3786,16 @@ UnitRaceBase("target")   -- "Scourge", 5  (undead's file token, not "Undead")
 as its second value, but locale-independent so it's safe as a table key.
 `raceID` matches `UnitRaceID`.
 
-3.3.5's `UnitRace(unit)` returns `(localizedName, raceFile)` with no ID;
-this is the modern additive form that drops the localized name and pairs
-the file token with the numeric ID. Resolves the race the same way
-`UnitRaceID` does (`"player"` login-session fast path, else the unit
-descriptor), and accepts any standard unit token.
+`UnitRace(unit)` returns `(localizedName, raceFile)` with no ID; this call
+drops the localized name and pairs the file token with the numeric ID.
+Resolves the race the same way `UnitRaceID` does, so it too works at the
+first-login window. Accepts any standard unit token.
 
 ### `UnitPosition(unit)`
 
 Returns `(positionX, positionY, positionZ, mapID)` — the unit's world
-position and current map — or `nil` if the unit has no known position.
+position and map — or `nil, nil, nil, nil` if the unit has no known
+position.
 
 ```lua
 local x, y, z, mapID = UnitPosition("player")
@@ -3805,23 +3806,21 @@ Coordinate system:
 - `positionX` — north/south axis; larger is further **north**.
 - `positionY` — east/west axis; larger is further **west**.
 - `positionZ` — altitude (height above the world floor).
-- `mapID` — the current map ID (e.g. `0` Eastern Kingdoms, `1` Kalimdor,
-  `530` Outland, `571` Northrend). Every unit you can query shares the
-  player's map, so this is the same for all of them.
+- `mapID` — the unit's map ID (e.g. `0` Eastern Kingdoms, `1` Kalimdor,
+  `530` Outland, `571` Northrend).
 
-For flat ground distance use `positionX`/`positionY` and drop
-`positionZ` — or let [`UnitDistanceSquared`](#unitdistancesquaredunit) do
-the full 3D calc for you.
-
-Works for any unit the client can currently see. Returns `nil` when the
-position can't be read: an unresolvable token, or a unit outside your
-sync range (for example a party or raid member elsewhere on the map).
-Accepts any standard unit token.
+Works for any unit the client can currently see. A party, raid or arena
+member who is too far away for that still reads back, from the position
+the group roster keeps: whole yards, `positionZ` is `0`, and `mapID` is
+the map of the zone they are in — which may not be yours. Returns four
+`nil`s for an unresolvable token, an offline group member, or any other
+unit the client has no position for. Accepts any standard unit token.
 
 ### `UnitDistanceSquared(unit)`
 
-Returns `(distanceSquared, checkedPosition)` — the **squared** world
-distance in yards from the player to `unit`, center-to-center.
+Returns `(distanceSquared, checkedDistance)` — the **squared** distance
+in yards from the player to `unit` across the ground (height is ignored),
+center-to-center, rounded to a whole number.
 
 ```lua
 local d, ok = UnitDistanceSquared("target")
@@ -3834,13 +3833,15 @@ Squared because most callers compare against a threshold
 (`d <= range * range`) or rank by nearest — neither needs the square
 root. `UnitDistanceSquared("player")` is a legitimate `(0, true)`.
 
-`checkedPosition` is `false` — with `distanceSquared` returned as `0` —
-when the position can't be read: an unresolvable token, or a unit whose
-position the client doesn't currently know (for example a party or raid
-member outside your sync range). Branch on `checkedPosition`, not on the
-number: a real `0` (querying yourself, or exactly co-located units) is
-indistinguishable by value from the miss placeholder. A bad token returns
-`(0, false)` rather than raising an error.
+Party, raid and arena members who are far away are measured from the
+position the group roster keeps, as in [`UnitPosition`](#unitpositionunit).
+
+`checkedDistance` is `false` — with `distanceSquared` returned as `0` —
+when there is no distance to give: an unresolvable token, a unit whose
+position the client doesn't know, or a unit on another map. Branch on
+`checkedDistance`, not on the number: a real `0` (querying yourself, or
+co-located units) is indistinguishable by value from the miss placeholder.
+A bad token returns `(0, false)` rather than raising an error.
 
 Accepts any standard unit token (`"player"`, `"target"`, `"partyN"`,
 `"mouseover"`, etc.).
@@ -3864,7 +3865,7 @@ of visible range) — it reports the same health your group frames show, so the
 deficit is right whether or not the unit is on screen. Accepts any standard
 unit token.
 
-### `UnitPowerMissing(unit[, powerType])`
+### `UnitPowerMissing(unit[, powerType[, unmodified]])`
 
 Returns the unit's missing power — `UnitPowerMax(unit, powerType) -
 UnitPower(unit, powerType)` — as a number, never negative. The power analog
@@ -3880,7 +3881,8 @@ UnitPowerMissing("target")
 happiness, `5` runes, `6` runic power. Omitted, the unit's active power type
 is used, same as `UnitPower`/`UnitPowerMax`. `0` at full power, and `0` for a
 unit that can't be read. For rage and runic power the result is in displayed
-units (0–100), matching `UnitPower`/`UnitPowerMax`.
+units (0–100), matching `UnitPower`/`UnitPowerMax`; pass `unmodified` as `true`
+for the stored value, ten times that.
 
 Works for party and raid members out of visible range (from the roster cache),
 like `UnitHealthMissing` — but the roster caches only the member's active power
@@ -4039,43 +4041,66 @@ local playerGUID = UnitGUID("player")  -- "0x0000000000000042"
 
 ## Unit Auras
 
-The `C_UnitAuras.*` namespace returns rich aura tables — modern's
-`AuraData` shape with most fields populated for real (not just
-defaulted). 3.3.5's wire protocol carries per-aura `duration`,
-`expirationTime`, `stacks`, and `casterGUID` for every unit (not
-just the local player like 1.12), so `sourceUnit`,
-`isFromPlayerOrPlayerPet`, and the timing fields are real data
-for target / party / raid / mouseover too.
+The `C_UnitAuras.*` calls return auras as [`AuraData`](#auradata-table-shape)
+tables. `duration`, `expirationTime`, `sourceUnit` and the caster fields
+are real data for every unit: player, target, party, raid, mouseover and
+the rest.
 
-Filter parsing mirrors modern: `"HELPFUL"` (the default if omitted)
-vs `"HARMFUL"`. The other modern filter tokens
-(`PLAYER` / `RAID` / `CANCELABLE` / `INCLUDE_NAME_PLATE_ONLY`) are
-accepted but no-ops — they'd need source-side caster classification
-we don't surface or modern-only systems (nameplate-only auras)
-that don't exist in 3.3.5.
+A missing argument, or one of the wrong type, raises the call's usage
+error, for example
+`bad argument #1 to 'GetAuraDataByIndex' (Usage: local aura = C_UnitAuras.GetAuraDataByIndex(unit, index [, filter]))`.
+A unit token that names no unit is not an error: the call returns `nil`
+(or an empty result).
 
-Every getter that takes a `filter` also skips **hidden auras** by
-default: secondary-skill tracking (Find Herbs, Track Humanoids, ...)
-and stance/shapeshift-form auras (Defensive Stance, Battle Stance,
-...) are real entries in the unit's aura array, but the client's own
-buff frame never shows an icon for them — `UnitBuff`/`UnitDebuff`
-exclude them the same way. Add `"HIDDEN"` to the filter string to see
-them too:
+### Filters
+
+A `filter` is a list of tokens separated by spaces or `|`, in any case
+(`"HARMFUL|PLAYER"`, `"harmful player"`):
+
+| Token | Keeps |
+|---|---|
+| `HELPFUL` | Buffs. This is the default when the filter names neither `HELPFUL` nor `HARMFUL`. |
+| `HARMFUL` | Debuffs. If both `HELPFUL` and `HARMFUL` are present, the last one wins. |
+| `PLAYER` | Auras cast by you, your pet, or a unit you control. |
+| `RAID` | Buffs you can cast on others, and debuffs you can dispel. |
+| `CANCELABLE` | Auras that can be cancelled. |
+| `NOT_CANCELABLE` | Auras that can't be cancelled. |
+| `INCLUDE_NAME_PLATE_ONLY` | Accepted; no aura is nameplate-only, so it changes nothing. |
+| `HIDDEN` | Also the hidden auras (see below). |
+
+Other tokens are ignored.
 
 ```lua
--- Include tracking / stance auras in the results.
+-- Your own debuffs on the target, as a DoT tracker wants them.
+local i = 1
+local aura = C_UnitAuras.GetAuraDataByIndex("target", i, "HARMFUL|PLAYER")
+while aura do
+    print(aura.name, aura.expirationTime - GetTime())
+    i = i + 1
+    aura = C_UnitAuras.GetAuraDataByIndex("target", i, "HARMFUL|PLAYER")
+end
+```
+
+**Hidden auras.** Secondary-skill tracking (Find Herbs, Track Humanoids,
+...) and stance/shapeshift-form auras (Defensive Stance, Battle Stance,
+...) are real auras on the unit, but the buff frame never shows an icon
+for them, and `UnitBuff`/`UnitDebuff` skip them. Every call that takes a
+`filter` skips them too, unless the filter contains `HIDDEN`:
+
+```lua
 local d = C_UnitAuras.GetAuraDataByIndex("player", 1, "HELPFUL|HIDDEN")
 ```
 
 A by-spellID lookup ([`GetUnitAuraBySpellID`](#c_unitaurasgetunitaurabyspellidunit-spellid-filter),
 [`GetPlayerAuraBySpellID`](#c_unitaurasgetplayeraurabyspellidspellid))
-always finds a hidden aura too — naming the exact spell already says
-you want it, `HIDDEN` isn't needed there.
+always finds a hidden aura: naming the exact spell already says you want
+it.
 
 ### `C_UnitAuras.GetAuraDataByIndex(unit, index[, filter])`
 
 Returns the `index`-th aura on `unit` matching `filter` as an
-[`AuraData`](#auradata-table-shape) table, or `nil` if no such aura.
+[`AuraData`](#auradata-table-shape) table, or `nil` if there is no such
+aura.
 
 ```lua
 -- 1st helpful aura on the player
@@ -4086,22 +4111,15 @@ print(d.name, d.spellId, d.duration, d.expirationTime - GetTime())
 local d = C_UnitAuras.GetAuraDataByIndex("target", 1, "HARMFUL")
 ```
 
-Walks the unit's aura array in the engine's stored order (NOT
-alphabetical / priority-sorted), same way the engine's stock
-`UnitAura(unit, n, "HELPFUL"|"HARMFUL")` does — so the (n)th aura
-returned here matches the (n)th of the corresponding 3.3.5
-`UnitBuff` / `UnitDebuff` call.
-
-Returns `nil` for unresolvable unit tokens, indices `< 1`, or
-indices past the populated-aura count.
+Auras come in the order the unit holds them (not sorted by name or
+priority). Returns `nil` for a token that names no unit, an index below
+`1`, or an index past the last matching aura.
 
 ### `C_UnitAuras.GetBuffDataByIndex(unit, index[, filter])` / `GetDebuffDataByIndex(unit, index[, filter])`
 
-Range-locked variants. Equivalent to
-`GetAuraDataByIndex(unit, index, "HELPFUL")` and
-`GetAuraDataByIndex(unit, index, "HARMFUL")` respectively, plus
-whatever's in `filter` — in practice that just means `"HIDDEN"`,
-since the range is already fixed.
+`GetAuraDataByIndex` with `HELPFUL` or `HARMFUL` forced. The filter's
+other tokens still apply, so `GetDebuffDataByIndex("target", 1, "PLAYER")`
+is your first debuff on the target.
 
 ### `C_UnitAuras.GetAuraSlots(unit[, filter[, maxSlots[, continuationToken]]])`
 
@@ -4116,8 +4134,8 @@ local token, slot1, slot2 = C_UnitAuras.GetAuraSlots("target", "HARMFUL", 2)
 ```
 
 Ids come in the same order the by-index getters visit the auras.
-`maxSlots` caps how many ids one call returns; `nil` or `0` returns all
-of them. When auras remain past the batch, the first return is a token —
+`maxSlots` caps how many ids one call returns; leave it `nil` for all of
+them. When auras remain past the batch, the first return is a token —
 pass it back as `continuationToken` to get the next batch. On the batch
 that reaches the last aura, the first return is `nil`.
 
@@ -4137,14 +4155,13 @@ until not token
 ```
 
 Prefer this over a loop of `GetAuraDataByIndex`: the by-index getters
-walk the unit's aura array from the start on every call, so such a loop
-re-walks it once per index. One `GetAuraSlots` call plus a by-slot fetch
-per aura walks it once.
+walk the unit's auras from the start on every call, so such a loop
+re-walks them once per index. One `GetAuraSlots` call plus a by-slot
+fetch per aura walks them once.
 
-`filter` takes the same tokens as `GetAuraDataByIndex` — the range is
-helpful unless the string contains `"HARMFUL"`. A slot id stays valid
-until the unit's auras change; re-enumerate on `UNIT_AURA` rather than
-storing ids. Unresolvable unit tokens return a lone `nil` (no ids).
+A slot id stays valid until the unit's auras change; re-enumerate on
+`UNIT_AURA` rather than storing ids. A token that names no unit returns a
+lone `nil` (no ids).
 
 ### `C_UnitAuras.GetAuraDataBySlot(unit, slot)` / `UnitAuraBySlot(unit, slot)`
 
@@ -4172,12 +4189,12 @@ local name, icon, count, dispelType, duration, expirationTime, sourceUnit,
 ```
 
 The values are the `AuraData` fields under their positional names:
-`count` is `applications`, `dispelType` is `dispelName`, `sourceUnit`
-and `castByPlayer` are `sourceUnit` and `isFromPlayerOrPlayerPet`.
-`nameplateShowPersonal`, `canApplyAura`, `isBossDebuff`, and
-`nameplateShowAll` are always `false`, and `timeMod` is always `1`
-(see [shape-parity defaults](#auradata-table-shape)). A slot holding no
-aura returns a single `nil`.
+`count` is `applications`, `dispelType` is `dispelName`, and
+`castByPlayer` is `isFromPlayerOrPlayerPet`. `nameplateShowPersonal`,
+`canApplyAura`, `isBossDebuff`, and `nameplateShowAll` are always
+`false`, and `timeMod` is always `1` (see the
+[`AuraData` defaults](#auradata-table-shape)). A slot holding no aura
+returns a single `nil`.
 
 ### `C_UnitAuras.GetUnitAuraBySpellID(unit, spellID[, filter])`
 
@@ -4192,10 +4209,10 @@ if d then
 end
 ```
 
-`filter` restricts the search to one polarity. Omit `filter`
-(default behavior) to match either helpful or harmful — useful for
-spells whose polarity isn't fixed (e.g. polymorph appears as
-either depending on caster vs. target perspective).
+Without `filter` it matches a helpful or a harmful aura. The optional
+`filter` is a WrathClassicAPI addition: it applies the
+[filter tokens](#filters), so `"HARMFUL|PLAYER"` finds only your own
+debuff with that ID.
 
 Spell-ID lookup is exact, not by rank: `139` matches Renew rank 1
 only, not the other ranks. Use the spell's max-rank ID (or a rank
@@ -4206,18 +4223,17 @@ table) for "any rank of Renew".
 Equivalent to `GetUnitAuraBySpellID("player", spellID)`. Saves the
 unit-token arg in the very common "is this buff up on me" case.
 
-### `C_UnitAuras.GetUnitAuras(unit[, filter])`
+### `C_UnitAuras.GetUnitAuras(unit, filter[, maxCount[, sortRule[, sortDirection]]])`
 
-Bulk fetch. Returns an array (1-indexed) of every populated
-[`AuraData`](#auradata-table-shape) on `unit`. With `filter`,
-restricts to one polarity (`"HELPFUL"` or `"HARMFUL"`); without,
-returns helpful + harmful interleaved in the engine's storage
-order. Like the other getters, hidden auras (tracking, stance) are
-excluded unless `filter` contains `"HIDDEN"`.
+Returns an array (1-indexed) of the [`AuraData`](#auradata-table-shape)
+tables for the auras on `unit` matching `filter`, in the order the
+by-index getters visit them. `filter` is required. `maxCount` caps the
+number of auras; leave it `nil` for all of them. `sortRule` and
+`sortDirection` are accepted and change nothing.
 
 ```lua
-for _, aura in ipairs(C_UnitAuras.GetUnitAuras("player")) do
-    print(aura.name, aura.isHelpful and "BUFF" or "DEBUFF")
+for _, aura in ipairs(C_UnitAuras.GetUnitAuras("player", "HARMFUL")) do
+    print(aura.name, aura.dispelName)
 end
 ```
 
@@ -4226,7 +4242,7 @@ unit doesn't exist or has no matching auras.
 
 ### `C_UnitAuras.GetAuraDispelTypeColor(type)`
 
-Returns the dispel-type ColorMixin for an aura's `dispelName`
+Returns the dispel-type color for an aura's `dispelName`
 (`"Magic"`, `"Curse"`, `"Disease"`, `"Poison"`, `"Bleed"`,
 `"Enrage"`), or the `NONE` color for unknown / nil types.
 
@@ -4238,13 +4254,9 @@ if d and d.dispelName then
 end
 ```
 
-Lookup logic mirrors modern: returns `_G["DEBUFF_TYPE_<TYPE>_COLOR"]`
-if some addon has already wrapped the entry as a ColorMixin global,
-otherwise falls back to a plain `{r, g, b, a}` table decoded from
-the embedded `GlobalColor.dbc` snapshot. The `Enrage` row is a
-ClassicAPI extension carried in the same data file — Blizzard
-dropped it from `GlobalColor.dbc` in BC Classic, so we re-add it
-so consumers don't get the `NONE` fallback for enrage debuffs.
+Returns `_G["DEBUFF_TYPE_<TYPE>_COLOR"]` when that global is a table (for
+example a ColorMixin an addon set up); otherwise a plain
+`{r, g, b, a}` table with the game's color for that type.
 
 ### `AuraData` table shape
 
@@ -4252,39 +4264,36 @@ Fields populated with real data:
 
 | Field | Type | Notes |
 |-------|------|-------|
-| `name` | string | Locale-resolved spell name from `Spell.dbc`. |
+| `name` | string | Locale-resolved spell name. |
 | `icon` | string | Full texture path (e.g. `Interface\Icons\Spell_Holy_Renew`). |
-| `applications` | number | Stack count; `0` for an aura that doesn't stack (matches the modern call's value for non-stacking auras). |
+| `applications` | number | Stack count; `0` for an aura that doesn't stack. |
 | `spellId` | number | Spell ID. |
 | `dispelName` | string\|nil | `"Magic"`, `"Curse"`, `"Disease"`, `"Poison"`, `"Bleed"`, `"Enrage"`, or `nil` for none. |
 | `isHelpful` | boolean | True for buffs. |
 | `isHarmful` | boolean | True for debuffs (`= not isHelpful`). |
 | `duration` | number | Total duration in seconds, `0` for infinite. |
-| `expirationTime` | number | Absolute `GetTime()` epoch when the aura ends, `0` for infinite. |
-| `sourceUnit` | string\|nil | Unit token of the caster (`"player"`, `"target"`, `"partyN"`, `"pet"`, etc.), or `nil` if no caster GUID. |
-| `isFromPlayerOrPlayerPet` | boolean | True iff `sourceUnit == "player"` or `"pet"`. |
-| `isStealable` | boolean | True iff the local player can Spellsteal this aura off `unit` right now — same predicate the engine's `Script_UnitAura` uses for its 9th return. Always `false` for non-mages, self-auras, non-magic dispel types, and friendly targets. |
-| `timeMod` | number | Always `1` (3.3.5 doesn't expose per-aura time-mod). |
+| `expirationTime` | number | The `GetTime()` value when the aura ends, `0` for infinite. |
+| `sourceUnit` | string\|nil | Unit token of the caster (`"player"`, `"target"`, `"partyN"`, `"pet"`, etc.), or `nil` if no token names the caster. |
+| `isFromPlayerOrPlayerPet` | boolean | True when a player cast the aura, or a unit a player controls or summoned (a pet, guardian, totem or vehicle) — any player, not only you. |
+| `isStealable` | boolean | True when you can Spellsteal this aura off `unit` right now. Always `false` if you have no Spellsteal, and for debuffs, your own auras, and auras on units you can't attack. |
+| `isRaid` | boolean | True when the aura passes the `RAID` [filter](#filters): a buff you can cast on others, or a debuff you can dispel. |
+| `canActivePlayerDispel` | boolean | True for a debuff you can dispel. |
 
-Shape-parity defaults — fields the modern `AuraData` carries that have no
-3.3.5 source, returned with a sensible default so consumers don't read `nil`:
+Fields with fixed values:
 
 | Field | Value |
 |-------|-------|
-| `points` | `{}` (3.3.5 doesn't expose per-effect aura values) |
+| `timeMod` | `1` |
+| `points` | `{}` |
 | `isBossAura` | `false` |
 | `isNameplateOnly` | `false` |
 | `nameplateShowAll` | `false` |
 | `nameplateShowPersonal` | `false` |
 | `hideOnPartyFrames` | `false` |
 | `canApplyAura` | `false` |
-| `canActivePlayerDispel` | `false` |
-| `isRaid` | `false` |
 | `isTankRoleAura`, `isHealerRoleAura`, `isDPSRoleAura` | `false` |
 
-`auraInstanceID` is omitted (reads as `nil`): 3.3.5 has no per-application
-instance-ID system, and the companion calls that would make one meaningful
-don't exist here.
+`auraInstanceID` is `nil`: auras have no instance IDs.
 
 ---
 
@@ -4397,12 +4406,12 @@ print(templates[1].name, templates[1].type)        -- FriendsFrameTabTemplate  B
 
 ### `LE_EXPANSION_*`
 
-Numeric constants for the modern Blizzard expansion enum, matching
-`Enum.ExpansionLevel`:
+Numeric expansion constants, matching `Enum.ExpansionLevel`:
 
 | Constant | Value |
 |----------|-------|
-| `LE_EXPANSION_LEVEL_CURRENT` | 2 (fixed for this WotLK build) |
+| `LE_EXPANSION_LEVEL_CURRENT` | 2 (Wrath of the Lich King) |
+| `LE_EXPANSION_LEVEL_PREVIOUS` | 1 (The Burning Crusade) |
 | `LE_EXPANSION_CLASSIC` | 0 |
 | `LE_EXPANSION_BURNING_CRUSADE` | 1 |
 | `LE_EXPANSION_WRATH_OF_THE_LICH_KING` | 2 |

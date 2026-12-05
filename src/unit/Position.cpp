@@ -18,12 +18,13 @@
 // which is exactly the order modern UnitPosition returns — so we push x, y, z
 // straight through with no swap.
 //
-// `mapID` is the currently-loaded Map.dbc id (VAR_CURRENT_MAP_ID) — every visible
-// unit shares the player's instance, so the player's map id is the unit's.
+// `mapID` is the currently-loaded Map.dbc id (VAR_CURRENT_MAP_ID) for a unit the
+// client holds an object for — every visible unit shares the player's instance.
+// A group member out of range reads from the group roster (see
+// `Unit::Position::ReadUnit`): whole-yard X/Y, Z = 0, its zone's map.
 //
-// Returns nothing (nil) when the unit has no known position: an unresolvable
-// token, or a unit outside the client's sync range. Unlike retail there's no
-// party/raid restriction — any *visible* unit reads back.
+// Returns nil, nil, nil, nil when the unit has no known position. There is no
+// party/raid restriction — any visible unit reads back.
 
 #include "Game.h"
 #include "Offsets.h"
@@ -43,14 +44,16 @@ int __cdecl Script_UnitPosition(void *L) {
     const char *token = Game::Lua::ToString(L, 1);
 
     float pos[3] = {};
-    if (token == nullptr || !Unit::Position::ReadToken(token, pos))
-        return 0; // nil — no known position
+    int mapID = 0;
+    if (!Unit::Position::ReadUnit(token, pos, mapID)) {
+        for (int i = 0; i < 4; ++i)
+            Game::Lua::PushNil(L);
+        return 4;
+    }
 
     Game::Lua::PushNumber(L, static_cast<double>(pos[0])); // positionX (north)
     Game::Lua::PushNumber(L, static_cast<double>(pos[1])); // positionY (west)
     Game::Lua::PushNumber(L, static_cast<double>(pos[2])); // positionZ (up)
-    const int mapID = *reinterpret_cast<const int *>(
-        static_cast<uintptr_t>(Offsets::VAR_CURRENT_MAP_ID));
     Game::Lua::PushNumber(L, static_cast<double>(mapID));
     return 4;
 }

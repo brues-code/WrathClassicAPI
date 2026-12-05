@@ -53,7 +53,7 @@ int __cdecl Script_CancelSpellByID(void *L) {
         if (entry == nullptr ||
             *reinterpret_cast<const uint32_t *>(entry + Offsets::OFF_AURA_SPELL_ID) != spellID)
             continue;
-        if (channeled || (entry[Offsets::OFF_AURA_FLAGS] & Offsets::AURA_FLAG_POSITIVE) != 0) {
+        if (channeled || (entry[Offsets::OFF_AURA_FLAGS] & Offsets::AURA_FLAG_CANCELABLE) != 0) {
             reinterpret_cast<CancelAura_t>(Offsets::FUN_SPELL_CANCEL_AURA)(spell, player, slot);
             break;
         }

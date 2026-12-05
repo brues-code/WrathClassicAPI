@@ -34,6 +34,11 @@ struct Pair {
     uint32_t hi = 0;
     bool valid() const { return lo != 0 || hi != 0; }
     uint64_t value() const { return (static_cast<uint64_t>(hi) << 32) | lo; }
+    // The engine's player-GUID test: a clear top nibble and a non-zero value
+    // outside the 0x0F80... bits.
+    bool IsPlayer() const {
+        return (hi & 0xF0000000u) == 0 && ((hi & 0xF07FFFFFu) != 0 || lo != 0);
+    }
 };
 
 inline Pair Split(uint64_t g) {

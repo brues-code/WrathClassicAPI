@@ -16,6 +16,7 @@
 //   1 = None   (weapons sheathed / put away)
 //   2 = Melee  (melee weapon drawn)
 //   3 = Ranged (ranged weapon drawn)
+// nil before the player is in the world.
 // Ported from ClassicAPI's src/unit/Sheath.cpp.
 //
 // The client ships `ToggleSheath` but no getter. It keeps the state 0-based
@@ -34,9 +35,11 @@ namespace {
 
 int __cdecl Script_GetSheathState(void *L) {
     const auto *player = static_cast<const uint8_t *>(Unit::LocalPlayer());
-    uint32_t state = 0;
-    if (player != nullptr)
-        state = *reinterpret_cast<const uint32_t *>(player + Offsets::OFF_UNIT_SHEATH_STATE);
+    if (player == nullptr) {
+        Game::Lua::PushNil(L);
+        return 1;
+    }
+    uint32_t state = *reinterpret_cast<const uint32_t *>(player + Offsets::OFF_UNIT_SHEATH_STATE);
     if (state > 2)
         state = 0;
     Game::Lua::PushNumber(L, static_cast<double>(state + 1));

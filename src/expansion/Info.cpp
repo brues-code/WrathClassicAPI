@@ -21,7 +21,7 @@
 //   bool   ClassicExpansionAtLeast(level)
 //   bool   ClassicExpansionAtMost(level)
 //
-// plus the LE_EXPANSION_* and LE_EXPANSION_LEVEL_CURRENT globals.
+// plus the LE_EXPANSION_* and LE_EXPANSION_LEVEL_CURRENT / _PREVIOUS globals.
 //
 // On a given Classic flavour these return the fixed integer for that
 // flavour, independent of `GetAccountExpansionLevel`. For this WotLK
@@ -85,6 +85,7 @@ void RegisterLuaFunctions() {
     if (L == nullptr)
         return;
     Game::Lua::SetGlobalNumber(L, "LE_EXPANSION_LEVEL_CURRENT",        LE_EXPANSION_LEVEL_CURRENT);
+    Game::Lua::SetGlobalNumber(L, "LE_EXPANSION_LEVEL_PREVIOUS",       LE_EXPANSION_LEVEL_CURRENT - 1);
     Game::Lua::SetGlobalNumber(L, "LE_EXPANSION_CLASSIC",              LE_EXPANSION_CLASSIC);
     Game::Lua::SetGlobalNumber(L, "LE_EXPANSION_BURNING_CRUSADE",      LE_EXPANSION_BURNING_CRUSADE);
     Game::Lua::SetGlobalNumber(L, "LE_EXPANSION_WRATH_OF_THE_LICH_KING", LE_EXPANSION_WRATH_OF_THE_LICH_KING);

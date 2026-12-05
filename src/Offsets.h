@@ -713,8 +713,11 @@ enum Offsets {
     // Lua surface:
     //   token -> GUID:  FUN_0060ABF0(const char *token, uint32 out[2], char flag)
     //                   (flag 0; writes {lo, hi}, returns bool success)
-    //   party by GUID:  FUN_00513C30(const uint32 guid[2]) -> record* | null
-    //   raid  by GUID:  FUN_00513CB0(const uint32 guid[2]) -> record* | null
+    //   member by GUID: FUN_00513C30(const uint32 guid[2]) -> record* | null
+    //                   (party, then raid, then arena: the CGPartyMemberState)
+    //   pet by GUID:    FUN_00513CB0(const uint32 guid[2]) -> record* | null
+    //                   (the same three, by the member's pet: the CGPartyPetState;
+    //                   the "raid" offsets below are this record's)
     // Record fields are per-stat; the health fields (uint32) are party health
     // @+0x0C, max @+0x10; raid health @+0x5C, max @+0x60. The power fields (both
     // u16, and the roster caches only the member's ACTIVE power type) are party
@@ -733,6 +736,17 @@ enum Offsets {
     OFF_RAID_MEMBER_POWER_TYPE = 0x58,
     OFF_RAID_MEMBER_POWER = 0x64,
     OFF_RAID_MEMBER_MAXPOWER = 0x66,
+    // CGPartyMemberState, the record FUN_PARTY_ROSTER_BY_GUID returns: flags
+    // (u16; MEMBER_FLAG_CONNECTED = 0x1, and 0x20, a server bit the minimap's
+    // party/raid blips skip a member for), the AreaTable zone, and the X/Y
+    // world position (int16, whole yards) SMSG_PARTY_MEMBER_STATS sends. No Z.
+    // The minimap also skips a member whose zone is on another continent.
+    OFF_PARTY_MEMBER_FLAGS = 0x08,
+    PARTY_MEMBER_FLAG_CONNECTED = 0x01,
+    PARTY_MEMBER_FLAG_NO_POSITION = 0x20,
+    OFF_PARTY_MEMBER_ZONE_ID = 0x1A,
+    OFF_PARTY_MEMBER_POS_X = 0x1C,
+    OFF_PARTY_MEMBER_POS_Y = 0x1E,
 
     // Local player class byte global. Populated by the engine during
     // login session setup — well before the unit descriptor at
@@ -1332,10 +1346,12 @@ enum Offsets {
     // harmful" probe, not a "helpful" probe — so callers reading
     // this directly must invert.
     AURA_FLAG_HARMFUL                  = 0x80,
-    // AFLAG_POSITIVE. With SPELL_ATTR_EX_CHANNELED, the engine's test for
-    // whether the player may cancel their own aura (Script_CancelUnitBuff,
-    // 0x00804220: `(flags & 0x10) || (AttributesEx & 0x4)`).
-    AURA_FLAG_POSITIVE                 = 0x10,
+    // The engine's AURA_FLAG_CANCELABLE (TrinityCore's AFLAG_POSITIVE). The
+    // UnitAura CANCELABLE / NOT_CANCELABLE filters test it alone
+    // (CGUnit_C::GetSortedAuraSlot, 0x0072C9B0); with SPELL_ATTR_EX_CHANNELED
+    // it is also the test for whether the player may cancel their own aura
+    // (Script_CancelUnitBuff, 0x00804220: `(flags & 0x10) || (AttributesEx & 0x4)`).
+    AURA_FLAG_CANCELABLE               = 0x10,
 
     // Bits 0..2 of the flag byte indicate which spell-effect indexes
     // this aura applies to (one bit per effect). An entry is considered
@@ -1356,6 +1372,21 @@ enum Offsets {
     // 3.3.5 has Spellsteal (mage 30) so this is a real condition,
     // not always-false like in 1.12 (where it was added later).
     FUN_AURA_IS_STEALABLE              = 0x0053D680,
+
+    // CGSpellBook::IsAuraCaster — `BOOL __cdecl(uint32 guidLo, uint32 guidHi,
+    // const uint32 *casterGuid)`: true when the caster is `guid`, or is a unit
+    // whose charm-or-summon GUID or charmer-or-creator GUID is `guid`. With
+    // the local player's GUID it is UnitAura's PLAYER filter.
+    FUN_SPELLBOOK_IS_AURA_CASTER       = 0x0053BD70,
+    // CGSpellBook::FindRaidBuff — `int __cdecl(int spellID)`: the player (or
+    // their pet) knows the spell, and it is a raid-filter buff (not
+    // self-targeted, not an area aura, not SPELL_ATTR3_HIDE_IN_RAID_FILTER).
+    // UnitAura's RAID filter for a helpful aura.
+    FUN_SPELLBOOK_FIND_RAID_BUFF       = 0x0053D8A0,
+    // CGSpellBook::FindRaidDispel — `int __cdecl(int dispelType)`: the player
+    // can dispel that SpellDispelType. UnitAura's RAID filter for a harmful
+    // aura.
+    FUN_SPELLBOOK_FIND_RAID_DISPEL     = 0x0053BDF0,
 
     // GUID → single unit-token resolver. `__cdecl(uint *guidPair)` → "player" |
     // "target" | "partyN" | "raidN" | "pet" | "partypetN" | "raidpetN" |
@@ -1533,7 +1564,7 @@ enum Offsets {
     // can still show in the spellbook/log). ClassicAPI's 1.12 aura module
     // checks the same bit for the same purpose.
     SPELL_ATTR_EX_NO_AURA_ICON         = 0x10000000,
-    // AttributesEx bit 2 — SPELL_ATTR1_IS_CHANNELLED. See AURA_FLAG_POSITIVE.
+    // AttributesEx bit 2 — SPELL_ATTR1_IS_CHANNELLED. See AURA_FLAG_CANCELABLE.
     SPELL_ATTR_EX_CHANNELED            = 0x00000004,
 
     // SpellAuraName values the client tracks as "system" auras with no
@@ -2686,6 +2717,7 @@ enum Offsets {
     VAR_AREATABLE_DBC_MAX_INDEX = 0x00AD3140,
     VAR_AREATABLE_DBC_MIN_INDEX = 0x00AD3144,
     VAR_AREATABLE_DBC_INDEX_TABLE = 0x00AD3154, // ptr to array of record ptrs
+    OFF_AREATABLE_CONTINENT_ID = 0x04, // Map.dbc id
     OFF_AREATABLE_PARENT_AREA_ID = 0x08,
     OFF_AREATABLE_NAME = 0x2C,
 

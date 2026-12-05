@@ -21,7 +21,8 @@
 //   - Instance: the battleground or arena group you're in. The current
 //     group is that group exactly when the current map is a battleground or
 //     arena, the test CGRaidInfo::IsPVPRaid makes.
-//   - No argument: either.
+//   - No argument: IsInGroup asks about either; IsInRaid asks about the
+//     instance group when you are in one, else the home group, as 3.80 does.
 
 #include "Game.h"
 #include "Offsets.h"
@@ -65,9 +66,10 @@ bool OnPvPMap() {
            type == Offsets::MAP_INSTANCE_TYPE_ARENA;
 }
 
-// Any other value, nil included, asks about either group.
+// Any other value, nil included, is the no-argument form. A numeric string
+// counts as its number.
 int GroupType(void *L) {
-    if (Game::Lua::Type(L, 1) != Game::Lua::TYPE_NUMBER)
+    if (!Game::Lua::IsNumber(L, 1))
         return 0;
     return static_cast<int>(Game::Lua::ToNumber(L, 1));
 }
@@ -101,7 +103,7 @@ int __cdecl Script_IsInRaid(void *L) {
             result = OnPvPMap() && CurrentRaid();
             break;
         default:
-            result = CurrentRaid() || HomeRaid();
+            result = OnPvPMap() && (CurrentParty() || CurrentRaid()) ? CurrentRaid() : HomeRaid();
             break;
     }
     Game::Lua::PushBool(L, result);

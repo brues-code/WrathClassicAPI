@@ -122,7 +122,7 @@ never touched. `ExportDBCFiles` also captures DBCs the listfile doesn't index.
 | Group | Constants |
 |-------|-----------|
 | Version | `WRATH_CLASSIC_API_VERSION` |
-| Expansion | `LE_EXPANSION_LEVEL_CURRENT`, `LE_EXPANSION_CLASSIC` … `LE_EXPANSION_MIDNIGHT` |
+| Expansion | `LE_EXPANSION_LEVEL_CURRENT`, `LE_EXPANSION_LEVEL_PREVIOUS`, `LE_EXPANSION_CLASSIC` … `LE_EXPANSION_MIDNIGHT` |
 | Group | `LE_PARTY_CATEGORY_HOME`, `LE_PARTY_CATEGORY_INSTANCE` |
 | Enum | `Enum.Base64Variant`, `Enum.CompressionMethod` |
 

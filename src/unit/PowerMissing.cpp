@@ -11,7 +11,7 @@
 // You should have received a copy of the GNU General Public License along with
 // WrathClassicAPI. If not, see <https://www.gnu.org/licenses/>.
 
-// `UnitPowerMissing(unit[, powerType])` — the power deficit, i.e.
+// `UnitPowerMissing(unit[, powerType[, unmodified]])` — the power deficit, i.e.
 // `UnitPowerMax(unit, powerType) - UnitPower(unit, powerType)`. The power analog
 // of UnitHealthMissing: a convenience for UI that would otherwise call both and
 // subtract every frame.
@@ -26,8 +26,8 @@
 // different explicit type for an out-of-range member reads as 0.
 //
 // Rage and runic power are stored x10, so each side is divided by the power's
-// display divisor (matching UnitPower) before subtracting; the deficit is clamped
-// at 0. Returns 0 for an absent/unknown unit — the same 0 UnitPowerMax - UnitPower
+// display divisor (matching UnitPower) before subtracting, unless `unmodified`
+// is true; the deficit is clamped at 0. Returns 0 for an absent/unknown unit — the same 0 UnitPowerMax - UnitPower
 // would give.
 
 #include "Game.h"
@@ -111,7 +111,7 @@ bool ReadPower(const char *token, int reqType, Power *out) {
 
 int __cdecl Script_UnitPowerMissing(void *L) {
     if (!Game::Lua::IsString(L, 1)) {
-        Game::Lua::Error(L, "Usage: UnitPowerMissing(\"unit\"[, powerType])");
+        Game::Lua::Error(L, "Usage: UnitPowerMissing(\"unit\"[, powerType[, unmodified]])");
         return 0;
     }
     const char *token = Game::Lua::ToString(L, 1);
@@ -133,7 +133,7 @@ int __cdecl Script_UnitPowerMissing(void *L) {
 
     // Divide each side like UnitPower does (integer, per-side) so the result is
     // exactly UnitPowerMax - UnitPower in display units.
-    const uint32_t div = Divisor(p.type);
+    const uint32_t div = Game::Lua::ToBoolean(L, 3) ? 1u : Divisor(p.type);
     const uint32_t cur = p.cur / div;
     const uint32_t max = p.max / div;
     Game::Lua::PushNumber(L, static_cast<double>(max > cur ? max - cur : 0u));
