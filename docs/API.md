@@ -90,8 +90,9 @@ Conventions:
   - [`GetClassicExpansionLevel()`](#getclassicexpansionlevel)
   - [`ClassicExpansionAtLeast(level)`](#classicexpansionatleastlevel)
   - [`ClassicExpansionAtMost(level)`](#classicexpansionatmostlevel)
-- [Frame Input](#frame-input)
+- [Frames](#frames)
   - [`Frame:SetPropagateKeyboardInput(propagate)` / `Frame:GetPropagateKeyboardInput()`](#framesetpropagatekeyboardinputpropagate--framegetpropagatekeyboardinput)
+  - [`Frame:SetClipsChildren(clipsChildren)` / `Frame:DoesClipChildren()`](#framesetclipschildrenclipschildren--framedoesclipchildren)
 - [Friend List](#friend-list)
   - [`C_FriendList.GetNumFriends()` / `GetNumOnlineFriends()`](#c_friendlistgetnumfriends--getnumonlinefriends)
   - [`C_FriendList.GetFriendInfo(name)`](#c_friendlistgetfriendinfoname)
@@ -1609,7 +1610,7 @@ Returns `true` iff `level >= GetClassicExpansionLevel()`. Mirror of
 
 ---
 
-## Frame Input
+## Frames
 
 ### `Frame:SetPropagateKeyboardInput(propagate)` / `Frame:GetPropagateKeyboardInput()`
 
@@ -1641,6 +1642,34 @@ A protected frame always keeps its keys. An edit box passes on its key
 presses but never the text that is typed into it.
 
 In XML, use the frame attribute `propagateKeyboardInput="true"`.
+
+### `Frame:SetClipsChildren(clipsChildren)` / `Frame:DoesClipChildren()`
+
+When `clipsChildren` is true, the frame's own textures and font strings, and
+every frame under it, draw only inside the frame's rect. The mouse reaches
+them only there. A list or panel can hold content that is larger than the
+panel and show only the part inside it.
+
+```lua
+local viewport = CreateFrame("Frame", nil, UIParent)
+viewport:SetSize(200, 120)
+viewport:SetPoint("CENTER")
+viewport:SetClipsChildren(true)
+
+local content = CreateFrame("Frame", nil, viewport)
+content:SetSize(200, 400)
+content:SetPoint("TOPLEFT")
+-- Rows below the first 120 pixels are hidden until content moves up.
+```
+
+`clipsChildren` is required. A value other than `false` and `nil` counts as
+true. `DoesClipChildren()` returns `true` or `false`.
+
+The clipped frames keep their own strata and levels. A frame clipped by more
+than one frame draws only where all of their rects meet. The rect is the
+frame's hit rect, so `SetHitRectInsets` also changes the clip.
+
+In XML, use the frame attribute `clipChildren="true"`.
 
 ---
 

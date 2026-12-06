@@ -3756,4 +3756,65 @@ enum Offsets {
     // CImVector::Set — `__thiscall(color, float a, float r, float g, float b)`,
     // ret 0x10: each channel rounded to 0..255.
     FUN_CIMVECTOR_SET = 0x0048BD20,
+
+    // ---- SetClipsChildren (src/frame/ClipChildren.cpp) ----------------------
+    //
+    // Frame fields: m_parent (CScriptRegion), the layout's m_layoutFlags with
+    // LAYOUT_RECT_VALID, m_hitRect (CRect {minY, minX, maxY, maxX}, DDC), and
+    // m_children, a TSList of SIMPLEFRAMENODE {TSLink {prev, next}, frame}
+    // whose first node is at +0x280 (a null or odd pointer ends the list).
+    OFF_FRAME_PARENT = 0x94,
+    OFF_FRAME_LAYOUT_FLAGS = 0x60,
+    LAYOUT_RECT_VALID = 0x100,
+    OFF_FRAME_HIT_RECT = 0xE4,
+    OFF_FRAME_CHILDREN_HEAD = 0x280,
+    OFF_FRAME_CHILD_NODE_NEXT = 0x4,
+    OFF_FRAME_CHILD_NODE_FRAME = 0x8,
+    // FRAME_BEING_SCROLLED: the frame is under a ScrollFrame's scroll child.
+    // The level build skips it, its draw-layer notifications go to its own
+    // batches (NotifyDrawLayerChanged 0x00490270, NotifyDelayedLoad 0x0048F550),
+    // and the ScrollFrame draws it through FUN_SIMPLEFRAME_RENDER_SELF.
+    FRAME_FLAG_BEING_SCROLLED = 0x2000,
+    // SetClipsChildren (ours, above the engine's bits).
+    FRAME_FLAG_CLIPS_CHILDREN = 0x400000,
+    // CSimpleFrame::~CSimpleFrame — `__thiscall(frame)`: the body every frame
+    // type's destructor ends with.
+    FUN_SIMPLEFRAME_DESTRUCTOR = 0x00492770,
+    // CSimpleFrame::TestHitRect — `int __thiscall(frame, const C2Vector &)`,
+    // ret 4 (DDC): the mouse focus walk (OnLayerTrackUpdate 0x0048F950), the
+    // button's click test and the move/resize pick all go through it. A frame
+    // under a scroll child also tests the ScrollFrame's hit rect.
+    FUN_FRAME_TEST_HIT_RECT = 0x0048F730,
+    // CFrameStrataNode::BuildBatches — `int __thiscall(node)`: for each draw
+    // layer dirty in m_batchDirty, Clear the level's batch, call each frame's
+    // OnFrameRender(batch, layer) (VTBL_FRAME_ON_FRAME_RENDER) unless it is
+    // being scrolled, Finish the batch, and link it into the node's render list
+    // when it holds anything (a queued callback counts). CSimpleTop::
+    // OnLayerRender builds each stratum's levels and then draws them.
+    FUN_STRATA_NODE_BUILD_BATCHES = 0x00494AF0,
+    OFF_STRATA_NODE_FRAMES_LINK = 0x0C, // the frames list's link offset in a frame
+    OFF_STRATA_NODE_FRAMES_HEAD = 0x14, // first frame (null or odd ends)
+    OFF_STRATA_NODE_BATCHES = 0x1C,     // CRenderBatch[5], RENDER_BATCH_SIZE apart
+    OFF_STRATA_NODE_BATCH_DIRTY = 0x10C,
+    FRAME_DRAW_LAYER_COUNT = 5,
+    // CRenderBatch: constructor `__thiscall(batch)`, Clear `__thiscall(batch)`
+    // (textures, strings and callbacks), Finish `__thiscall(batch)` (sorts the
+    // textures, builds the string batch). Slot 0 of its vtable is the scalar
+    // deleting destructor, `__thiscall(batch, uint flags)`.
+    FUN_RENDERBATCH_CONSTRUCT = 0x00485530,
+    FUN_RENDERBATCH_CLEAR = 0x00485F00,
+    FUN_RENDERBATCH_FINISH = 0x00484450,
+    // CSimpleFrame::OnFrameRender() — `__thiscall(frame)`: rebuilds and draws
+    // the frame's own batches, then each visible child the same way. The
+    // ScrollFrame's callback (CSimpleScrollFrame::RenderScrollChild 0x0096B610)
+    // draws its scroll child through it, inside the ScrollFrame's hit rect.
+    FUN_SIMPLEFRAME_RENDER_SELF = 0x00491E00,
+    // The helpers RenderScrollChild draws inside a rect with (all __cdecl):
+    //   NDCToDDC(float x, float y, float *ddcX, float *ddcY)
+    //   CameraSetupScreenProjection(const CRect *, const C2Vector *offset, float, int)
+    //   GxXformSetProjection(const C44Matrix *), GxXformSetView(const C44Matrix *)
+    FUN_NDC_TO_DDC = 0x0047BFF0,
+    FUN_CAMERA_SETUP_SCREEN_PROJECTION = 0x004BEE60,
+    FUN_GX_XFORM_SET_PROJECTION = 0x00408030,
+    FUN_GX_XFORM_SET_VIEW = 0x00408050,
 };
