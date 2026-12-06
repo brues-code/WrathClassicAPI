@@ -3281,6 +3281,12 @@ change. When you attack another unit, it becomes your locked target. With
 no soft enemy, the attack works as before: with no enemy target, it
 targets the nearest enemy.
 
+**Pets and emotes.** With no target or a loose target, a pet action with
+no unit given goes to `"anytarget"`. This applies to `PetAttack()`, the
+pet bar, `CastPetAction` and pet spells. Your target does not change when
+the pet attacks. An emote with no name, for example `/wave`, also goes to
+`"anytarget"`.
+
 **Auto-target.** When your spell lands, and the first unit that it hits
 is the soft enemy (a harmful spell) or the soft friend (a helpful spell),
 that unit becomes your loose target. A hidden target becomes visible in

@@ -4295,6 +4295,24 @@ enum Offsets {
     FUN_SCRIPT_GET_TOKEN_FROM_GUID = 0x0060B0B0,
     VAR_FOCUS_GUID = 0x00BD07D0,
 
+    // --- AnyTarget fallbacks (src/target/AnyTargetFallback) -----------------------------
+
+    // CGPetInfo::SendPetAction — `void __cdecl(const PetAction *action, const
+    // WOWGUID *target, BOOL useGiven)`: every pet action — the pet bar,
+    // CastPetAction, PetAttack, and pet spells from the spellbook or
+    // CastSpellByName. Without useGiven, a target of 0 falls back to the
+    // target. The attack order runs each pet's VerifyAttackIconPressed with
+    // the same useGiven: with 0 the pet attacks the target (a friendly one:
+    // the nearest enemy, through TargetNearestEnemy); with 1 it attacks the
+    // unit given, and selects nothing (only the player's check selects).
+    FUN_PET_SEND_PET_ACTION = 0x005D4210,
+    // Script_DoEmote — `int __cdecl(lua_State *)`: the emote goes to the
+    // target unless arg 2 is a name (not empty, not starting with '%'),
+    // through CGPlayer_C::SendTextEmote — `void __thiscall(player, const
+    // EmotesTextRec *, WOWGUID target)`, ret 0xC, its only caller.
+    FUN_SCRIPT_DO_EMOTE = 0x00500980,
+    FUN_PLAYER_SEND_TEXT_EMOTE = 0x006DD9E0,
+
     // --- Target reasons (src/target/Reason, NameplateDim, AutoTarget) -------------------
 
     // CGGameUI::Target — `void __cdecl(WOWGUID guid)` (by value, 8 bytes). 0
