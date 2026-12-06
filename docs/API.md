@@ -83,6 +83,9 @@ Conventions:
   - [`WEAPON_SLOT_CHANGED` event](#weapon_slot_changed-event)
   - [`HEARTHSTONE_BOUND` event](#hearthstone_bound-event)
   - [`INCOMING_RESURRECT_CHANGED` event](#incoming_resurrect_changed-event)
+  - [`GROUP_ROSTER_UPDATE` event](#group_roster_update-event)
+  - [`GROUP_JOINED` / `GROUP_FORMED` / `GROUP_LEFT` events](#group_joined--group_formed--group_left-events)
+  - [`UNIT_POWER_UPDATE` / `UNIT_POWER_FREQUENT` / `UNIT_MAXPOWER` events](#unit_power_update--unit_power_frequent--unit_maxpower-events)
 - [Expansion](#expansion)
   - [`GetClassicExpansionLevel()`](#getclassicexpansionlevel)
   - [`ClassicExpansionAtLeast(level)`](#classicexpansionatleastlevel)
@@ -1493,6 +1496,82 @@ end)
 
 To get the event for some units only, use
 [`Frame:RegisterUnitEvent`](#frameregisteruniteventevent-unit1--unit2-).
+
+### `GROUP_ROSTER_UPDATE` event
+
+Payload: *(none)*
+
+Fires once at the end of any frame in which your group changed: a member
+joined or left, the leader or loot method changed, members moved between
+raid subgroups, or you joined or left a group. Register for this instead of
+`PARTY_MEMBERS_CHANGED` and `RAID_ROSTER_UPDATE` and rebuild your group
+display a single time per frame.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterEvent("GROUP_ROSTER_UPDATE")
+f:SetScript("OnEvent", function() RebuildRoster() end)
+```
+
+### `GROUP_JOINED` / `GROUP_FORMED` / `GROUP_LEFT` events
+
+Payload: `category`
+
+`GROUP_JOINED` fires when you join a group, and `GROUP_LEFT` fires when you
+leave one. `GROUP_FORMED` fires right after each `GROUP_JOINED`.
+`category` names the group, as for [`IsInGroup`](#isingroupgrouptype):
+
+| `category` | Group |
+|---|---|
+| `LE_PARTY_CATEGORY_HOME` (1) | Your own party or raid |
+| `LE_PARTY_CATEGORY_INSTANCE` (2) | Your battleground or arena group |
+
+Entering a battleground while you're in a party fires `GROUP_JOINED` with
+category `2` alone, because your home group stays. Leaving the battleground
+fires `GROUP_LEFT` with category `2`.
+
+These events fire before the `GROUP_ROSTER_UPDATE` of the same change. A
+`/reload` fires none of them. After a login, the first roster update fires
+`GROUP_JOINED` for each group that you're in. The second payload value of
+these events, `partyGUID`, is always `nil`.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterEvent("GROUP_LEFT")
+f:SetScript("OnEvent", function(self, event, category)
+    if category == LE_PARTY_CATEGORY_HOME then
+        ClearRaidMarks()
+    end
+end)
+```
+
+### `UNIT_POWER_UPDATE` / `UNIT_POWER_FREQUENT` / `UNIT_MAXPOWER` events
+
+Payload: `unitTarget, powerType`
+
+`UNIT_POWER_UPDATE` and `UNIT_POWER_FREQUENT` fire when a unit's power
+changes. `UNIT_MAXPOWER` fires when its maximum power changes. `powerType`
+is the token of the power that changed, the second value that
+`UnitPowerType` returns:
+
+`"MANA"`, `"RAGE"`, `"FOCUS"`, `"ENERGY"`, `"HAPPINESS"`, `"RUNIC_POWER"`
+
+They fire for every change of every power type, the same as `UNIT_MANA`,
+`UNIT_RAGE`, `UNIT_MAXMANA` and the others, so one handler covers all power
+types. Each event fires one time for each token that names the unit, for
+example `"player"` and `"target"`.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterUnitEvent("UNIT_POWER_UPDATE", "player")
+f:SetScript("OnEvent", function(self, event, unitTarget, powerType)
+    if powerType == "RUNIC_POWER" then
+        UpdateRunicPowerBar()
+    end
+end)
+```
+
+Rune changes fire `RUNE_POWER_UPDATE`, not these events.
 
 ---
 

@@ -24,6 +24,8 @@
 //   - No argument: IsInGroup asks about either; IsInRaid asks about the
 //     instance group when you are in one, else the home group, as 3.80 does.
 
+#include "group/Info.h"
+
 #include "Game.h"
 #include "Offsets.h"
 #include "dbc/Store.h"
@@ -33,9 +35,6 @@
 namespace Group::Info {
 
 namespace {
-
-constexpr int LE_PARTY_CATEGORY_HOME = 1;
-constexpr int LE_PARTY_CATEGORY_INSTANCE = 2;
 
 uint32_t ReadU32(uintptr_t va) { return *reinterpret_cast<const uint32_t *>(va); }
 
@@ -79,13 +78,13 @@ int __cdecl Script_IsInGroup(void *L) {
     bool result;
     switch (GroupType(L)) {
         case LE_PARTY_CATEGORY_HOME:
-            result = HomeParty() || HomeRaid();
+            result = InHomeGroup();
             break;
         case LE_PARTY_CATEGORY_INSTANCE:
-            result = OnPvPMap() && (CurrentParty() || CurrentRaid());
+            result = InInstanceGroup();
             break;
         default:
-            result = CurrentParty() || CurrentRaid() || HomeParty() || HomeRaid();
+            result = CurrentParty() || CurrentRaid() || InHomeGroup();
             break;
     }
     Game::Lua::PushBool(L, result);
@@ -121,5 +120,9 @@ void RegisterLuaFunctions() {
 const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};
 
 } // namespace
+
+bool InHomeGroup() { return HomeParty() || HomeRaid(); }
+
+bool InInstanceGroup() { return OnPvPMap() && (CurrentParty() || CurrentRaid()); }
 
 } // namespace Group::Info

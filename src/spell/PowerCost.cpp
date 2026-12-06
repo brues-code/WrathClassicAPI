@@ -33,6 +33,7 @@
 #include "spell/Arg.h"
 #include "spell/Lookup.h"
 #include "unit/Player.h"
+#include "unit/Power.h"
 
 #include <cstdint>
 
@@ -57,17 +58,10 @@ int PowerDivisor(int powerType) {
 }
 
 const char *PowerTypeName(int powerType) {
-    switch (powerType) {
-        case 0:  return "MANA";
-        case 1:  return "RAGE";
-        case 2:  return "FOCUS";
-        case 3:  return "ENERGY";
-        case 4:  return "HAPPINESS";
-        case 5:  return "RUNES";
-        case 6:  return "RUNIC_POWER";
-        case -2: return "HEALTH";
-        default: return "MANA";
-    }
+    if (powerType == -2)
+        return "HEALTH";
+    const char *token = Unit::Power::TypeToken(powerType);
+    return token != nullptr ? token : "MANA";
 }
 
 int __cdecl Script_C_Spell_GetSpellPowerCost(void *L) {

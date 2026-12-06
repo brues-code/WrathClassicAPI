@@ -88,6 +88,10 @@ Per-function reference with shape, semantics, and edge cases is in
 | `WEAPON_SLOT_CHANGED` | *(none)* | When the item in the main hand, off hand or ranged slot changes, at most once a frame. Relic changes don't fire it |
 | `HEARTHSTONE_BOUND` | *(none)* | Each time you bind your hearthstone, including a rebind at the same inn. `GetBindLocation()` already returns the new location |
 | `INCOMING_RESURRECT_CHANGED` | `unitTarget` | When a resurrection cast at a unit starts or stops, once for each token that names the unit. `UnitHasIncomingResurrection` returns the new value |
+| `GROUP_ROSTER_UPDATE` | *(none)* | Once at the end of a frame in which your group changed: members, leader, loot method, raid subgroups, or joining or leaving a group |
+| `GROUP_JOINED` / `GROUP_FORMED` / `GROUP_LEFT` | `category` | When you join (`JOINED`, then `FORMED`) or leave a group. `category` is `LE_PARTY_CATEGORY_HOME` for your own group or `LE_PARTY_CATEGORY_INSTANCE` for a battleground or arena group |
+| `UNIT_POWER_UPDATE` / `UNIT_POWER_FREQUENT` | `unitTarget, powerType` | When a unit's power of any type changes, once for each token that names the unit. `powerType` is a token such as `"MANA"` or `"RUNIC_POWER"` |
+| `UNIT_MAXPOWER` | `unitTarget, powerType` | When a unit's maximum power of any type changes, once for each token that names the unit |
 
 ### Client extensions
 

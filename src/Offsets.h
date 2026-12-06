@@ -118,6 +118,26 @@ enum Offsets {
     // bounds-checks against the event list count).
     FUN_VFIRE_EVENT = 0x0081AC90,
 
+    // Engine event IDs (slots in the event-name array at 0x00C24EB0, filled
+    // by FUN_00608880), for Event::SignalHook observers. Every fire of these
+    // reaches FUN_VFIRE_EVENT: directly (FrameScript_SignalEvent 0x0081B530),
+    // through the per-frame deferred queue (FUN_00615020 → FUN_00614760), or
+    // per unit token through FUN_SCRIPT_SEND_UNIT_SIGNAL.
+    //   - PARTY_MEMBERS_CHANGED: the end of every SMSG_GROUP_LIST
+    //     (FUN_006D8870) and the leave/disband paths, queued deferred.
+    //   - RAID_ROSTER_UPDATE: the raid roster rebuilds (0x00572D74 …).
+    //   - UNIT_<POWER> = UNIT_MANA + powerType and UNIT_MAX<POWER> =
+    //     UNIT_MAXMANA + powerType, powerType 0..6 (mana, rage, focus, energy,
+    //     happiness, runes, runic power); runes (5) has no event, so its two
+    //     slots stay empty. Fired from the unit field watchers
+    //     (FUN_0060C240), the group-member stats dispatcher (FUN_006CF740)
+    //     and FUN_00740570, all through FUN_SCRIPT_SEND_UNIT_SIGNAL.
+    EVENT_PARTY_MEMBERS_CHANGED = 0xB5,
+    EVENT_RAID_ROSTER_UPDATE = 0x1B3,
+    EVENT_UNIT_MANA = 0x13,
+    EVENT_UNIT_MAXMANA = 0x1B,
+    UNIT_POWER_TYPE_COUNT = 7,
+
     // Item-data cache. The engine's `DBCache<ItemStats_C>::GetRecord`
     // — `__thiscall(this, itemID, *guid, callback, param, unique)`.
     // With `callback == nullptr`, returns the cached record or NULL
