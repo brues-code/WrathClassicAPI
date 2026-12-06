@@ -32,9 +32,15 @@
 // A SoftTargetForce target (Target::Reason::Hidden) is the engine's target
 // but no one's `target`: `target`, `targettarget` and every longer `target`
 // chain name nobody while it is.
+//
+// The reverse, Script_GetTokenFromGUID (the token GameTooltip:GetUnit
+// answers), goes on after the engine's list as 3.80.2's does
+// (FUN_141b8f7b0): softenemy, softfriend, softinteract. For a Force target
+// the engine's `target` is passed over for the rest of its list.
 
 #include "Game.h"
 #include "Offsets.h"
+#include "object/Object.h"
 #include "target/Reason.h"
 #include "target/SoftInteract.h"
 #include "target/SoftUnit.h"
@@ -106,6 +112,36 @@ bool __cdecl Resolve_h(const char *token, uint64_t *guid, bool defaultToTarget) 
 
 const Game::HookAutoRegister _hook{Offsets::FUN_TOKEN_TO_GUID, reinterpret_cast<void *>(&Resolve_h),
                                    reinterpret_cast<void **>(&g_original)};
+
+using TokenOf_t = const char *(__cdecl *)(const uint64_t *guid);
+TokenOf_t g_tokenOfOriginal = nullptr;
+
+const char *__cdecl TokenOf_h(const uint64_t *guid) {
+    const char *token = g_tokenOfOriginal(guid);
+    if (guid == nullptr || *guid == 0)
+        return token;
+    const bool hiddenTarget = token != nullptr && Target::Reason::Hidden() && _stricmp(token, "target") == 0;
+    if (token != nullptr && !hiddenTarget)
+        return token;
+    if (hiddenTarget) {
+        if (*guid == Object::ReadGlobal<uint64_t>(Offsets::VAR_FOCUS_GUID))
+            return "focus";
+        if (*guid == Object::ReadGlobal<uint64_t>(Offsets::VAR_INTERACT_TARGET_GUID))
+            return "npc";
+        if (*guid == Object::ReadGlobal<uint64_t>(Offsets::VAR_MOUSEOVER_GUID))
+            return "mouseover";
+    }
+    if (*guid == Target::SoftUnit::Get(Side::Enemy))
+        return "softenemy";
+    if (*guid == Target::SoftUnit::Get(Side::Friend))
+        return "softfriend";
+    if (*guid == Target::SoftInteract::Get())
+        return "softinteract";
+    return nullptr;
+}
+
+const Game::HookAutoRegister _tokenOfHook{Offsets::FUN_SCRIPT_GET_TOKEN_FROM_GUID, reinterpret_cast<void *>(&TokenOf_h),
+                                          reinterpret_cast<void **>(&g_tokenOfOriginal)};
 
 } // namespace
 

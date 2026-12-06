@@ -4268,6 +4268,33 @@ enum Offsets {
     FRAMEPOINT_TOP = 1,
     FRAMEPOINT_BOTTOM = 7,
 
+    // --- Soft-target tooltip (src/target/SoftTargetTooltip, src/unit/TokenExtensions) ----
+
+    // CGGameUI::m_gameTooltip (GameTooltip) and m_UISimpleParent (UIParent).
+    // The world mouseover (CGGameUI::HandleObjectTrackChange 0x0051F790)
+    // shows a unit with SetDefaultAnchor (`void __thiscall(tooltip)`: runs
+    // OnTooltipSetDefaultAnchor) then SetUnit (`int __thiscall(tooltip, const
+    // WOWGUID *guid, BOOL showHealth = 1, const WOWGUID *healthGuid = 0, BOOL
+    // hideOffline = 0)`), and a game object with SetOwner (`void
+    // __thiscall(tooltip, CSimpleFrame *owner, int anchor, float x, float
+    // y)`: UIParent at the cursor) when its FloatingTooltip virtual (`int
+    // __thiscall(object)`) answers nonzero, else SetDefaultAnchor, then
+    // FUN_GAMETOOLTIP_BUILD_GAMEOBJECT.
+    VAR_GAMETOOLTIP = 0x00BD0774,
+    VAR_UI_SIMPLE_PARENT = 0x00BD0778,
+    FUN_TOOLTIP_SET_DEFAULT_ANCHOR = 0x005143F0,
+    FUN_TOOLTIP_SET_UNIT = 0x00621070,
+    FUN_TOOLTIP_SET_OWNER = 0x0061EA00,
+    OFF_CGOBJECT_VTBL_FLOATING_TOOLTIP = 0xAC,
+    TOOLTIP_ANCHOR_CURSOR = 8,
+
+    // Script_GetTokenFromGUID — `const char *__cdecl(const WOWGUID *guid)`:
+    // the one token GameTooltip:GetUnit (0x0061DAD0) answers. Its order:
+    // player, vehicle, pet, partyN / partypetN, raidN / raidpetN, arenaN /
+    // arenapetN, bossN, target, focus, npc, mouseover; else null.
+    FUN_SCRIPT_GET_TOKEN_FROM_GUID = 0x0060B0B0,
+    VAR_FOCUS_GUID = 0x00BD07D0,
+
     // --- Target reasons (src/target/Reason, NameplateDim, AutoTarget) -------------------
 
     // CGGameUI::Target — `void __cdecl(WOWGUID guid)` (by value, 8 bytes). 0

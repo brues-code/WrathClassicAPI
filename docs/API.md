@@ -3382,6 +3382,37 @@ follows its own `SoftTargetEnemy`, `SoftTargetFriend` or
 /console SoftTargetIconEnemy 1
 ```
 
+### Soft-target tooltip
+
+`GameTooltip` can show the tooltip of a soft target or your target, the
+same tooltip that the mouse shows over it in the world. It shows only
+while the mouse is not over an object in the world.
+
+- The tooltip is for the first of these that exists and whose cvar is
+  `1`: the `"softinteract"` object, your target, `"softenemy"`,
+  `"softfriend"`.
+- When that object changes, the tooltip shows again for the new object.
+  When none exists, the tooltip hides.
+- `SoftTargetTooltipDurationMs` after it shows, the tooltip fades.
+- The name line has the reaction color of the unit, the same as for the
+  mouseover.
+
+`GameTooltip:GetUnit()` returns a token for a unit that only a soft
+token names: `"softenemy"`, `"softfriend"` or `"softinteract"`.
+
+| cvar | default | values |
+|---|---|---|
+| `SoftTargetTooltipInteract` | `0` | `1`: show the tooltip of `"softinteract"`. |
+| `SoftTargetTooltipLocked` | `0` | `1`: show the tooltip of your target. |
+| `SoftTargetTooltipEnemy` | `0` | `1`: show the tooltip of `"softenemy"`. |
+| `SoftTargetTooltipFriend` | `0` | `1`: show the tooltip of `"softfriend"`. |
+| `SoftTargetTooltipDurationMs` | `2000` | Milliseconds before the tooltip fades. `0`: it stays. |
+
+```
+/console SoftTargetTooltipEnemy 1
+/dump GameTooltip:GetUnit()
+```
+
 ### `C_PlayerInteractionManager.InteractUnit(unit [, exactMatch [, looseTargeting]])`
 
 Interacts with a unit or object. The result is the same as a right-click
