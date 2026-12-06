@@ -25,6 +25,8 @@ local L = {
 	STRICT_INTERACT_RANGE_TOOLTIP = "Never picks an NPC or object past the interact range. When this is off, one that you can use now is picked also when it is farther away.",
 	INTERACT_ICON = "Show Interact Icon",
 	INTERACT_ICON_TOOLTIP = "Shows an icon over the NPC or object that the Interact Key uses.",
+	ALWAYS_SHOW_NAMEPLATE = "Always Show Nameplate",
+	INTERACT_NAMEPLATE_TOOLTIP = "Keeps the nameplate of the unit that the Interact Key uses when friendly nameplates are turned off.",
 	TARGET_TOOLTIP = "Show Target Tooltip",
 	TARGET_TOOLTIP_TOOLTIP = "Shows the tooltip of the soft enemy and of the object that the Interact Key uses, without needing to mouse over it.",
 	ALL_SOFT_TARGET_ICONS = "Icons for All Soft Targets",
@@ -49,6 +51,7 @@ local L = {
 	FRIEND_RANGE = "Friend Range",
 	FRIEND_ICON = "Show Friend Icon",
 	FRIEND_ICON_TOOLTIP = "Shows an icon over the friendly unit that friendly action targeting picks.",
+	FRIEND_NAMEPLATE_TOOLTIP = "Keeps the nameplate of the friendly unit that friendly action targeting picks when friendly nameplates are turned off.",
 
 	WHEN_YOU_HAVE_A_TARGET = "When You Have a Target",
 	KEEP_ACTION_TARGETING = "Keep Action Targeting",
@@ -419,6 +422,7 @@ do
 	page:AddNumberBox("SoftTargetInteractRange", L.INTERACT_RANGE, L.RANGE_TOOLTIP);
 	page:AddCVarCheckbox("SoftTargetInteractRangeIsHard", L.STRICT_INTERACT_RANGE, L.STRICT_INTERACT_RANGE_TOOLTIP);
 	page:AddCVarCheckbox("SoftTargetIconInteract", L.INTERACT_ICON, L.INTERACT_ICON_TOOLTIP);
+	page:AddCVarCheckbox("SoftTargetNameplateInteract", L.ALWAYS_SHOW_NAMEPLATE, L.INTERACT_NAMEPLATE_TOOLTIP);
 	page:AddCheckbox(L.TARGET_TOOLTIP, L.TARGET_TOOLTIP_TOOLTIP, { "SoftTargetTooltipEnemy", "SoftTargetTooltipInteract" },
 		function()
 			return CVarBool("SoftTargetTooltipEnemy") and CVarBool("SoftTargetTooltipInteract");
@@ -453,6 +457,7 @@ do
 	page:AddDropdown("SoftTargetFriendArc", L.FRIEND_DIRECTION, L.UNIT_DIRECTION_TOOLTIP, ARC_CHOICES);
 	page:AddNumberBox("SoftTargetFriendRange", L.FRIEND_RANGE, L.RANGE_TOOLTIP);
 	page:AddCVarCheckbox("SoftTargetIconFriend", L.FRIEND_ICON, L.FRIEND_ICON_TOOLTIP);
+	page:AddCVarCheckbox("SoftTargetNameplateFriend", L.ALWAYS_SHOW_NAMEPLATE, L.FRIEND_NAMEPLATE_TOOLTIP);
 
 	page:AddHeader(L.WHEN_YOU_HAVE_A_TARGET);
 	page:AddDropdown("SoftTargetWithLocked", L.KEEP_ACTION_TARGETING, L.KEEP_ACTION_TARGETING_TOOLTIP, WITH_LOCKED_CHOICES);

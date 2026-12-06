@@ -4193,6 +4193,15 @@ enum Offsets {
     VAR_UI_VISIBLE = 0x00AC80A8,
     VAR_CVAR_UNIT_HIGHLIGHTS = 0x00BD09DC,
 
+    // CGUnit_C::ShouldShowNamePlate — `BOOL __thiscall(unit, CGWorldFrame *,
+    // C3Vector *position)`, ret 8: whether the unit has a nameplate this
+    // frame (PostAnimate 0x0072B350 binds or releases it). A friendly unit
+    // needs the nameplateShowFriends cvar (int at OFF_CVAR_INT_VALUE of the
+    // cvar at VAR_CVAR_NAMEPLATE_SHOW_FRIENDS); the per-kind, critter and
+    // distance tests follow.
+    FUN_UNIT_SHOULD_SHOW_NAMEPLATE = 0x0072B060,
+    VAR_CVAR_NAMEPLATE_SHOW_FRIENDS = 0x00BD09C8,
+
     // CGObject_C::ShowHighlight / HideHighlight — `__thiscall(object, char
     // type)`: set / clear bit (type + 24) of +0xBC and light the model's
     // emissive in the highlight colour; the emissive goes dark only once no

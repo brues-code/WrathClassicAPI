@@ -3429,6 +3429,10 @@ follows its own `SoftTargetEnemy`, `SoftTargetFriend` or
   selection circle under it. It is smaller and paler than the circle of
   your target. When the unit is also your target, it has only the target's
   circle.
+- **Nameplate.** With friendly nameplates off, the `"softfriend"` unit
+  keeps its nameplate while `SoftTargetNameplateFriend` is `1`, and the
+  `"softinteract"` unit while `SoftTargetNameplateInteract` is `1`. The
+  other nameplate settings, for example for pets and totems, still apply.
 - **Icon.** An icon shows the cursor that the mouse would show over the
   object, for example a mouth for a vendor or a hand for a chest. When the
   object is too far away, the icon is the gray form of that cursor. Each
@@ -3444,6 +3448,8 @@ follows its own `SoftTargetEnemy`, `SoftTargetFriend` or
 | `SoftTargetIconFriend` | `0` | `1`: show an icon on `"softfriend"`. |
 | `SoftTargetIconInteract` | `1` | `1`: show an icon on `"softinteract"`. |
 | `SoftTargetIconGameObject` | `0` | Has no effect. |
+| `SoftTargetNameplateFriend` | `0` | `1`: the `"softfriend"` unit has a nameplate also when friendly nameplates are off. |
+| `SoftTargetNameplateInteract` | `0` | `1`: the `"softinteract"` unit has a nameplate also when friendly nameplates are off. |
 | `SoftTargetLowPriorityIcons` | `0` | `1`: also show the normal pointer on a unit that you cannot do anything with. A quest giver never gets an icon. |
 | `SoftTargetNameplateSize` | `19` | The size of the icon on a nameplate. `0`: no icon on nameplates. |
 | `SoftTargetWorldtextSize` | `32` | The size of the icon above a name. |
