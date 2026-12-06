@@ -143,8 +143,10 @@ void OnFrameTick() {
         const uint64_t target = Reason::Selection();
         const bool allowed = target == 0 || CVar::Int(g_withLocked) != 0;
         if (!allowed) {
+            // Cleared instead of rebuilt: no list, so no loose-target expiry.
             ClearAll();
             Priority::Invalidate();
+            rebuilt = false;
         } else if (rebuilt) {
             const uint32_t locked = LockedFlags(target);
             g_enemy.soft = Pick(g_enemy, locked, target);

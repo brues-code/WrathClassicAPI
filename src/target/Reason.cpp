@@ -46,8 +46,9 @@
 //   - ApplyForce, after the soft picks: SoftTargetForce (1 enemies, 2
 //     friends) sets the target to the soft unit with Force while there is
 //     no target or a loose one; with no soft unit and that side's arc 0, it
-//     clears the loose target instead. The friend side runs whenever the
-//     enemy side set nothing;
+//     clears the loose target instead. The friend side counts only when
+//     there is no soft enemy, so with both sides on a soft enemy holds the
+//     target;
 //   - Expire, on a frame that rebuilt the candidate list: a Force target
 //     that is no longer a soft target is cleared; any other loose target is
 //     kept while it is a candidate in view and range (in combat lock: in
@@ -73,6 +74,7 @@
 #include "unit/Player.h"
 
 #include <cstdarg>
+#include <initializer_list>
 
 namespace Target::Reason {
 
@@ -278,22 +280,6 @@ void OnFrameTick() {
 
 const Tick::FrameTick::AutoSubscribe _tick{&OnFrameTick};
 
-// One side of SoftTargetForce. True when it set (or cleared) the target.
-bool ForceSide(SoftUnit::Side side, uint64_t target) {
-    const uint64_t soft = SoftUnit::Get(side);
-    if (soft == target)
-        return false;
-    if (soft != 0) {
-        Set(soft, Force);
-        return true;
-    }
-    if (SoftUnit::Arc(side) != 0)
-        return false;
-    if (target != 0)
-        Set(0, Force);
-    return true;
-}
-
 // ClearTarget, as 3.80.2's (FUN_140ded3b0): it clears the target as before,
 // but answers 1 only for a target that is not a loose soft target (the soft
 // interact, enemy or friend), or while the player attacks. So Escape
@@ -395,10 +381,22 @@ void ApplyForce() {
     if (g_force == nullptr || (target != 0 && !IsLoose()))
         return;
     const int force = CVar::Int(g_force);
-    if ((force & 1) != 0 && ForceSide(SoftUnit::Side::Enemy, target))
-        return;
-    if ((force & 2) != 0)
-        ForceSide(SoftUnit::Side::Friend, target);
+    // The first forced side with a soft unit holds the target; with none, a
+    // forced side with arc 0 clears it.
+    bool clear = false;
+    for (const SoftUnit::Side side : {SoftUnit::Side::Enemy, SoftUnit::Side::Friend}) {
+        if ((force & (side == SoftUnit::Side::Enemy ? 1 : 2)) == 0)
+            continue;
+        const uint64_t soft = SoftUnit::Get(side);
+        if (soft != 0) {
+            if (soft != target)
+                Set(soft, Force);
+            return;
+        }
+        clear |= SoftUnit::Arc(side) == 0;
+    }
+    if (clear && target != 0)
+        Set(0, Force);
 }
 
 void Expire() {
