@@ -90,6 +90,8 @@ Conventions:
   - [`GetClassicExpansionLevel()`](#getclassicexpansionlevel)
   - [`ClassicExpansionAtLeast(level)`](#classicexpansionatleastlevel)
   - [`ClassicExpansionAtMost(level)`](#classicexpansionatmostlevel)
+- [Frame Input](#frame-input)
+  - [`Frame:SetPropagateKeyboardInput(propagate)` / `Frame:GetPropagateKeyboardInput()`](#framesetpropagatekeyboardinputpropagate--framegetpropagatekeyboardinput)
 - [Friend List](#friend-list)
   - [`C_FriendList.GetNumFriends()` / `GetNumOnlineFriends()`](#c_friendlistgetnumfriends--getnumonlinefriends)
   - [`C_FriendList.GetFriendInfo(name)`](#c_friendlistgetfriendinfoname)
@@ -1604,6 +1606,41 @@ end
 
 Returns `true` iff `level >= GetClassicExpansionLevel()`. Mirror of
 `ClassicExpansionAtLeast` for upper-bound checks.
+
+---
+
+## Frame Input
+
+### `Frame:SetPropagateKeyboardInput(propagate)` / `Frame:GetPropagateKeyboardInput()`
+
+A frame with an `OnKeyDown`, `OnKeyUp` or `OnChar` script normally keeps
+every key it gets. Movement keys and key bindings stop working while it is
+shown. When `propagate` is true, the frame's scripts still run, and then the
+key also goes to the frames below it and to the key bindings.
+
+```lua
+local watcher = CreateFrame("Frame", nil, UIParent)
+watcher:EnableKeyboard(true)
+watcher:SetScript("OnKeyDown", function(self, key)
+    -- Keep ESCAPE; let every other key through.
+    self:SetPropagateKeyboardInput(key ~= "ESCAPE")
+    if key == "ESCAPE" then
+        CloseMyPanel()
+    end
+end)
+```
+
+The frame reads the setting after its `OnKeyDown` or `OnChar` script runs,
+so the script can decide about the key it was given.
+
+`propagate` is required. A value other than `false` and `nil` counts as
+true. `GetPropagateKeyboardInput()` returns `true` or `false`.
+
+The frame keeps the key up for a key that it kept, and only for that key.
+A protected frame always keeps its keys. An edit box passes on its key
+presses but never the text that is typed into it.
+
+In XML, use the frame attribute `propagateKeyboardInput="true"`.
 
 ---
 

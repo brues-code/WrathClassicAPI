@@ -20,6 +20,8 @@
 //   <KeyValues>             each node's entries, once the node has loaded
 //   <OnX method="Name"/>    each node's handlers set to self.Name, once the
 //                           engine's own <Scripts> pass has run
+//   other attributes        each subscriber's (Xml::FrameLoad::AutoSubscribe),
+//                           once the node has loaded
 //
 // Each node's part runs when that node's load returns, so the templates'
 // nodes go first and the frame's own win, and all of it runs before OnLoad
@@ -29,6 +31,7 @@
 #include "Game.h"
 #include "Offsets.h"
 #include "ui/FrameObject.h"
+#include "xml/FrameLoad.h"
 #include "xml/KeyValues.h"
 #include "xml/Method.h"
 #include "xml/Mixin.h"
@@ -41,6 +44,8 @@
 namespace Xml::FrameLoad {
 
 namespace {
+
+AutoSubscribe *g_subs = nullptr;
 
 // FrameScript_Object::ScriptIx / ScriptData (LoadXML_Scripts 0x0048FEF0).
 struct ScriptIx {
@@ -114,6 +119,9 @@ void __fastcall LoadXML(void *layout, void *edx, const void *node, void *status)
     g_orig(layout, edx, node, status);
     g_loading.pop_back();
 
+    for (const AutoSubscribe *s = g_subs; s != nullptr; s = s->next)
+        s->cb(frame, node, status);
+
     const void *scripts = Child(node, "Scripts");
     const bool keyValues = Child(node, "KeyValues") != nullptr;
     const bool methods = HasMethod(scripts);
@@ -132,5 +140,7 @@ const Game::HookAutoRegister _hook{Offsets::FUN_SIMPLEFRAME_LOAD_XML, reinterpre
                                    reinterpret_cast<void **>(&g_orig)};
 
 } // namespace
+
+AutoSubscribe::AutoSubscribe(Callback cb) : cb(cb), next(g_subs) { g_subs = this; }
 
 } // namespace Xml::FrameLoad

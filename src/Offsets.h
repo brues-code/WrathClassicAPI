@@ -3142,6 +3142,26 @@ enum Offsets {
     OFF_FRAME_PARENT_ALPHA = 0xBD, // uint8_t m_parentAlpha
     OFF_FRAME_IS_VISIBLE = 0xE0,
 
+    // CSimpleFrame::m_frameFlags. The engine uses bits 0x1..0x80000; the bits
+    // above are ours.
+    OFF_FRAME_FLAGS = 0xB4,
+    // SetPropagateKeyboardInput: the frame's key-down and char slots run its
+    // script and answer "not taken" (the bit 4.3.4 uses for the same thing).
+    FRAME_FLAG_PROPAGATE_KEYBOARD = 0x200000,
+    // CLayoutFrame::IsProtected — `uint __thiscall(layout)` (the frame's
+    // layout sub-object, frame + OFF_FRAME_LAYOUT): the frame or a frame it
+    // depends on is protected.
+    FUN_LAYOUT_IS_PROTECTED = 0x00489BB0,
+    // The key slots the top's walks (CSimpleTop::OnChar 0x00494280, OnKeyDown
+    // 0x004943C0) call on each frame in a key list, top stratum first, until
+    // one answers nonzero: `int __thiscall(frame, const CCharEvent / CKeyEvent
+    // &)`, ret 4. A frame with an OnChar, OnKeyDown or OnKeyUp script answers
+    // 1. Every frame type shares the base slots except the edit box's key down
+    // (its char slot is not hooked: 4.3.4 does not propagate typed text).
+    FUN_SIMPLEFRAME_ON_LAYER_CHAR = 0x0048FB10,
+    FUN_SIMPLEFRAME_ON_LAYER_KEY_DOWN = 0x0048FB80,
+    FUN_EDITBOX_ON_LAYER_KEY_DOWN = 0x00967760,
+
     // CSimpleFrame's own versions of the slots above, for the base calls.
     FUN_SIMPLEFRAME_GET_SCRIPT_BY_NAME = 0x0048E680, // __thiscall(frame, name, ScriptData *), ret 8
     FUN_SIMPLEFRAME_IS_A = 0x004926C0,               // bool __thiscall(frame, int type), ret 4
