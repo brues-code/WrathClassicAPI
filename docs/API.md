@@ -94,6 +94,7 @@ Conventions:
   - [`Frame:SetPropagateKeyboardInput(propagate)` / `Frame:GetPropagateKeyboardInput()`](#framesetpropagatekeyboardinputpropagate--framegetpropagatekeyboardinput)
   - [`Frame:SetClipsChildren(clipsChildren)` / `Frame:DoesClipChildren()`](#framesetclipschildrenclipschildren--framedoesclipchildren)
   - [Mouse clicks and mouse motion](#mouse-clicks-and-mouse-motion)
+  - [Mouse motion through stacked frames](#mouse-motion-through-stacked-frames)
 - [Friend List](#friend-list)
   - [`C_FriendList.GetNumFriends()` / `GetNumOnlineFriends()`](#c_friendlistgetnumfriends--getnumonlinefriends)
   - [`C_FriendList.GetFriendInfo(name)`](#c_friendlistgetfriendinfoname)
@@ -1736,6 +1737,44 @@ In XML, use these frame attributes:
 | `propagateMouseInput="Clicks"` (or `"Both"`) | Passes clicks on. |
 | `propagateMouseInputMask="Clicks"` (or `"Both"`) | Stops the frame from passing clicks on, even after `SetPropagateMouseClicks(true)`. |
 | `passThroughButtons="LeftButton, RightButton"` | Lets those buttons through. |
+
+### Mouse motion through stacked frames
+
+A frame can pass mouse motion on to the frame under it. Then both frames have
+the hover at the same time: both get `OnEnter` and `OnLeave`, and both show
+their tooltips and highlights. The frame below can pass motion on again, so
+any number of stacked frames can share the hover.
+
+| Function | Description |
+|---|---|
+| `Frame:SetPropagateMouseMotion(propagate)` | When `true`, the next frame under the cursor that takes motion also gets the hover. `propagate` is required. The hover changes at the next mouse move. |
+| `Frame:CanPropagateMouseMotion()` | Returns `true` when the frame passes motion on. |
+| `Frame:IsMouseMotionFocus()` | Returns `true` when the frame has the hover. |
+| `GetMouseFoci()` | Returns a table of the frames that have the hover, from the top down. The table is empty when no frame has it. |
+
+`GetMouseFocus()` returns the top frame of `GetMouseFoci()`.
+
+When the cursor moves, the frames that lose the hover get `OnLeave` first,
+from the top down. Then the frames that get the hover get `OnEnter`, from the
+top down. A frame that keeps the hover gets neither. A frame that is hidden,
+or whose motion is turned off, gets `OnLeave` at once.
+
+```lua
+-- A glow over an action button: it reacts to the hover, and the button
+-- still shows its tooltip and takes its clicks.
+glow:SetMouseClickEnabled(false)
+glow:SetMouseMotionEnabled(true)
+glow:SetPropagateMouseMotion(true)
+glow:SetScript("OnEnter", function(self) self.texture:Show() end)
+glow:SetScript("OnLeave", function(self) self.texture:Hide() end)
+```
+
+During combat, addon code cannot call `SetPropagateMouseMotion` on a protected
+frame. The attempt raises `ADDON_ACTION_BLOCKED`.
+
+In XML, `propagateMouseInput="Motion"` (or `"Both"`) passes motion on.
+`propagateMouseInputMask="Motion"` (or `"Both"`) stops the frame from passing
+motion on, even after `SetPropagateMouseMotion(true)`.
 
 ---
 

@@ -33,9 +33,8 @@
 // path through EnableEvent / DisableEvent for the mouse, sets both halves.
 // IsMouseEnabled answers 1 only when both halves are on.
 //
-// Motion: the focus walk asks each frame's OnLayerTrackUpdate, whose base
-// answer is hooked: it is 0 for a frame whose motion is off, except for the
-// capture's drag test that runs before the walk.
+// Motion: the motion walk (Frame::MotionFocus) passes over a frame whose
+// motion is off.
 //
 // Clicks: OnMouseDown targets the focus. While any frame uses one of these
 // settings, the hook walks the mouse lists the same way for the click target
@@ -50,17 +49,19 @@
 // release; turning motion off or on picks the focus again, so the frame gets
 // OnLeave or OnEnter. The setters are protected, as EnableMouse is.
 
+#include "frame/MouseInput.h"
+
 #include "Game.h"
 #include "Offsets.h"
 #include "frame/Lifetime.h"
 #include "frame/Methods.h"
+#include "frame/MotionFocus.h"
 #include "frame/Protection.h"
 #include "ui/FrameObject.h"
 #include "xml/FrameLoad.h"
 #include "xml/Node.h"
 
 #include <algorithm>
-#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -91,7 +92,6 @@ bool MouseBit(const void *frame) {
     return (At<uint32_t>(frame, Offsets::OFF_FRAME_ENABLED_EVENTS) >> Offsets::SIMPLE_EVENT_MOUSE & 1) != 0;
 }
 bool ClickEnabled(const void *frame) { return MouseBit(frame) && !Has(frame, Offsets::FRAME_FLAG_CLICKS_OFF); }
-bool MotionEnabled(const void *frame) { return MouseBit(frame) && !Has(frame, Offsets::FRAME_FLAG_MOTION_OFF); }
 bool PropagatesClicks(const void *frame) {
     return Has(frame, Offsets::FRAME_FLAG_PROPAGATE_CLICKS) &&
            !Has(frame, Offsets::FRAME_FLAG_CLICKS_NEVER_PROPAGATE);
@@ -154,48 +154,20 @@ uint32_t ButtonList(const char *list) {
 
 // ---- the press ----------------------------------------------------------------------------
 
-// A CMouseEvent the frame slots read, built as the handlers build theirs: the
-// engine's fill puts the position in DDC, as the hit tests read it.
-struct MouseEvent {
-    const void *vtable = reinterpret_cast<const void *>(Offsets::VTBL_MOUSE_EVENT);
-    uint32_t refCount = 0;
-    uint32_t id = 0;
-    void *param = nullptr;
-    uint8_t data[Offsets::MOUSE_EVENT_DATA_SIZE] = {};
-    MouseEvent(const void *eventData, uint32_t eventId) {
-        using Fill_t = MouseEvent *(__fastcall *)(MouseEvent *event, void *edx, const void *eventData);
-        reinterpret_cast<Fill_t>(Offsets::FUN_MOUSE_EVENT_FILL)(this, nullptr, eventData);
-        id = eventId;
-    }
-};
-static_assert(offsetof(MouseEvent, id) == Offsets::OFF_MOUSE_EVENT_ID);
-static_assert(offsetof(MouseEvent, data) == Offsets::OFF_MOUSE_EVENT_DATA);
-
 uint32_t Button(const void *eventData) { return At<uint32_t>(eventData, Offsets::OFF_MOUSE_DATA_BUTTON); }
 uint32_t ButtonsDown(const void *eventData) {
     return At<uint32_t>(eventData, Offsets::OFF_MOUSE_DATA_BUTTONS_DOWN);
 }
 
-using Track_t = int(__fastcall *)(void *frame, void *edx, const MouseEvent *evt);
 using Button_t = int(__fastcall *)(void *frame, void *edx, const MouseEvent *evt, const char *button);
-
-int Track(void *frame, const MouseEvent &evt) {
-    const void *vtable = At<const void *>(frame, 0);
-    return At<Track_t>(vtable, Offsets::VTBL_FRAME_ON_LAYER_TRACK_UPDATE)(frame, nullptr, &evt);
-}
 
 // The frames past the first a held press went to.
 std::vector<void *> g_extras;
-
-// > 0 while the click walk runs: its hit tests answer for frames whose motion
-// is off too.
-int g_clickWalk = 0;
 
 // The top click-enabled frame under the cursor that does not let `button`
 // through, then the next ones while the last one taken propagates clicks.
 std::vector<void *> ClickTargets(uint8_t *top, const MouseEvent &evt, uint32_t button) {
     std::vector<void *> out;
-    ++g_clickWalk;
     for (int strata = Offsets::FRAME_STRATA_COUNT - 1; strata >= 0; --strata) {
         const uint8_t *queue = top + Offsets::OFF_SIMPLE_TOP_EVENT_QUEUES +
                                (Offsets::SIMPLE_EVENT_MOUSE * Offsets::FRAME_STRATA_COUNT + strata) *
@@ -207,13 +179,10 @@ std::vector<void *> ClickTargets(uint8_t *top, const MouseEvent &evt, uint32_t b
             if (!ClickEnabled(frame) || (PassThrough(frame) & button) != 0 || Track(frame, evt) == 0)
                 continue;
             out.push_back(frame);
-            if (!PropagatesClicks(frame)) {
-                --g_clickWalk;
+            if (!PropagatesClicks(frame))
                 return out;
-            }
         }
     }
-    --g_clickWalk;
     return out;
 }
 
@@ -233,7 +202,6 @@ void Forget(void *frame) { g_extras.erase(std::remove(g_extras.begin(), g_extras
 using Handler_t = int(__cdecl *)(const void *eventData, void *top);
 Handler_t g_origDown = nullptr;
 Handler_t g_origUp = nullptr;
-Handler_t g_origMove = nullptr;
 
 int __cdecl OnMouseDown_h(const void *eventData, void *topArg) {
     auto *top = static_cast<uint8_t *>(topArg);
@@ -248,19 +216,11 @@ int __cdecl OnMouseDown_h(const void *eventData, void *topArg) {
     const std::vector<void *> targets = ClickTargets(top, evt, Button(eventData));
     void *const target = targets.empty() ? nullptr : targets.front();
     void *&focus = At<void *>(top, Offsets::OFF_SIMPLE_TOP_MOUSE_FOCUS);
-    void *const saved = focus;
     focus = target;
     const int result = g_origDown(eventData, top);
-    // The motion focus back, unless the engine changed it during the press or
-    // a script took the frame out of the mouse lists (hid it, turned its mouse
-    // off); then the next update picks the focus again.
-    if (focus == target) {
-        const bool listed = saved != nullptr && At<uint32_t>(saved, Offsets::OFF_FRAME_IS_VISIBLE) != 0 &&
-                            MotionEnabled(saved);
-        focus = listed ? saved : nullptr;
-        if (focus != saved)
-            Repick();
-    }
+    // The motion focus back, less any frame a script took out of the mouse
+    // lists during the press.
+    focus = Frame::MotionFocus::First();
     g_extras.clear();
     if (target != nullptr && At<void *>(top, Offsets::OFF_SIMPLE_TOP_MOUSE_CAPTURE) == target) {
         g_extras.assign(targets.begin() + 1, targets.end());
@@ -279,53 +239,10 @@ int __cdecl OnMouseUp_h(const void *eventData, void *top) {
     return result;
 }
 
-// While the focus walk runs: > 0, and the capture whose drag test comes first.
-int g_move = 0;
-void *g_moveProbe = nullptr;
-
-int __cdecl OnMouseMove_h(const void *eventData, void *topArg) {
-    if (g_users == 0 && g_extras.empty())
-        return g_origMove(eventData, topArg);
-    auto *top = static_cast<uint8_t *>(topArg);
-    void *const savedProbe = g_moveProbe;
-    g_moveProbe = At<void *>(top, Offsets::OFF_SIMPLE_TOP_MOUSE_CAPTURE);
-    ++g_move;
-    const int result = g_origMove(eventData, top);
-    --g_move;
-    g_moveProbe = savedProbe;
-    if (!g_extras.empty()) {
-        const MouseEvent evt(eventData, Offsets::EVENT_MOUSE_MOVE);
-        const std::vector<void *> extras = g_extras;
-        for (void *frame : extras)
-            if (std::find(g_extras.begin(), g_extras.end(), frame) != g_extras.end())
-                Track(frame, evt);
-    }
-    return result;
-}
-
 const Game::HookAutoRegister _downHook{Offsets::FUN_SIMPLETOP_ON_MOUSE_DOWN, reinterpret_cast<void *>(&OnMouseDown_h),
                                        reinterpret_cast<void **>(&g_origDown)};
 const Game::HookAutoRegister _upHook{Offsets::FUN_SIMPLETOP_ON_MOUSE_UP, reinterpret_cast<void *>(&OnMouseUp_h),
                                      reinterpret_cast<void **>(&g_origUp)};
-const Game::HookAutoRegister _moveHook{Offsets::FUN_SIMPLETOP_ON_MOUSE_MOVE, reinterpret_cast<void *>(&OnMouseMove_h),
-                                       reinterpret_cast<void **>(&g_origMove)};
-
-Track_t g_origTrack = nullptr;
-
-int __fastcall Track_h(void *frame, void *edx, const MouseEvent *evt) {
-    const int hit = g_origTrack(frame, edx, evt);
-    if (hit == 0 || g_move == 0 || g_clickWalk != 0 || !Has(frame, Offsets::FRAME_FLAG_MOTION_OFF))
-        return hit;
-    if (frame == g_moveProbe) { // the capture's drag test, before the walk
-        g_moveProbe = nullptr;
-        return hit;
-    }
-    return 0;
-}
-
-const Game::HookAutoRegister _trackHook{Offsets::FUN_SIMPLEFRAME_ON_LAYER_TRACK_UPDATE,
-                                        reinterpret_cast<void *>(&Track_h),
-                                        reinterpret_cast<void **>(&g_origTrack)};
 
 // ---- the halves ---------------------------------------------------------------------------
 
@@ -547,5 +464,20 @@ const Frame::Methods::Entry kMethods[] = {
 const Frame::Methods::AutoRegister _methods{kMethods, static_cast<int>(std::size(kMethods))};
 
 } // namespace
+
+bool MotionEnabled(const void *frame) { return MouseBit(frame) && !Has(frame, Offsets::FRAME_FLAG_MOTION_OFF); }
+
+int Track(void *frame, const MouseEvent &evt) {
+    using Track_t = int(__fastcall *)(void *frame, void *edx, const MouseEvent *evt);
+    const void *vtable = At<const void *>(frame, 0);
+    return At<Track_t>(vtable, Offsets::VTBL_FRAME_ON_LAYER_TRACK_UPDATE)(frame, nullptr, &evt);
+}
+
+void TrackPressed(const MouseEvent &evt) {
+    const std::vector<void *> extras = g_extras;
+    for (void *frame : extras)
+        if (std::find(g_extras.begin(), g_extras.end(), frame) != g_extras.end())
+            Track(frame, evt);
+}
 
 } // namespace Frame::MouseInput

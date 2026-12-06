@@ -3833,6 +3833,8 @@ enum Offsets {
     FRAME_FLAG_MOTION_OFF = 0x1000000,
     FRAME_FLAG_PROPAGATE_CLICKS = 0x2000000,
     FRAME_FLAG_CLICKS_NEVER_PROPAGATE = 0x4000000, // propagateMouseInputMask="Clicks"
+    FRAME_FLAG_PROPAGATE_MOTION = 0x8000000,
+    FRAME_FLAG_MOTION_NEVER_PROPAGATE = 0x10000000, // propagateMouseInputMask="Motion"
     // The top's mouse handlers, `int __cdecl(const EVENT_DATA_MOUSE *, CSimpleTop
     // *)`, 0 when the UI took the event:
     //   OnMouseDown — the target is m_mouseCapture, else m_mouseFocus; it is
@@ -3858,12 +3860,46 @@ enum Offsets {
     OFF_EVENT_QUEUE_DATA = 0x8,
     OFF_EVENT_QUEUE_COUNT = 0x10,
     FRAME_STRATA_COUNT = 9,
-    // CSimpleFrame::OnLayerTrackUpdate — `int __thiscall(frame, const CMouseEvent
-    // &)`, ret 4: starts a pending drag, then answers the hit test. Every
-    // override (edit box, slider, color select, minimap, world frame) answers
-    // through it.
-    FUN_SIMPLEFRAME_ON_LAYER_TRACK_UPDATE = 0x0048F950,
+    // m_eventqueue's iteration cursor: OnMouseMove's walk keeps its index here,
+    // and removing a frame from the queue (FUN_SIMPLETOP_UNREGISTER_FOR_EVENT)
+    // moves it back, so a walk survives scripts taking frames out.
+    OFF_EVENT_QUEUE_CURSOR = 0x18,
+    // OnLayerTrackUpdate — `int __thiscall(frame, const CMouseEvent &)`, ret 4:
+    // starts a pending drag, then answers the hit test.
     VTBL_FRAME_ON_LAYER_TRACK_UPDATE = 0x7C,
+    // OnLayerCursorEnter `__thiscall(frame, int motion)`, ret 4, and
+    // OnLayerCursorExit `__thiscall(frame, int motion, int removal)`, ret 8: the
+    // OnEnter / OnLeave scripts get `motion`.
+    VTBL_FRAME_ON_ENTER = 0x90,
+    VTBL_FRAME_ON_LEAVE = 0x94,
+    // CSimpleTop::OnMouseMove (Frame::MotionFocus reproduces it):
+    //   evt = CMouseEvent from the data, id EVENT_MOUSE_MOVE
+    //   motion = data != &m_mousePosition (OnLayerUpdate's re-check passes it)
+    //   with motion: unchanged x, y (NDC, data +0x14 / +0x18) returns 0; else
+    //     VAR_MOUSE_EVENT_TIME = data time (+0x20)
+    //   m_mousePosition = data
+    //   m_movingFrame (StartMoving / StartSizing): MoveFrame(top, evt'), 0
+    //     (evt' is filled the same way with id 0xFFFFFFFF)
+    //   m_mouseMoveCallback `int __cdecl(const CMouseEvent *)` nonzero: 0
+    //   the capture's OnLayerTrackUpdate (its drag test); the walk; the commit
+    //     (m_mouseFocus, then OnLeave(motion, 0) / OnEnter(motion)); returns
+    //     whether no frame took the move.
+    OFF_SIMPLE_TOP_MOUSE_DATA = 0x1210, // m_mousePosition, the whole EVENT_DATA_MOUSE
+    OFF_SIMPLE_TOP_MOVING_FRAME = 0xD0C,
+    OFF_SIMPLE_TOP_MOUSE_MOVE_CALLBACK = 0x123C,
+    FUN_SIMPLETOP_MOVE_FRAME = 0x00493CE0, // __thiscall(top, const CMouseEvent *), ret 4
+    VAR_MOUSE_EVENT_TIME = 0x00B499A4,
+    OFF_MOUSE_DATA_X = 0x14,
+    OFF_MOUSE_DATA_Y = 0x18,
+    OFF_MOUSE_DATA_TIME = 0x20,
+    // CSimpleTop::UnregisterForEvent `__thiscall(top, frame, CSimpleEventType,
+    // int reposition)`, ret 0xC: takes the frame out of the queue. For the
+    // mouse, unless repositioning: clears the capture if it is the frame, and
+    // when it is m_mouseFocus clears it, sets m_checkFocus and, unless the
+    // frame is being destroyed (object state 3), calls OnLeave(0, 1).
+    FUN_SIMPLETOP_UNREGISTER_FOR_EVENT = 0x00495900,
+    OFF_FRAME_OBJECT_STATE = 0xAC,
+    FRAME_OBJECT_STATE_DESTROYING = 3,
     // OnLayerMouseDown / OnLayerMouseUp — `int __thiscall(frame, const
     // CMouseEvent &, const char *button)`, ret 8; a null button is the
     // event's own (and arms or ends a drag).
