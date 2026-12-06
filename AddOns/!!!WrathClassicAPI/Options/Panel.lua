@@ -58,9 +58,7 @@ local L = {
 	KEEP_ACTION_TARGETING_TOOLTIP = "Action targeting still picks enemies and friends while you have a target that you chose. With the last choice, the target that you attack can also be the soft enemy.",
 	KEEP_ACTION_TARGETING_ALWAYS = "On, also for the target you attack",
 	PREFER_YOUR_TARGET = "Prefer Your Target",
-	PREFER_YOUR_TARGET_TOOLTIP = "When the target that you chose can be picked, action targeting picks it. The last choice also counts a target that your spell set. When this is off, it always picks the best unit.",
-	PREFER_YOUR_TARGET_CHOSEN = "The target you chose",
-	PREFER_YOUR_TARGET_SPELLS = "Also targets your spells set",
+	PREFER_YOUR_TARGET_TOOLTIP = "When the target that you chose can be picked, action targeting picks it. When this is off, it always picks the best unit.",
 	LOOSE_TARGET_FOLLOWS = "Loose Target Follows",
 	LOOSE_TARGET_FOLLOWS_TOOLTIP = "A target that action targeting set changes with the soft enemy or the soft friend. A target that you chose stays.",
 	LOOSE_TARGET_FOLLOWS_NONE = "Nothing",
@@ -75,7 +73,7 @@ local L = {
 	TARGET_ENEMY_ATTACKER = "Target Enemies That Attack You",
 	TARGET_ENEMY_ATTACKER_TOOLTIP = "A unit whose attack or harmful spell hits you becomes your target. A target that you chose stays.",
 	TARGET_AUTO_LOCK = "Lock Targets the Game Sets",
-	TARGET_AUTO_LOCK_TOOLTIP = "A target from Target Enemies That Attack You or from the Interact Key is locked, like a target that you chose.",
+	TARGET_AUTO_LOCK_TOOLTIP = "A target from Target Enemies That Attack You is locked, like a target that you chose.",
 
 	TARGET_PRIORITY = "Target Priority",
 	COMBAT_LOCK = "Enemies in Combat",
@@ -143,8 +141,7 @@ local WITH_LOCKED_CHOICES = {
 
 local MATCH_LOCKED_CHOICES = {
 	{ 0, L.CHOICE_OFF },
-	{ 1, L.PREFER_YOUR_TARGET_CHOSEN },
-	{ 2, L.PREFER_YOUR_TARGET_SPELLS },
+	{ 1, L.CHOICE_ON },
 };
 
 local COMBAT_LOCK_CHOICES = {
