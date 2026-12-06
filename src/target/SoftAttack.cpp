@@ -21,14 +21,16 @@
 // 3.3.5 selects whatever it attacks, in its target check
 // (CGUnit_C::VerifyAttackIconPressed): with no unit given it takes the
 // target, drops a friendly one and targets the nearest enemy, else selects
-// the unit and reads it back; then it selects the unit again. To attack the
+// the unit and reads it back; then it selects the unit again. The swing
+// start that follows (CGPlayer_C::MeleeModeEnter) selects it once more.
+// 3.80.2's swing start (FUN_141462440) selects nothing. To attack the
 // action enemy without selecting it, the check is handed that unit as given
-// (no fallback, no read-back) and its select of it is dropped
-// (Reason::Attacking). Everything else — the state errors, the mounted
-// range, the final CanAttack test — is the engine's own. Every other select
-// in the check is the Attack reason: a new unit becomes the locked target,
-// and the current one keeps its reason — a Force target stays hidden, as
-// attacking it is not choosing it.
+// (no fallback, no read-back), and the selects of it in the check and in
+// the swing start are dropped (Reason::Attacking). Everything else — the
+// state errors, the mounted range, the final CanAttack test — is the
+// engine's own. Every other select in either is the Attack reason: a new
+// unit becomes the locked target, and the current one keeps its reason — a
+// Force target stays hidden, as attacking it is not choosing it.
 //
 // The check runs for AttackTarget, StartAttack, a spell that starts combat
 // (Heroic Strike, Sunder Armor: the cast request checks its unit here, and
@@ -57,23 +59,45 @@ using Verify_t = int(__fastcall *)(void *unit, void *edx, uint64_t *target, int 
 
 Verify_t g_original = nullptr;
 
+bool IsLocalPlayer(void *unit) { return unit != nullptr && Object::Guid(unit) == Unit::LocalPlayerGuid().value(); }
+
+// `victim` when it is the action enemy and not the target: the unit whose
+// select is dropped. Else 0.
+uint64_t Settled(uint64_t victim) {
+    return victim != 0 && victim == SoftUnit::GetAny(SoftUnit::Side::Enemy) && victim != Reason::Selection() ? victim
+                                                                                                            : 0;
+}
+
 int __fastcall Verify_h(void *unit, void *edx, uint64_t *target, int useGiven, int checkRange, bool autoTarget,
                         bool showErrors) {
-    if (unit == nullptr || target == nullptr || Object::Guid(unit) != Unit::LocalPlayerGuid().value())
+    if (target == nullptr || !IsLocalPlayer(unit))
         return g_original(unit, edx, target, useGiven, checkRange, autoTarget, showErrors);
-    const uint64_t action = SoftUnit::GetAny(SoftUnit::Side::Enemy);
-    const uint64_t victim = *target != 0 || useGiven != 0 ? *target : action;
-    if (victim == 0 || victim != action || victim == Reason::Selection()) {
-        const Reason::Attacking attack{0};
+    const uint64_t settled =
+        Settled(*target != 0 || useGiven != 0 ? *target : SoftUnit::GetAny(SoftUnit::Side::Enemy));
+    const Reason::Attacking attack{settled};
+    if (settled == 0)
         return g_original(unit, edx, target, useGiven, checkRange, autoTarget, showErrors);
-    }
-    *target = victim;
-    const Reason::Attacking attack{victim};
+    *target = settled;
     return g_original(unit, edx, target, 1, checkRange, autoTarget, showErrors);
 }
 
 const Game::HookAutoRegister _hook{Offsets::FUN_UNIT_VERIFY_ATTACK, reinterpret_cast<void *>(&Verify_h),
                                    reinterpret_cast<void **>(&g_original)};
+
+using MeleeModeEnter_t = void(__fastcall *)(void *player, void *edx, const uint64_t *target);
+
+MeleeModeEnter_t g_meleeOriginal = nullptr;
+
+void __fastcall MeleeModeEnter_h(void *player, void *edx, const uint64_t *target) {
+    if (target == nullptr || !IsLocalPlayer(player))
+        return g_meleeOriginal(player, edx, target);
+    const Reason::Attacking attack{Settled(*target)};
+    g_meleeOriginal(player, edx, target);
+}
+
+const Game::HookAutoRegister _meleeHook{Offsets::FUN_PLAYER_MELEE_MODE_ENTER,
+                                        reinterpret_cast<void *>(&MeleeModeEnter_h),
+                                        reinterpret_cast<void **>(&g_meleeOriginal)};
 
 } // namespace
 

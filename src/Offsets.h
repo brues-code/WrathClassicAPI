@@ -4431,4 +4431,11 @@ enum Offsets {
     // the state, range and CanAttack tests run. Nonzero when `*target` holds
     // a unit to attack.
     FUN_UNIT_VERIFY_ATTACK = 0x0072BDB0,
+    // CGPlayer_C::MeleeModeEnter — `void __thiscall(CGPlayer_C *, const
+    // WOWGUID *target)`, ret 4. Starts the swing (CMSG_ATTACKSWING) after the
+    // check: reached from CombatModeEnter (OnAttackIconPressed), from the
+    // cast request for a spell that starts the attack, and from the
+    // auto-ranged handler. It selects the unit (CGGameUI::Target at
+    // 0x006E2780) before sending the swing.
+    FUN_PLAYER_MELEE_MODE_ENTER = 0x006E2610,
 };
