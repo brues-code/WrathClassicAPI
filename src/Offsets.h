@@ -3871,7 +3871,12 @@ enum Offsets {
     VTBL_FRAME_ON_LAYER_MOUSE_UP = 0xB0,
     // CMouseEvent: CEvent {vtable, refcount, m_id, m_param}, then MouseEventData
     // (EVENT_DATA_MOUSE's layout: mode, button bit, buttons still down, meta,
-    // flags, x, y, wheel, time).
+    // flags, x, y, wheel, time). The handlers build it from the EVENT_DATA_MOUSE
+    // with VTBL_MOUSE_EVENT, refcount 0, param 0, then FUN_MOUSE_EVENT_FILL
+    // (`CMouseEvent &__thiscall(event, const EVENT_DATA_MOUSE *)`, ret 4), which
+    // copies the data and turns x, y from NDC into DDC: the hit tests read DDC.
+    VTBL_MOUSE_EVENT = 0x009EAA04,
+    FUN_MOUSE_EVENT_FILL = 0x00480DE0,
     OFF_MOUSE_EVENT_ID = 0x8,
     OFF_MOUSE_EVENT_DATA = 0x10,
     MOUSE_EVENT_DATA_SIZE = 0x24,

@@ -154,15 +154,18 @@ uint32_t ButtonList(const char *list) {
 
 // ---- the press ----------------------------------------------------------------------------
 
-// A CMouseEvent the frame slots read: the header, then the event's data.
+// A CMouseEvent the frame slots read, built as the handlers build theirs: the
+// engine's fill puts the position in DDC, as the hit tests read it.
 struct MouseEvent {
-    void *vtable = nullptr;
+    const void *vtable = reinterpret_cast<const void *>(Offsets::VTBL_MOUSE_EVENT);
     uint32_t refCount = 0;
     uint32_t id = 0;
     void *param = nullptr;
     uint8_t data[Offsets::MOUSE_EVENT_DATA_SIZE] = {};
-    MouseEvent(const void *eventData, uint32_t eventId) : id(eventId) {
-        std::memcpy(data, eventData, sizeof data);
+    MouseEvent(const void *eventData, uint32_t eventId) {
+        using Fill_t = MouseEvent *(__fastcall *)(MouseEvent *event, void *edx, const void *eventData);
+        reinterpret_cast<Fill_t>(Offsets::FUN_MOUSE_EVENT_FILL)(this, nullptr, eventData);
+        id = eventId;
     }
 };
 static_assert(offsetof(MouseEvent, id) == Offsets::OFF_MOUSE_EVENT_ID);
