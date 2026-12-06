@@ -27,9 +27,10 @@
 //   * The engine registers tooltip methods by walking a static table at
 //     `Offsets::FUN_TOOLTIP_METHODS_WALKER`. Body of that walker is just
 //     `parent_methods(L); register_frame_methods(L, methodTable, count)`.
-//   * We MinHook the walker; our hook calls the original (which registers
+//   * We hook the walker; our hook calls the original (which registers
 //     all 69 stock entries), then calls `register_frame_methods` again
-//     with our own extension table.
+//     with each subscriber's table (`Tooltip::Methods::AutoRegister`),
+//     this module's own included.
 //   * The registrar is the simple `for (i; i<n) lua_settable` loop at
 //     `Offsets::FUN_REGISTER_FRAME_METHODS`, so multiple invocations
 //     accumulate into the same method table on the Lua stack.
@@ -45,11 +46,14 @@
 //   * Spell / item / unit / gameobject content offsets all live on the
 //     tooltip frame itself — see comments on `OFF_TOOLTIP_*` in `Offsets.h`.
 
+#include "tooltip/Methods.h"
+
 #include "Game.h"
 #include "Guid.h"
 #include "Offsets.h"
 
 #include <cstdint>
+#include <iterator>
 
 namespace Tooltip::Methods {
 
@@ -59,6 +63,7 @@ using TooltipMethodWalker_t = void(__cdecl *)(void *L);
 using RegisterFrameMethods_t = void(__cdecl *)(void *L, const void *table, int count);
 
 TooltipMethodWalker_t Walker_o = nullptr;
+AutoRegister *g_head = nullptr;
 
 // Returns the C++ frame pointer for the Lua `self` table at stack
 // index 1. `self[0]` (rawget by integer key) is the lightuserdata the
@@ -162,35 +167,34 @@ int __cdecl Script_GetGameObject(void *L) {
     return 3;
 }
 
-// (name, func) entries appended to the GameTooltip method table.
-// Layout must match the engine's expectation: 8 bytes per entry, name
-// pointer first, function pointer second — same shape as the static
-// table at 0x00AD2AE0 that the registrar already walks.
-struct MethodEntry {
-    const char *name;
-    Game::Lua::CFunction func;
-};
-
-const MethodEntry kExtraMethods[] = {
-    { "HasSpell", &Script_HasSpell },
-    { "HasItem",  &Script_HasItem  },
-    { "HasUnit",  &Script_HasUnit  },
-    { "HasGameObject", &Script_HasGameObject },
-    { "GetGameObject", &Script_GetGameObject },
-};
-constexpr int kExtraMethodCount = sizeof(kExtraMethods) / sizeof(kExtraMethods[0]);
-
 void __cdecl Walker_h(void *L) {
     Walker_o(L);  // stock 69 entries
     auto registerFn = reinterpret_cast<RegisterFrameMethods_t>(
         Offsets::FUN_REGISTER_FRAME_METHODS);
-    registerFn(L, kExtraMethods, kExtraMethodCount);
+    for (const AutoRegister *node = g_head; node != nullptr; node = node->next)
+        registerFn(L, node->table, node->count);
 }
 
 const Game::HookAutoRegister _hookreg{
     Offsets::FUN_TOOLTIP_METHODS_WALKER,
     reinterpret_cast<void *>(&Walker_h),
     reinterpret_cast<void **>(&Walker_o)};
+
+} // namespace
+
+AutoRegister::AutoRegister(const Frame::Methods::Entry *t, int n) : table(t), count(n), next(g_head) { g_head = this; }
+
+namespace {
+
+const Frame::Methods::Entry kContentMethods[] = {
+    { "HasSpell", &Script_HasSpell },
+    { "HasItem",  &Script_HasItem  },
+    { "HasUnit",  &Script_HasUnit  },
+    { "HasGameObject", &Script_HasGameObject },
+    { "GetGameObject", &Script_GetGameObject },
+};
+
+const AutoRegister _contentMethods{kContentMethods, static_cast<int>(std::size(kContentMethods))};
 
 } // namespace
 } // namespace Tooltip::Methods

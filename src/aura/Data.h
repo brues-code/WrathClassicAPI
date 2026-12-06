@@ -36,6 +36,7 @@ namespace Aura::Data {
 // frame never shows. Unknown tokens are ignored.
 struct Filter {
     bool harmful = false;
+    bool polarityGiven = false; // HELPFUL or HARMFUL was named
     bool player = false;        // cast by the player, their pet, or their charm
     bool raid = false;          // a buff the player can cast / a debuff the player can dispel
     bool cancelable = false;    // only auras the player can cancel

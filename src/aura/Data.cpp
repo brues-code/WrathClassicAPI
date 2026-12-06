@@ -266,11 +266,13 @@ Filter ParseFilter(const char *filter) {
             break;
         const std::string token(start, p);
         const char *t = token.c_str();
-        if (_stricmp(t, "HELPFUL") == 0)
+        if (_stricmp(t, "HELPFUL") == 0) {
             out.harmful = false;
-        else if (_stricmp(t, "HARMFUL") == 0)
+            out.polarityGiven = true;
+        } else if (_stricmp(t, "HARMFUL") == 0) {
             out.harmful = true;
-        else if (_stricmp(t, "PLAYER") == 0)
+            out.polarityGiven = true;
+        } else if (_stricmp(t, "PLAYER") == 0)
             out.player = true;
         else if (_stricmp(t, "RAID") == 0)
             out.raid = true;

@@ -237,6 +237,7 @@ Conventions:
   - [`GameTooltip:HasGameObject()`](#gametooltiphasgameobject)
   - [`GameTooltip:GetGameObject()`](#gametooltipgetgameobject)
   - [`OnTooltipSetGameObject` script](#ontooltipsetgameobject-script)
+  - [`GameTooltip:SetUnitAuraByAuraInstanceID(unit, auraInstanceID[, filter])`](#gametooltipsetunitaurabyaurainstanceidunit-aurainstanceid-filter)
 - [UI Color](#ui-color)
   - [`C_UIColor.GetColors()`](#c_uicolorgetcolors)
 - [Unit](#unit)
@@ -4160,6 +4161,32 @@ GameTooltip:HookScript("OnTooltipSetGameObject", function(self)
     local _, id = self:GetGameObject()
     self:AddLine("Entry ID: " .. id)
     self:Show()
+end)
+```
+
+### `GameTooltip:SetUnitAuraByAuraInstanceID(unit, auraInstanceID[, filter])`
+
+Fills the tooltip with an aura on `unit`, named by its
+[instance ID](#aura-instance-ids). The tooltip is the same one
+`SetUnitAura` shows. `SetUnitBuffByAuraInstanceID` and
+`SetUnitDebuffByAuraInstanceID` take the same arguments.
+
+`filter` is an aura [filter](#filters). The tooltip is set only when the aura
+passes it:
+
+- `SetUnitAuraByAuraInstanceID` takes buffs and debuffs, unless `filter`
+  names `HELPFUL` or `HARMFUL`.
+- `SetUnitBuffByAuraInstanceID` takes buffs only.
+- `SetUnitDebuffByAuraInstanceID` takes debuffs only.
+
+Nothing is set when the unit has no aura with that ID, when the aura does not
+pass the filter, or when the aura is one the buff frame never shows. A
+missing `unit` or `auraInstanceID` raises a usage error.
+
+```lua
+button:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+    GameTooltip:SetUnitAuraByAuraInstanceID(self.unit, self.auraInstanceID)
 end)
 ```
 

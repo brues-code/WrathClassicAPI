@@ -1221,6 +1221,24 @@ enum Offsets {
     // the object isn't in the object manager.
     FUN_GAMETOOLTIP_BUILD_GAMEOBJECT = 0x00626720,
 
+    // GameTooltip:SetUnitAura / SetUnitBuff / SetUnitDebuff (Script 0x00626240 /
+    // 0x006262C0 / 0x00626350) resolve self with CGTooltip's script type
+    // (VAR_TOOLTIP_OBJECT_TYPE), read the unit and the aura into a
+    // ScriptAuraInfo {WOWGUID unit, int index, const char *name, const char
+    // *rank, uint8 filter (AURA_FILTER_* bits)}, then run
+    // FUN_TOOLTIP_SET_UNIT_AURA: `int __cdecl(CGTooltip *)` with the info in
+    // EAX, 0. It finds the aura with CGUnit_C::GetSortedAuraSlot
+    // (FUN_CGUNIT_GET_SORTED_AURA_SLOT, `uint __thiscall(unit, int index (0
+    // based), const char *name, const char *rank, uint filter)`, ret 0x10,
+    // 0xFFFFFFFF for none: the index-th aura of the filter's polarity the buff
+    // frame shows, in its sorted order), and fills and shows the tooltip.
+    VAR_TOOLTIP_OBJECT_TYPE = 0x00C5CF4C,
+    FUN_TOOLTIP_SET_UNIT_AURA = 0x00625F00,
+    FUN_CGUNIT_GET_SORTED_AURA_SLOT = 0x0072C9B0,
+    AURA_FILTER_HELPFUL = 0x01,
+    AURA_FILTER_HARMFUL = 0x02,
+    VTBL_SCRIPTOBJECT_GET_NAME = 0x04, // `const char *__thiscall(object)`, null when unnamed
+
     // CGGameObject_C name getter — `const char *__thiscall(this)` (no
     // stack args). Returns the GameObjectStats cache record's name, or ""
     // until that record has loaded. The builder uses it for the tooltip
