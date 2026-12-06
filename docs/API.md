@@ -3072,6 +3072,12 @@ All three are off by default. To turn them on:
 /console SoftTargetFriend 3
 ```
 
+**Interface Options.** The Game tab of Interface Options has an
+**Interact Key** page and an **Action Targeting** page. Each cvar in this
+section has a control on one of them. A control changes its cvar
+immediately, and Okay and Cancel do not undo it. **Defaults** sets the
+cvars of the page back to their defaults. The pages are in English only.
+
 The picks are made again 10 times each second. Between two picks, a soft
 target can only be removed, for example when it goes out of range. The
 best candidate is near the center of the view and near to you.
