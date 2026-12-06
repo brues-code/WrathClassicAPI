@@ -2846,6 +2846,48 @@ enum Offsets {
     // like the texture's (Script FontString Show 0x0048D1C0 reads it).
     VAR_SIMPLEFONTSTRING_OBJECT_TYPE = 0x00B4792C,
 
+    // ---- FontString metrics (src/fontstring/Metrics.cpp) -------------------
+    //
+    // CSimpleFontString fields: m_fontHandle (HTEXTFONT, null without a font),
+    // m_text, the cached text width and height (scaled by the layout scale;
+    // 0 = not measured), m_shadowOffset (C2Vector), m_styleFlags, and
+    // m_maxLines (the line cap in the low 24 bits, 0 = none; the XML loader
+    // 0x004873E0 reads `maxLines` into it). The layout's fields are the
+    // frame's: OFF_FRAME_LAYOUT_SCALE, OFF_FRAME_LAYOUT_FLAGS with
+    // LAYOUT_RECT_VALID, OFF_FRAME_RECT.
+    OFF_FONTSTRING_FONT = 0xE8,
+    OFF_FONTSTRING_TEXT = 0xF4,
+    OFF_FONTSTRING_CACHED_WIDTH = 0x100,
+    OFF_FONTSTRING_CACHED_HEIGHT = 0x104,
+    OFF_FONTSTRING_SHADOW_OFFSET_X = 0x10C,
+    OFF_FONTSTRING_STYLE_FLAGS = 0x120,
+    OFF_FONTSTRING_MAX_LINES = 0x128,
+    FONTSTRING_MAX_LINES_MASK = 0xFFFFFF,
+    // GetFontHeight `float __thiscall(fs, bool recalculate)`, ret 4: the font
+    // height in layout units (a fixed-size font's own height when recalculating).
+    FUN_FONTSTRING_GET_FONT_HEIGHT = 0x00482290,
+    // WrapText `uint __thiscall(fs, const char *text, float width, uint
+    // *lineStarts, uint maxLines)`, ret 0x10: the number of lines `text`
+    // wraps to at `width` (layout units), at most maxLines.
+    FUN_FONTSTRING_WRAP_TEXT = 0x00482450,
+    // ClearString `__fastcall(fs)`: what a text change does: drops both
+    // cached sizes and the built string, and lays the font string out again.
+    FUN_FONTSTRING_CLEAR_STRING = 0x00482E10,
+    // GetDisplayText `const char *__thiscall(fs, float width, float height)`,
+    // ret 8, sizes scaled: m_text when it fits (null for no text), else a
+    // static buffer holding the longest prefix that fits, then "...". The cap
+    // is m_maxLines lines when set, else `height`.
+    FUN_FONTSTRING_GET_DISPLAY_TEXT = 0x00483A40,
+    // CLayoutFrame::GetWidth / GetHeight `float __fastcall(layout)`: the
+    // explicit size (SetWidth / SetHeight), 0 when none.
+    FUN_LAYOUT_GET_EXPLICIT_WIDTH = 0x00488D10,
+    FUN_LAYOUT_GET_EXPLICIT_HEIGHT = 0x00488D00,
+    // TextBlockGetTextExtent `__cdecl(HTEXTFONT, const char *text, uint
+    // numBytes, float fontHeight, float *extent, float shadowWidth, float scale,
+    // float unused, uint styleFlags)`: the text's width on one line, sizes
+    // scaled.
+    FUN_TEXTBLOCK_GET_TEXT_EXTENT = 0x004BDCD0,
+
     // Frame Show / Hide (Script 0x0049FD70 / 0x0049FDD0): CSimpleFrame::Show /
     // Hide when FUN_REGION_CAN_CHANGE_PROTECTED_STATE allows it, else the
     // blocked-action report CSimpleTop holds at +0x1254 (`void __cdecl(frame)`,
