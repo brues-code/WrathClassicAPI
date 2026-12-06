@@ -2728,6 +2728,16 @@ enum Offsets {
     OFF_UNIT_CHANNEL_START_MS = 0xA84,
     OFF_UNIT_CHANNEL_END_MS = 0xA88,
 
+    // CGUnit_C::m_castingObject — the GUID (lo, hi) the cast at
+    // OFF_UNIT_CASTING_SPELL_ID is aimed at: the object target of its
+    // SMSG_SPELL_START, 0 for a self or ground cast. Written with the spell ID by
+    // SetUICastingSpell (0x0072AB60) and SetUICastingDirect (0x0072AC50); never
+    // cleared, so read it only while the cast is in progress.
+    OFF_UNIT_CASTING_OBJECT = 0xA70,
+    // UNIT_FIELD_CHANNEL_OBJECT in the unit descriptor (`unit +
+    // OFF_UNIT_DESCRIPTOR`, index 14): the GUID the unit's channel is aimed at.
+    OFF_UNIT_FIELD_CHANNEL_OBJECT = 0x38,
+
     // CGUnit_C::GetShapeshiftForm — `uint32_t __thiscall(this)`, no stack
     // args. Returns the SpellShapeshiftForm.dbc ID (byte 3 of
     // UNIT_FIELD_BYTES_2, descriptor +0x1D3), or 0 while
@@ -3023,6 +3033,7 @@ enum Offsets {
     // RANGEDATTACKTIME as uint32 ms, already hasted — the fields
     // UnitAttackSpeed / UnitRangedDamage read.
     OFF_UNIT_FIELD_FLAGS = 0xD4,
+    UNIT_FLAG_PLAYER_CONTROLLED = 0x8,
     UNIT_FLAG_IN_COMBAT = 0x80000,
     OFF_UNIT_FIELD_MAINHAND_ATTACK_TIME = 0xE0,
     OFF_UNIT_FIELD_OFFHAND_ATTACK_TIME = 0xE4,

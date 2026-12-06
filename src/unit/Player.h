@@ -20,16 +20,20 @@
 
 namespace Unit {
 
+// The local player's GUID, from the thread-local ObjectMgr slot; invalid
+// before entering the world.
+inline Guid::Pair LocalPlayerGuid() {
+    using GetGuid_t = uint64_t(__cdecl *)();
+    return Guid::Split(
+        reinterpret_cast<GetGuid_t>(static_cast<uintptr_t>(Offsets::FUN_LOCAL_PLAYER_GUID))());
+}
+
 // The local player's CGPlayer object — the pointer the engine's `__thiscall`
 // player helpers (cost calculators, skill lookups, …) expect. Resolved the same
-// way the engine's own script functions do: the local-player GUID from the
-// thread-local ObjectMgr slot, looked up with the PLAYER type mask. Returns
-// nullptr before entering the world.
+// way the engine's own script functions do: LocalPlayerGuid looked up with the
+// PLAYER type mask. Returns nullptr before entering the world.
 inline void *LocalPlayer() {
-    using GetGuid_t = uint64_t(__cdecl *)();
-    const uint64_t g = reinterpret_cast<GetGuid_t>(
-        static_cast<uintptr_t>(Offsets::FUN_LOCAL_PLAYER_GUID))();
-    Guid::Pair guid{static_cast<uint32_t>(g), static_cast<uint32_t>(g >> 32)};
+    const Guid::Pair guid = LocalPlayerGuid();
     if (!guid.valid())
         return nullptr;
     return Guid::ResolveObject(guid, Offsets::OBJ_FLAGS_PLAYER);

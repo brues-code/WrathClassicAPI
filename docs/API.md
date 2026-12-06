@@ -256,6 +256,8 @@ Conventions:
   - [`UnitCreatureID(unit)`](#unitcreatureidunit)
   - [`UnitCreatureTypeID(unit)`](#unitcreaturetypeidunit)
   - [`UnitHasIncomingResurrection(unit)`](#unithasincomingresurrectionunit)
+  - [`UnitSpellTargetName(unit)` / `UnitSpellTargetClass(unit)`](#unitspelltargetnameunit--unitspelltargetclassunit)
+  - [`UnitShouldDisplaySpellTargetName(unit)` / `PlayerIsSpellTarget(unit)`](#unitshoulddisplayspelltargetnameunit--playerisspelltargetunit)
   - [`UnitGUID("player")`](#unitguidplayer)
 - [Unit Auras](#unit-auras)
   - [Filters](#filters)
@@ -4518,6 +4520,66 @@ range during the cast, the value changes to false.
 
 [`INCOMING_RESURRECT_CHANGED`](#incoming_resurrect_changed-event) fires at
 each change.
+
+### `UnitSpellTargetName(unit)` / `UnitSpellTargetClass(unit)`
+
+```
+targetName = UnitSpellTargetName(unit)
+classFilename = UnitSpellTargetClass(unit)
+```
+
+Return the name and the class filename (for example `"MAGE"`) of the unit
+that `unit` casts or channels a spell at. A cast bar can show this target
+under the spell name.
+
+Both return nil when:
+
+- `unit` does not cast or channel a spell, as `UnitCastingInfo` and
+  `UnitChannelInfo` report it.
+- The spell has no unit target: a cast at yourself, at the ground or at an
+  object.
+- Neither the caster nor the target is controlled by a player. A creature
+  that casts at another creature shows no target.
+
+`UnitSpellTargetName` also returns nil when the client does not know the
+name of the target. `UnitSpellTargetClass` also returns nil when it does not
+know the class.
+
+[`UnitShouldDisplaySpellTargetName`](#unitshoulddisplayspelltargetnameunit--playerisspelltargetunit)
+tells you if there is a target to show.
+
+```lua
+local name = UnitSpellTargetName("target")
+if name then
+    local color = RAID_CLASS_COLORS[UnitSpellTargetClass("target") or ""]
+    if color then
+        castBar.targetText:SetTextColor(color.r, color.g, color.b)
+    end
+    castBar.targetText:SetText(name)
+end
+```
+
+### `UnitShouldDisplaySpellTargetName(unit)` / `PlayerIsSpellTarget(unit)`
+
+```
+result = UnitShouldDisplaySpellTargetName(unit)
+result = PlayerIsSpellTarget(unit)
+```
+
+`UnitShouldDisplaySpellTargetName` returns true when `unit` casts or
+channels a spell at a unit, and the caster or that target is controlled by a
+player. These are the casts for which
+[`UnitSpellTargetName`](#unitspelltargetnameunit--unitspelltargetclassunit)
+gives a target. Otherwise it returns false.
+
+`PlayerIsSpellTarget` returns true when you are that target. It returns
+false when `UnitShouldDisplaySpellTargetName` returns false.
+
+```lua
+if PlayerIsSpellTarget("target") then
+    print(UnitName("target"), "is casting at you")
+end
+```
 
 ### `UnitGUID("player")`
 

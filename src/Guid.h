@@ -39,6 +39,13 @@ struct Pair {
     bool IsPlayer() const {
         return (hi & 0xF0000000u) == 0 && ((hi & 0xF07FFFFFu) != 0 || lo != 0);
     }
+    // A unit's GUID: a player's, or one whose high type (the top 12 bits) is a
+    // creature's (0xF13), a pet's (0xF14) or a vehicle's (0xF15). Game objects,
+    // dynamic objects, corpses and items carry other types.
+    bool IsUnit() const {
+        const uint32_t high = hi >> 20;
+        return IsPlayer() || high == 0xF13 || high == 0xF14 || high == 0xF15;
+    }
 };
 
 inline Pair Split(uint64_t g) {
