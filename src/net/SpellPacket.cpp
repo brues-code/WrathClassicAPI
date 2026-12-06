@@ -19,6 +19,7 @@
 #include "Offsets.h"
 #include "combat/Swing.h"
 #include "net/DataStore.h"
+#include "target/SoftCast.h"
 #include "unit/IncomingResurrection.h"
 
 #include <cstdint>
@@ -35,6 +36,10 @@ void RunCastObservers(uint32_t msgId, void *msg) {
 
     // Resurrections cast at a unit (UnitHasIncomingResurrection).
     Unit::IncomingResurrection::OnSpellCastPacket(msgId, msg);
+    cursor = start;
+
+    // The player's spell landing on a soft unit (TargetAutoEnemy / Friend).
+    Target::SoftCast::OnSpellCastPacket(msgId, msg);
     cursor = start;
 }
 

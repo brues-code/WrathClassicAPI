@@ -3762,6 +3762,7 @@ enum Offsets {
     // *arg, bool)`. A name registered already keeps its value. Lua's
     // RegisterCVar passes (name, null, 0, value, null, 4, true, null, true).
     FUN_CVAR_REGISTER = 0x00767FC0,
+    OFF_CVAR_FLOAT_VALUE = 0x2C,
     OFF_CVAR_INT_VALUE = 0x30,
     CVAR_CATEGORY_GAME = 4,
 
@@ -4032,4 +4033,402 @@ enum Offsets {
     EVENT_MOUSE_DOWN = 0x400500C8,
     EVENT_MOUSE_UP = 0x400500C9,
     EVENT_MOUSE_MOVE = 0x400500CA,
+
+    // --- Soft targeting (src/target/, src/cursor/Hover, src/unit/Token*) ------------------
+    //
+    // The 3.80.2 Classic client's soft targeting on 3.3.5's own inputs. Verified
+    // in the decompiled client and the disassembly; research notes in
+    // ClassicAPI's docs/notes/soft-targeting-3802.md.
+
+    // Objects. The object resolver (FUN_OBJECT_RESOLVE_BY_GUID) is null-safe out
+    // of the world; the enumerator (FUN_CLNT_OBJ_MGR_ENUM_VISIBLE_OBJECTS) is not.
+    OBJ_FLAGS_OBJECT = 0x01,
+    OFF_CGOBJECT_TYPE_ID = 0x14, // 3 unit, 4 player, 5 game object
+    OBJECT_TYPE_UNIT = 3,
+    OBJECT_TYPE_PLAYER = 4,
+    OBJECT_TYPE_GAMEOBJECT = 5,
+    OBJECT_TYPE_CORPSE = 7,
+    // Virtuals, all `__thiscall`: facing `float()`, the true render scale
+    // (display scale times the object's) `float()`, CanHighlight `bool()` (the
+    // world cursor's gate), the model `CM2Model *()` (a mounted unit's mount).
+    OFF_CGOBJECT_VTBL_GET_FACING = 0x34,
+    OFF_CGOBJECT_VTBL_GET_TRUE_SCALE = 0x7C,
+    OFF_CGOBJECT_VTBL_CAN_HIGHLIGHT = 0xA4,
+    OFF_CGOBJECT_VTBL_GET_MODEL = 0xD4,
+    // CM2Model -> CM2Shared (+0x2C) flags (+0x08) bit 0: loaded. The bounding
+    // box read (FUN_M2MODEL_GET_BOUNDING_BOX) waits for a load otherwise.
+    OFF_M2MODEL_SHARED_PTR = 0x2C,
+    OFF_M2SHARED_FLAGS = 0x08,
+    M2SHARED_LOADED = 0x1,
+
+    // Unit descriptor fields, relative to `[unit + OFF_UNIT_DESCRIPTOR]`.
+    OFF_UNIT_FIELD_TARGET = 0x30,
+    OFF_UNIT_FIELD_STAND_STATE = 0x110, // u8, 7 = dead
+    OFF_UNIT_FIELD_DYNAMIC_FLAGS = 0x124,
+    OFF_UNIT_FIELD_PVP_FLAGS = 0x1D1, // u8, UNIT_FIELD_BYTES_2 byte 1
+    UNIT_STAND_STATE_DEAD = 7,
+    UNIT_DYNFLAG_DEAD = 0x20,
+    UNIT_FLAG_PET_IN_COMBAT = 0x800,
+    UNIT_FLAG_POSSESSED = 0x01000000,
+    UNIT_FLAG_NOT_SELECTABLE = 0x02000000,
+    UNIT_PVP_FLAG_PVP = 0x1,
+    UNIT_PVP_FLAG_FFA = 0x4,
+    // CGUnit_C members: the creature cache record (type flags +0x0C, boss 0x4),
+    // and the unit's melee victim (nonzero while it swings).
+    OFF_UNIT_CREATURE_CACHE = 0x964,
+    OFF_CREATURE_CACHE_TYPE_FLAGS = 0x0C,
+    CREATURE_TYPE_FLAG_BOSS = 0x4,
+    OFF_UNIT_MELEE_VICTIM = 0xA20,
+    // CGPlayerData (`[player + OFF_CGPLAYER_INFO]`): duel arbiter, flags, team.
+    OFF_PLAYER_DATA_DUEL_ARBITER = 0x00,
+    OFF_PLAYER_DATA_FLAGS = 0x08,
+    OFF_PLAYER_DATA_DUEL_TEAM = 0x20,
+    PLAYER_FLAG_PVP_DESIRED = 0x200,
+    PLAYER_FLAG_PVP_TIMER = 0x40000,
+    // The player, or the vehicle the player drives (CGUnit_C::s_activeMover).
+    VAR_ACTIVE_MOVER_GUID = 0x00CA1238,
+
+    // Relations, all `__thiscall` on the asking unit: CanAssist(other, bool
+    // ignoreFlags) ret 8; UnitReaction(other) ret 4 (>= 4 friendly);
+    // IsDuelingWith(other) ret 4; IsInMeleeRange(other) ret 4 (both reaches +
+    // 4/3, at least 5); FindRootVehicle(stop) ret 4 (the top vehicle, or null).
+    // CanAttack is FUN_UNIT_CAN_ATTACK.
+    FUN_UNIT_CAN_ASSIST = 0x007293D0,
+    FUN_UNIT_REACTION = 0x007251C0,
+    FUN_UNIT_IS_DUELING_WITH = 0x0071F5C0,
+    FUN_UNIT_IS_IN_MELEE_RANGE = 0x0071B820,
+    FUN_UNIT_FIND_ROOT_VEHICLE = 0x0074C650,
+    // CGGameUI::IsInParty / IsPartyMember (party or raid) — `BOOL __cdecl(const
+    // uint64 *)`; both answer true for the player too.
+    FUN_IS_IN_PARTY = 0x005129F0,
+    FUN_IS_IN_PARTY_OR_RAID = 0x00512A00,
+    // CreatureType.dbc, pointer-anchored (g_creatureTypeDB 0x00AD3590 + 0x18;
+    // read via FUN_DBC_GET_RECORD_PTR): flags +0x08, bit 0 = never
+    // tab-targeted (critters).
+    VAR_CREATURETYPE_DBC_ANCHOR = 0x00AD35A8,
+    OFF_CREATURETYPE_FLAGS = 0x08,
+    CREATURETYPE_FLAG_NO_TAB_TARGET = 0x1,
+
+    // Camera. The world frame, its camera (position +0x08, near clip +0x38,
+    // vtable +0x04 forward / +0x08 second row, both `__thiscall(cam, C3Vector
+    // *out)` ret 4) and its view-projection, applied to (point - camera, 0).
+    // C4Vector *__cdecl(out, v, m) transforms by it.
+    VAR_WORLD_FRAME = 0x00B7436C,
+    OFF_WORLD_FRAME_CAMERA = 0x7E20,
+    OFF_WORLD_FRAME_VIEW_PROJECTION = 0x340,
+    OFF_CAMERA_POSITION = 0x08,
+    OFF_CAMERA_NEAR_CLIP = 0x38,
+    VTBL_CAMERA_FORWARD = 0x04,
+    VTBL_CAMERA_LEFT = 0x08,
+    FUN_C44_TRANSFORM = 0x004C2270,
+    // World::Intersect — `int __cdecl(const C3Vector *start, const C3Vector
+    // *end, C3Vector *hit, float *t /* in 1.0 */, uint flags, void *debug)`,
+    // nonzero on a hit. 0x100111 = models, WMOs, terrain, object collision.
+    FUN_WORLD_INTERSECT = 0x0077F310,
+    WORLD_TRACE_LOS = 0x100111,
+
+    // CGGameUI statics: the mouseover object (any kind), the open interaction
+    // (the "npc" unit), the target.
+    VAR_MOUSEOVER_GUID = 0x00BD07A0,
+    VAR_INTERACT_TARGET_GUID = 0x00BD07A8,
+    VAR_TARGET_GUID = 0x00BD07B0,
+
+    // The world cursor's verdict. CGWorldFrame's per-type classifiers, all
+    // `void __stdcall(object)`, read only the object and the player and end in
+    // one of the three setters: CursorSetMode `void __cdecl(mode)`,
+    // CursorResetMode `void __cdecl()`, CursorSetFromName `int __cdecl(path)`
+    // (a named image, mode CURSOR_MODE_NAMED). A game object's mode comes
+    // from CanChangeCursor `uint __thiscall(go)` (0 none). Unable forms are
+    // mode + CURSOR_UNABLE_OFFSET.
+    FUN_CURSOR_SET_MODE = 0x00616800,
+    FUN_CURSOR_RESET_MODE = 0x00616920,
+    FUN_CURSOR_SET_FROM_NAME = 0x00616830,
+    FUN_CURSOR_TRACK_UNIT = 0x004F7A50,
+    FUN_CURSOR_TRACK_CORPSE = 0x004F8000,
+    FUN_GAMEOBJECT_CAN_CHANGE_CURSOR = 0x0070CE10,
+    // CGGameObject_C::GetCursorFile — `__thiscall(go, char *buf, uint size)`.
+    FUN_GAMEOBJECT_GET_CURSOR_FILE = 0x0070CEC0,
+    CURSOR_MODE_POINT = 1,
+    CURSOR_MODE_CAST = 2,
+    CURSOR_MODE_ATTACK = 4,
+    CURSOR_UNABLE_OFFSET = 26,
+    CURSOR_MODE_NAMED = 0x35,
+
+    // Script_GetGUIDFromToken's suffix walk — `bool __cdecl(const char *rest,
+    // uint64 *guid, CGPlayer_C *player)`: `target` / `-target` / `pet` hops.
+    // A known token naming nobody answers this sentinel, not false.
+    FUN_PARSE_TRAILING_TOKENS = 0x0060AAA0,
+    GUID_EMPTY_UNIT_TOKEN_LO = 0xFFFFFFFE,
+    GUID_EMPTY_UNIT_TOKEN_HI = 0xFFFFFFFF,
+
+    // A unit's field-change events (UNIT_HEALTH, …) need a nonzero watch mask
+    // (unit + 0xA90): RegisterScript / UnregisterScript `__thiscall(unit, uint
+    // bits)` ret 4 set and clear bits; UpdateScriptRegistration `__thiscall
+    // (unit)` recomputes the mask from the engine's own reasons and drops
+    // other bits. 0x10000 is free.
+    FUN_UNIT_REGISTER_SCRIPT = 0x007158C0,
+    FUN_UNIT_UNREGISTER_SCRIPT = 0x00715900,
+    FUN_UNIT_UPDATE_SCRIPT_REGISTRATION = 0x00720960,
+    UNIT_SCRIPT_REG_SOFT = 0x10000,
+
+    // The interact path. CGGameUI::ClosestObjectMatch — `uint64 __cdecl(const
+    // char *name, uint typeMask, int targetType, BOOL exact, float maxDist,
+    // BOOL ignoreHostileTotems)`: the token resolver first, then a name.
+    // OnSpriteRightClick — `int __cdecl(lo, hi)`: targets the object, then its
+    // OnRightClick. ShowBlockedActionFeedback — `void __cdecl(object, type)`.
+    FUN_CLOSEST_OBJECT_MATCH = 0x00520190,
+    FUN_ON_SPRITE_RIGHT_CLICK = 0x005277B0,
+    FUN_SHOW_BLOCKED_ACTION_FEEDBACK = 0x00513530,
+
+    // CGUIBindings::LoadBinding — `void __thiscall(bindings, const char *file,
+    // XMLNode *node, CStatus *status)`, ret 0xC. Reads the node's body once,
+    // and ignores a name already defined.
+    FUN_BINDINGS_LOAD_BINDING = 0x00564470,
+
+    // --- Soft-target visuals (src/target/Soft*Highlight|Name|Circle|Icon) -----------------
+
+    // The interface shown (SetUIVisibility, 0x00517C20), and the
+    // `unitHighlights` cvar (int at OFF_CVAR_INT_VALUE). The engine lights the
+    // target and the mouseover while either is on (0x00513CF0).
+    VAR_UI_VISIBLE = 0x00AC80A8,
+    VAR_CVAR_UNIT_HIGHLIGHTS = 0x00BD09DC,
+
+    // CGUnit_C::ShouldShowNamePlate — `BOOL __thiscall(unit, CGWorldFrame *,
+    // C3Vector *position)`, ret 8: whether the unit has a nameplate this
+    // frame (PostAnimate 0x0072B350 binds or releases it). A friendly unit
+    // needs the nameplateShowFriends cvar (int at OFF_CVAR_INT_VALUE of the
+    // cvar at VAR_CVAR_NAMEPLATE_SHOW_FRIENDS); the per-kind, critter and
+    // distance tests follow.
+    FUN_UNIT_SHOULD_SHOW_NAMEPLATE = 0x0072B060,
+    VAR_CVAR_NAMEPLATE_SHOW_FRIENDS = 0x00BD09C8,
+
+    // CGObject_C::ShowHighlight / HideHighlight — `__thiscall(object, char
+    // type)`: set / clear bit (type + 24) of +0xBC and light the model's
+    // emissive in the highlight colour; the emissive goes dark only once no
+    // bit is left. The engine uses type 0 (target) and 1 (mouseover).
+    FUN_CGOBJECT_SHOW_HIGHLIGHT = 0x00743C70,
+    FUN_CGOBJECT_HIDE_HIGHLIGHT = 0x00743BC0,
+    HIGHLIGHT_SOFT_INTERACT = 2,
+
+    // CGUnit_C::ShouldRenderName — `uint __thiscall(unit, uint unitNameMask)`
+    // (vtable +0xD0). The target's branch: CanSelect (vtable +0xA8), and no
+    // name while the interface shows and the unit has a nameplate (+0xC38) or
+    // a chat bubble (+0xC3C); then 1 unless the unit is the active player.
+    FUN_CGUNIT_SHOULD_RENDER_NAME = 0x00729C70,
+    OFF_CGOBJECT_VTBL_CAN_SELECT = 0xA8,
+    OFF_UNIT_NAMEPLATE = 0xC38,
+    OFF_UNIT_CHAT_BUBBLE = 0xC3C,
+
+    // CGWorldFrame's tracked-object draw — `void __fastcall(worldFrame)`,
+    // inside RenderWorld (0x004F8EA0): the target's circle through its vtable
+    // +0x6C (CGUnit_C::RenderTargetSelection 0x00725980), then clears the
+    // slots. That draw: GetPosition `__thiscall(object, C3Vector *)`, radius
+    // unit +0xB0C, colour vtable +0x78 `__thiscall(object, CImVector *)`, the
+    // yaw matrix `__thiscall(object, C44Matrix *, const C3Vector *)`, the
+    // ring's state `int __thiscall(object)` (0 = no texture), and the decal
+    // `void __cdecl(const CAaBox *, const CImVector *, const C44Matrix *,
+    // float 0.5, uint 0x200122, int 1, float 0.4)`, between the device's
+    // push / pop `__thiscall(device)`.
+    FUN_WORLDFRAME_RENDER_TRACKED = 0x004F6F90,
+    FUN_CGOBJECT_GET_POSITION = 0x007446C0,
+    OFF_UNIT_SELECTION_RADIUS = 0xB0C,
+    OFF_CGOBJECT_VTBL_SELECTION_COLOR = 0x78,
+    FUN_CGOBJECT_YAW_MATRIX = 0x00744150,
+    FUN_SELECTION_CIRCLE_STATE = 0x00744EB0,
+    FUN_DRAW_DECAL = 0x007E4370,
+    DECAL_SELECTION_FLAGS = 0x200122,
+    FUN_GX_PUSH = 0x00409670,
+    FUN_GX_POP = 0x00685FB0,
+
+    // The world icon's place. CGWorldFrame::GetScreenCoordinates —
+    // `bool __thiscall(worldFrame, const C3Vector *world, float out[3],
+    // uint *flags)`: layout units from the world frame's BOTTOMLEFT (a
+    // nameplate's TOP goes there, 0x00725890), false off screen. The name
+    // position is vtable +0x20 `__thiscall(object, C3Vector *)`. The raid
+    // marker above it: the name (when the model's draw callback is the name
+    // draw, its argument is the name record: text +0x08, height +0x30) plus
+    // ObjectNameScale `float __cdecl(object)` x 0.2 (0x007E5640). The marker's
+    // index `uint __cdecl(lo, hi)` (8+ none) and whether it draws `int
+    // __thiscall(object, uint index)`.
+    FUN_WORLDFRAME_GET_SCREEN_COORDS = 0x004F6D20,
+    OFF_CGOBJECT_VTBL_GET_NAME_POSITION = 0x20,
+    OFF_MODEL_DRAW_CALLBACK = 0x1BC,
+    OFF_MODEL_DRAW_CALLBACK_ARG = 0x1C0,
+    FUN_NAME_DRAW = 0x007E6090,
+    OFF_NAME_RECORD_TEXT = 0x08,
+    OFF_NAME_RECORD_HEIGHT = 0x30,
+    FUN_OBJECT_NAME_SCALE = 0x007E5420,
+    FUN_RAID_TARGET_INDEX = 0x005728C0,
+    FUN_SHOULD_DRAW_RAID_MARKER = 0x007E5340,
+
+    // The world cursors' names, by mode (1 .. CURSOR_MODE_NAMED - 1), as
+    // `Interface\Cursor\%s.blp`. Quest modes have no soft-target icon.
+    VAR_CURSOR_NAMES = 0x00AD2808,
+    CURSOR_MODE_QUEST = 23,
+    CURSOR_MODE_QUEST_TURN_IN = 25,
+
+    // A texture region from C++: CSimpleTexture::SetTexture's filter default
+    // (CSimpleFrame's textures, 0x00485AF0), CLayoutFrame::ClearAllPoints
+    // `__thiscall(layout)`, and the layout's SetWidth / SetHeight at vtable
+    // +0x1C / +0x20 `__thiscall(layout, float)`.
+    VAR_TEXTURE_FILTER_DEFAULT = 0x00AC0F00,
+    FUN_LAYOUT_CLEAR_ALL_POINTS = 0x0048A510,
+    VTBL_LAYOUT_SET_HEIGHT = 0x20,
+    FRAMEPOINT_TOP = 1,
+    FRAMEPOINT_BOTTOM = 7,
+
+    // --- Soft-target tooltip (src/target/SoftTargetTooltip, src/unit/TokenExtensions) ----
+
+    // CGGameUI::m_gameTooltip (GameTooltip) and m_UISimpleParent (UIParent).
+    // The world mouseover (CGGameUI::HandleObjectTrackChange 0x0051F790)
+    // shows a unit with SetDefaultAnchor (`void __thiscall(tooltip)`: runs
+    // OnTooltipSetDefaultAnchor) then SetUnit (`int __thiscall(tooltip, const
+    // WOWGUID *guid, BOOL showHealth = 1, const WOWGUID *healthGuid = 0, BOOL
+    // hideOffline = 0)`), and a game object with SetOwner (`void
+    // __thiscall(tooltip, CSimpleFrame *owner, int anchor, float x, float
+    // y)`: UIParent at the cursor) when its FloatingTooltip virtual (`int
+    // __thiscall(object)`) answers nonzero, else SetDefaultAnchor, then
+    // FUN_GAMETOOLTIP_BUILD_GAMEOBJECT.
+    VAR_GAMETOOLTIP = 0x00BD0774,
+    VAR_UI_SIMPLE_PARENT = 0x00BD0778,
+    FUN_TOOLTIP_SET_DEFAULT_ANCHOR = 0x005143F0,
+    FUN_TOOLTIP_SET_UNIT = 0x00621070,
+    FUN_TOOLTIP_SET_OWNER = 0x0061EA00,
+    OFF_CGOBJECT_VTBL_FLOATING_TOOLTIP = 0xAC,
+    TOOLTIP_ANCHOR_CURSOR = 8,
+
+    // Script_GetTokenFromGUID — `const char *__cdecl(const WOWGUID *guid)`:
+    // the one token GameTooltip:GetUnit (0x0061DAD0) answers. Its order:
+    // player, vehicle, pet, partyN / partypetN, raidN / raidpetN, arenaN /
+    // arenapetN, bossN, target, focus, npc, mouseover; else null.
+    FUN_SCRIPT_GET_TOKEN_FROM_GUID = 0x0060B0B0,
+    VAR_FOCUS_GUID = 0x00BD07D0,
+
+    // --- AnyTarget fallbacks (src/target/AnyTargetFallback) -----------------------------
+
+    // CGPetInfo::SendPetAction — `void __cdecl(const PetAction *action, const
+    // WOWGUID *target, BOOL useGiven)`: every pet action — the pet bar,
+    // CastPetAction, PetAttack, and pet spells from the spellbook or
+    // CastSpellByName. Without useGiven, a target of 0 falls back to the
+    // target. The attack order runs each pet's VerifyAttackIconPressed with
+    // the same useGiven: with 0 the pet attacks the target (a friendly one:
+    // the nearest enemy, through TargetNearestEnemy); with 1 it attacks the
+    // unit given, and selects nothing (only the player's check selects).
+    FUN_PET_SEND_PET_ACTION = 0x005D4210,
+    // Script_DoEmote — `int __cdecl(lua_State *)`: the emote goes to the
+    // target unless arg 2 is a name (not empty, not starting with '%'),
+    // through CGPlayer_C::SendTextEmote — `void __thiscall(player, const
+    // EmotesTextRec *, WOWGUID target)`, ret 0xC, its only caller.
+    FUN_SCRIPT_DO_EMOTE = 0x00500980,
+    FUN_PLAYER_SEND_TEXT_EMOTE = 0x006DD9E0,
+
+    // --- Target reasons (src/target/Reason, NameplateDim, AutoTarget) -------------------
+
+    // CGGameUI::Target — `void __cdecl(WOWGUID guid)` (by value, 8 bytes). 0
+    // saves the target as the last one and clears it; any other GUID: the
+    // taint, charm and awaiting-spell gates (Spell_C_IsTargeting `bool
+    // __cdecl()`: the click binds the spell instead), nothing for the same
+    // target, then last = target (also when it is 0), ClearTarget(old, 0),
+    // the new target, PLAYER_TARGET_CHANGED through FrameScript_SignalEvent
+    // `void __cdecl(int index, const char *format, ...)`, and the melee
+    // attack carried to it. It lights the new target (highlight type 0)
+    // while the interface shows or unitHighlights is on.
+    FUN_GAMEUI_TARGET = 0x00524BF0,
+    FUN_SPELL_IS_TARGETING = 0x007FD620,
+    FUN_FRAMESCRIPT_SIGNAL_EVENT_VARARGS = 0x0081B530,
+    VAR_LAST_TARGET_GUID = 0x00BD07B8,
+    HIGHLIGHT_TARGET = 0,
+
+    // CGGameUI::ClearTarget — `void __cdecl(WOWGUID guid, BOOL send)`: clears
+    // the target when it is `guid` (or for 0); with `send` it also tells the
+    // server and fires PLAYER_TARGET_CHANGED. Target calls it with 0 before
+    // it sets the new one; every other clear (ClearTarget, a deselect click,
+    // a party or raid member leaving, an object going away) sends.
+    FUN_GAMEUI_CLEAR_TARGET = 0x005241B0,
+
+    // TargetAttacker — `void __cdecl(const WOWGUID *attacker)`: the engine's
+    // own auto-target, Target(attacker) while there is no target. Called when
+    // a unit attacks the player or starts a spell on them.
+    FUN_TARGET_ATTACKER = 0x00755020,
+
+    // Script_ClearTarget — `int __cdecl(lua_State *)`: clears the target and
+    // returns 1, or nil when there was none.
+    FUN_SCRIPT_CLEAR_TARGET = 0x00525FC0,
+
+    // CGGameUI::HandleSpriteClick — `int __cdecl(const CSpriteClickEvent *)`:
+    // a mouse click on an object in the world, handed to OnSpriteLeftClick
+    // (0x005274F0) or OnSpriteRightClick (FUN_ON_SPRITE_RIGHT_CLICK), both of
+    // which can target it. The Interact Key calls OnSpriteRightClick itself.
+    FUN_GAMEUI_HANDLE_SPRITE_CLICK = 0x00527870,
+
+    // TargetNearestEnemy — `void __cdecl(BOOL reverse, UNIT_TARGET_TYPE
+    // type)`: the engine's tab search. Every TargetNearest* script runs it,
+    // and so does the melee attack with no target (0x0072C136). It refuses
+    // while lua_tainted is set (blocked-action feedback, no target).
+    FUN_TARGET_NEAREST_ENEMY = 0x00524FC0,
+    // UnitMatchesTargetType — the search's predicate, register-called: ECX
+    // the searcher, EDX the unit, EAX the type; returns int in EAX. Enemy:
+    // attackable, alive, not shown or lying dead. Friend: assistable, health
+    // above 0. The player types add the player test; party and raid ask the
+    // group; any other type matches.
+    FUN_UNIT_MATCHES_TARGET_TYPE = 0x00518E40,
+    UNIT_TARGET_ANY = 0,
+    UNIT_TARGET_ENEMY = 1,
+    UNIT_TARGET_ENEMY_PLAYER = 2,
+    UNIT_TARGET_FRIEND = 3,
+    UNIT_TARGET_FRIEND_PLAYER = 4,
+    UNIT_TARGET_PARTY_MEMBER = 5,
+    UNIT_TARGET_RAID_MEMBER = 6,
+
+    // The target's circle, CGUnit_C::RenderTargetSelection —
+    // `void __thiscall(unit)` (vtable +0x6C), drawn by
+    // FUN_WORLDFRAME_RENDER_TRACKED for the target only.
+    FUN_UNIT_RENDER_TARGET_SELECTION = 0x00725980,
+
+    // CGNamePlateFrame::OnLayerUpdate — `void __thiscall(plate, float
+    // elapsedSec)`: first the plate's frame level, then its alpha through
+    // CSimpleFrame::SetFrameAlpha `void __thiscall(frame, uint8_t)`: 0xFF
+    // with no target or for the target's plate, else 0x7F. Then the frame's
+    // own OnLayerUpdate, which runs the plate's Lua OnUpdate. The plate's
+    // unit GUID is at +0x2A8.
+    FUN_NAMEPLATE_ON_LAYER_UPDATE = 0x0098E9F0,
+    FUN_FRAME_SET_FRAME_ALPHA = 0x0048EA10,
+    OFF_NAMEPLATE_GUID = 0x2A8,
+    NAMEPLATE_ALPHA_DIM = 0x7F,
+    NAMEPLATE_ALPHA_FULL = 0xFF,
+
+    // --- Action targeting (src/target/SoftCast, SoftAttack, AutoTarget) ---------------
+
+    // Spell_C_CastSpell — `bool __cdecl(CGUnit_C *caster, int spellId,
+    // CGItem_C *item, WOWGUID target, PendingSpellCast *cast, bool
+    // confirmed)`, the GUID by value (8 bytes). Every cast request goes
+    // through it: action buttons, CastSpellByName / CastSpellByID, the
+    // spellbook, item use, pet spells (the pet as caster). A Lua call with no
+    // unit hands it the target (Script_GetGUIDFromToken's nil-token answer);
+    // 0 also falls back to the target inside (the range check and the arm).
+    // A request it re-enters with its own `cast` (a delayed trajectory cast)
+    // carries the GUID the first pass resolved.
+    FUN_SPELL_C_CAST_SPELL = 0x0080CCE0,
+    // CGActionBar::HasValidTarget — `BOOL __cdecl(uint slot, WOWGUID target,
+    // int *inRange)`, the GUID by value: IsActionInRange's answer (its only
+    // caller). With no unit (0) it takes the macro's unit, then runs
+    // FUN_SPELL_RANGE_CHECK_SELECTED for the player (or the pet, for a pet
+    // spell) once, where 0 is the target.
+    FUN_ACTIONBAR_HAS_VALID_TARGET = 0x005A94C0,
+    // Spell.dbc Targets cast-flags dword in the copied record, and its
+    // TARGET_FLAG_DEST_LOCATION bit (a ground-targeted spell).
+    OFF_SPELL_TARGETS = 0x40,
+    SPELL_TARGET_FLAG_DEST_LOCATION = 0x40,
+
+    // CGUnit_C::VerifyAttackIconPressed — `int __thiscall(CGUnit_C *, WOWGUID
+    // *target, BOOL useGiven, int checkRange, bool autoTarget, bool
+    // showErrors)`, ret 0x14. The melee attack's target check, called by
+    // OnAttackIconPressed (AttackTarget, StartAttack, a melee-starting spell's
+    // swing) and by the cast request for spells that start combat. Without
+    // useGiven: no GUID takes the target; a friendly unit is dropped and
+    // (autoTarget) the nearest enemy is targeted; any other unit is selected
+    // and read back. Then, for the player, the unit is selected again, and
+    // the state, range and CanAttack tests run. Nonzero when `*target` holds
+    // a unit to attack.
+    FUN_UNIT_VERIFY_ATTACK = 0x0072BDB0,
 };

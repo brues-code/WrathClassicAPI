@@ -28,6 +28,8 @@
 // All three return false for an identifier that doesn't resolve, and raise
 // their usage error for an argument of the wrong type.
 
+#include "spell/Classify.h"
+
 #include "Game.h"
 #include "Offsets.h"
 #include "spell/Arg.h"
@@ -39,34 +41,25 @@ namespace Spell::Classify {
 
 namespace {
 
-// `int __cdecl(record)` — see FUN_SPELL_CLASSIFY_INTENT in Offsets.h.
-using ClassifyIntent_t = int(__cdecl *)(const uint8_t *record);
-
-constexpr int INTENT_HELPFUL = 1;
-constexpr int INTENT_HARMFUL = 2;
-
-// Classifier verdict for the spellIdentifier at Lua stack index 1; 0 for an
-// unresolvable identifier (also the classifier's own "neither" verdict).
-int Intent(void *L, const char *usage) {
+// Classifier verdict for the spellIdentifier at Lua stack index 1; Neither
+// for an unresolvable identifier.
+Intent IntentAt(void *L, const char *usage) {
     const int spellID = Spell::Arg::ResolveSpellID(L, 1, usage);
     if (spellID <= 0)
-        return 0;
+        return Neither;
     uint8_t record[Offsets::SPELL_DBC_RECORD_SIZE];
     if (!Spell::Lookup::CopyRecord(static_cast<uint32_t>(spellID), record))
-        return 0;
-    return reinterpret_cast<ClassifyIntent_t>(
-        static_cast<uintptr_t>(Offsets::FUN_SPELL_CLASSIFY_INTENT))(record);
+        return Neither;
+    return IntentOf(record);
 }
 
 int __cdecl Script_IsSpellHarmful(void *L) {
-    Game::Lua::PushBool(L, Intent(L, "Usage: local isHarmful = C_Spell.IsSpellHarmful(spellIdentifier)") ==
-                               INTENT_HARMFUL);
+    Game::Lua::PushBool(L, IntentAt(L, "Usage: local isHarmful = C_Spell.IsSpellHarmful(spellIdentifier)") == Harmful);
     return 1;
 }
 
 int __cdecl Script_IsSpellHelpful(void *L) {
-    Game::Lua::PushBool(L, Intent(L, "Usage: local isHelpful = C_Spell.IsSpellHelpful(spellIdentifier)") ==
-                               INTENT_HELPFUL);
+    Game::Lua::PushBool(L, IntentAt(L, "Usage: local isHelpful = C_Spell.IsSpellHelpful(spellIdentifier)") == Helpful);
     return 1;
 }
 
@@ -109,5 +102,12 @@ void RegisterLuaFunctions() {
 const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};
 
 } // namespace
+
+// `int __cdecl(record)` — see FUN_SPELL_CLASSIFY_INTENT in Offsets.h.
+Intent IntentOf(const uint8_t *record) {
+    using ClassifyIntent_t = int(__cdecl *)(const uint8_t *record);
+    return static_cast<Intent>(reinterpret_cast<ClassifyIntent_t>(
+        static_cast<uintptr_t>(Offsets::FUN_SPELL_CLASSIFY_INTENT))(record));
+}
 
 } // namespace Spell::Classify
