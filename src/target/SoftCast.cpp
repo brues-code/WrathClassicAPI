@@ -37,6 +37,13 @@
 // helpful spell at an enemy falls back to autoSelfCast). A pet's cast, and
 // a request the engine re-enters with the GUID it settled, keep theirs.
 //
+// IsActionInRange checks the same unit, as 3.80.2's does (FUN_14175d860:
+// the given unit, else the macro's, else the default spell target): inside
+// CGActionBar::HasValidTarget, the player's range check with no unit (0 or
+// the target) is made against the default. So a heal button turns red for
+// an out-of-range soft friend while a hostile Force target is selected, and
+// shows a range with no target at all.
+//
 // The target that follows is 3.80.2's spell-go rule (FUN_1413d7a80): when the
 // player's own spell lands and its first hit unit is the soft enemy (a
 // harmful spell, TargetAutoEnemy on) or the soft friend (a helpful one,
@@ -104,6 +111,37 @@ bool __cdecl CastSpell_h(void *caster, int spellId, void *item, uint64_t target,
 
 const Game::HookAutoRegister _hook{Offsets::FUN_SPELL_C_CAST_SPELL, reinterpret_cast<void *>(&CastSpell_h),
                                    reinterpret_cast<void **>(&g_original)};
+
+using HasValidTarget_t = int(__cdecl *)(uint32_t slot, uint64_t target, int *inRange);
+using RangeCheck_t = bool(__cdecl *)(void *caster, const uint8_t *spell, uint64_t target, uint8_t *inRange,
+                                     bool report, void *cast);
+
+HasValidTarget_t g_hasValidTargetOriginal = nullptr;
+RangeCheck_t g_rangeCheckOriginal = nullptr;
+bool g_actionRange = false; // inside CGActionBar::HasValidTarget
+
+int __cdecl HasValidTarget_h(uint32_t slot, uint64_t target, int *inRange) {
+    g_actionRange = true;
+    const int result = g_hasValidTargetOriginal(slot, target, inRange);
+    g_actionRange = false;
+    return result;
+}
+
+const Game::HookAutoRegister _actionRangeHook{Offsets::FUN_ACTIONBAR_HAS_VALID_TARGET,
+                                              reinterpret_cast<void *>(&HasValidTarget_h),
+                                              reinterpret_cast<void **>(&g_hasValidTargetOriginal)};
+
+bool __cdecl RangeCheck_h(void *caster, const uint8_t *spell, uint64_t target, uint8_t *inRange, bool report,
+                          void *cast) {
+    if (g_actionRange && spell != nullptr && caster != nullptr &&
+        Object::Guid(caster) == Unit::LocalPlayerGuid().value() && (target == 0 || target == Reason::Selection()))
+        target = Default(Object::Read<int>(spell, 0), target);
+    return g_rangeCheckOriginal(caster, spell, target, inRange, report, cast);
+}
+
+const Game::HookAutoRegister _rangeCheckHook{Offsets::FUN_SPELL_RANGE_CHECK_SELECTED,
+                                             reinterpret_cast<void *>(&RangeCheck_h),
+                                             reinterpret_cast<void **>(&g_rangeCheckOriginal)};
 
 bool On(CVar::Handle cvar) { return cvar != nullptr && CVar::Int(cvar) != 0; }
 

@@ -3274,6 +3274,11 @@ A spell that goes to a soft unit does not change your target. The usual
 range and target checks apply to that unit. A unit given by name or by
 another token, for example `/cast [@focus]`, is not changed.
 
+`IsActionInRange(slot)` checks the range to the same unit. So a heal
+button shows out of range for a soft friend that is too far away, also
+while your target is a hidden enemy, and a button shows a range when you
+have no target.
+
 **Melee.** `AttackTarget()`, `StartAttack()` and the abilities that start
 an attack (for example Heroic Strike) attack `"anyenemy"` when no unit is
 given. When the attacked unit is the soft enemy, your target does not

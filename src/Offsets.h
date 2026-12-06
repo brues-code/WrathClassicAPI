@@ -4400,6 +4400,12 @@ enum Offsets {
     // A request it re-enters with its own `cast` (a delayed trajectory cast)
     // carries the GUID the first pass resolved.
     FUN_SPELL_C_CAST_SPELL = 0x0080CCE0,
+    // CGActionBar::HasValidTarget — `BOOL __cdecl(uint slot, WOWGUID target,
+    // int *inRange)`, the GUID by value: IsActionInRange's answer (its only
+    // caller). With no unit (0) it takes the macro's unit, then runs
+    // FUN_SPELL_RANGE_CHECK_SELECTED for the player (or the pet, for a pet
+    // spell) once, where 0 is the target.
+    FUN_ACTIONBAR_HAS_VALID_TARGET = 0x005A94C0,
     // Spell.dbc Targets cast-flags dword in the copied record, and its
     // TARGET_FLAG_DEST_LOCATION bit (a ground-targeted spell).
     OFF_SPELL_TARGETS = 0x40,
