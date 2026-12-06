@@ -48,6 +48,7 @@
 #include "Game.h"
 #include "Offsets.h"
 #include "frame/Methods.h"
+#include "ui/FrameObject.h"
 
 #include <cstdint>
 #include <cstring>
@@ -127,9 +128,7 @@ void *FrameAt(void *L) {
         Game::Lua::Error(L, "Attempt to find 'this' in non-framescript object");
         return nullptr;
     }
-    auto &type = *reinterpret_cast<int *>(static_cast<uintptr_t>(Offsets::VAR_SIMPLEFRAME_OBJECT_TYPE));
-    if (type == 0)
-        type = ++*reinterpret_cast<int *>(static_cast<uintptr_t>(Offsets::VAR_SCRIPTOBJECT_TYPE_COUNTER));
+    const int type = UI::FrameObject::TypeId(Offsets::VAR_SIMPLEFRAME_OBJECT_TYPE);
     auto isA = At<IsA_t>(At<const void *>(object, 0), Offsets::VTBL_OFF_SCRIPTOBJECT_IS_A);
     if (!isA(object, nullptr, type)) {
         Game::Lua::Error(L, "Wrong object type for member function");

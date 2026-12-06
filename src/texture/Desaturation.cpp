@@ -221,14 +221,9 @@ const Game::HookAutoRegister _setTextureFileHook{Offsets::FUN_SIMPLETEXTURE_SET_
 
 // ---- the methods ----------------------------------------------------------------------
 
-int TypeId() {
-    int &id = At<int>(reinterpret_cast<void *>(Offsets::VAR_SIMPLETEXTURE_OBJECT_TYPE), 0);
-    if (id == 0)
-        id = ++At<int>(reinterpret_cast<void *>(Offsets::VAR_SCRIPTOBJECT_TYPE_COUNTER), 0);
-    return id;
+void *Self(void *L) {
+    return UI::FrameObject::ResolveSelf(L, UI::FrameObject::TypeId(Offsets::VAR_SIMPLETEXTURE_OBJECT_TYPE));
 }
-
-void *Self(void *L) { return UI::FrameObject::ResolveSelf(L, TypeId()); }
 
 const char *Name(void *texture) {
     const char *name = reinterpret_cast<const char *(__fastcall *)(void *, void *)>(

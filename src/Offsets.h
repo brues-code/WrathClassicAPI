@@ -2837,6 +2837,21 @@ enum Offsets {
     // calls this one first, so an entry added here reaches all of them.
     FUN_TEXTURE_METHODS_WALKER = 0x0048BC20,
     FUN_FRAME_METHODS_WALKER = 0x0049E540,
+    // FontString: region methods + 0x00AC1118 (41).
+    FUN_FONTSTRING_METHODS_WALKER = 0x0048BCA0,
+    // CSimpleFontString's script type id, lazily ++VAR_SCRIPTOBJECT_TYPE_COUNTER
+    // like the texture's (Script FontString Show 0x0048D1C0 reads it).
+    VAR_SIMPLEFONTSTRING_OBJECT_TYPE = 0x00B4792C,
+
+    // Frame Show / Hide (Script 0x0049FD70 / 0x0049FDD0): CSimpleFrame::Show /
+    // Hide when FUN_REGION_CAN_CHANGE_PROTECTED_STATE allows it, else the
+    // blocked-action report CSimpleTop holds at +0x1254 (`void __cdecl(frame)`,
+    // null when unset), which raises ADDON_ACTION_BLOCKED.
+    //   FUN_REGION_CAN_CHANGE_PROTECTED_STATE `bool __fastcall(region)`: true
+    //   unless the region is protected, tainted code is running and protected
+    //   actions are not allowed (CSimpleTop +0x124C).
+    FUN_REGION_CAN_CHANGE_PROTECTED_STATE = 0x00488540,
+    OFF_SIMPLE_TOP_ACTION_BLOCKED = 0x1254,
     // Frame:CreateTexture([name, layer, inherits]) — `int __cdecl(L)`; pushes
     // the new region object.
     FUN_SCRIPT_CREATE_TEXTURE = 0x004A2010,

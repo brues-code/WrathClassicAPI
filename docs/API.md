@@ -152,6 +152,8 @@ Conventions:
   - [`C_QuestLog.ReadyForTurnIn(questID)`](#c_questlogreadyforturninquestid)
   - [`C_QuestLog.GetTitleForQuestID(questID)`](#c_questloggettitleforquestidquestid)
   - [`C_QuestLog.RequestLoadQuestByID(questID)`](#c_questlogrequestloadquestbyidquestid)
+- [Regions](#regions)
+  - [`Region:SetShown([shown])`](#regionsetshownshown)
 - [Reputation](#reputation)
   - [`GetFactionIDByIndex(factionIndex)`](#getfactionidbyindexfactionindex)
   - [`C_Reputation.GetFactionDataByIndex(factionSortIndex)`](#c_reputationgetfactiondatabyindexfactionsortindex)
@@ -206,6 +208,7 @@ Conventions:
   - [`Texture:GetMaskTexture(index)`](#texturegetmasktextureindex)
   - [`Texture:SetMask(file)`](#texturesetmaskfile)
   - [`Texture:SetDesaturation(amount)` / `Texture:GetDesaturation()`](#texturesetdesaturationamount--texturegetdesaturation)
+  - [`Texture:SetColorTexture(colorR, colorG, colorB [, a])`](#texturesetcolortexturecolorr-colorg-colorb--a)
 - [Time](#time)
   - [`GetServerTime()`](#getservertime)
   - [`GetTickTime()`](#getticktime)
@@ -2688,6 +2691,26 @@ contract.
 
 ---
 
+## Regions
+
+### `Region:SetShown([shown])`
+
+Shows the frame, texture or font string when `shown` is true, and hides it
+when `shown` is false, `nil` or missing. Any value other than `false` and
+`nil` counts as true.
+
+```lua
+closeButton:SetShown(isEditable)
+icon:SetShown(texturePath ~= nil)
+label:SetShown(not compact)
+```
+
+A protected frame obeys the same rules as `Show` and `Hide`: during combat,
+addon code cannot show or hide it, and the attempt raises
+`ADDON_ACTION_BLOCKED`.
+
+---
+
 ## Reputation
 
 `C_Reputation.*` plus `GetFactionIDByIndex` — factionID-keyed accessors for the
@@ -3592,6 +3615,22 @@ amount. `SetDesaturated()` with no argument is `SetDesaturated(false)`.
   and half plain grey.
 - With the `ADD` or `MOD` blend modes, the texture is grey from `0.5` and
   up, and in full colour below `0.5`.
+
+### `Texture:SetColorTexture(colorR, colorG, colorB [, a])`
+
+Fills the texture with one solid colour. Each value is a number from `0` to
+`1`. Values outside this range are clamped. Without `a`, the colour is
+opaque. Returns nothing.
+
+```lua
+local bg = frame:CreateTexture(nil, "BACKGROUND")
+bg:SetAllPoints()
+bg:SetColorTexture(0, 0, 0, 0.5)   -- half-transparent black
+```
+
+Each colour value can be a number or a string that holds a number. `a` must
+be a number. Any other value raises
+`Usage: self:SetColorTexture(color [, a])`.
 
 ---
 

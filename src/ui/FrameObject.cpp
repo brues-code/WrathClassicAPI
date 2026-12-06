@@ -106,4 +106,11 @@ void *ResolveSelf(void *L, int typeId) {
     return object;
 }
 
+int TypeId(uintptr_t typeVar) {
+    auto &id = *reinterpret_cast<int *>(typeVar);
+    if (id == 0)
+        id = ++*reinterpret_cast<int *>(static_cast<uintptr_t>(Offsets::VAR_SCRIPTOBJECT_TYPE_COUNTER));
+    return id;
+}
+
 } // namespace UI::FrameObject

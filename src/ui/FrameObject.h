@@ -13,6 +13,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace UI::FrameObject {
 
 // Pushes a C++ `CFrameScriptObject`-derived frame onto the Lua stack as
@@ -38,5 +40,10 @@ void Push(void *L, void *frame);
 // FrameScript_GetObjectThis (0x004A81B0) raises them. That helper takes L in
 // ESI, so its body is reproduced here instead of called.
 void *ResolveSelf(void *L, int typeId);
+
+// The script type id a class's type variable (e.g. VAR_SIMPLEFRAME_OBJECT_TYPE)
+// holds, assigned from VAR_SCRIPTOBJECT_TYPE_COUNTER on first use as the
+// engine's own script methods do.
+int TypeId(uintptr_t typeVar);
 
 } // namespace UI::FrameObject
