@@ -29,6 +29,7 @@
 #include "Offsets.h"
 #include "fontstring/Methods.h"
 #include "frame/Methods.h"
+#include "frame/Protection.h"
 #include "texture/Methods.h"
 #include "ui/FrameObject.h"
 
@@ -43,19 +44,8 @@ bool Shown(void *L) { return Game::Lua::ToBoolean(L, 2) != 0; }
 int __cdecl Script_FrameSetShown(void *L) {
     void *frame = UI::FrameObject::ResolveSelf(
         L, UI::FrameObject::TypeId(Offsets::VAR_SIMPLEFRAME_OBJECT_TYPE));
-    if (frame == nullptr)
+    if (frame == nullptr || !Frame::Protection::Allowed(frame))
         return 0;
-    using CanChange_t = bool(__fastcall *)(void *region);
-    if (!reinterpret_cast<CanChange_t>(Offsets::FUN_REGION_CAN_CHANGE_PROTECTED_STATE)(frame)) {
-        const auto *top = *reinterpret_cast<const uint8_t *const *>(
-            static_cast<uintptr_t>(Offsets::VAR_SIMPLE_TOP));
-        using Blocked_t = void(__cdecl *)(void *frame);
-        const auto blocked =
-            *reinterpret_cast<const Blocked_t *>(top + Offsets::OFF_SIMPLE_TOP_ACTION_BLOCKED);
-        if (blocked != nullptr)
-            blocked(frame);
-        return 0;
-    }
     using FrameCall_t = int(__fastcall *)(void *frame, void *);
     reinterpret_cast<FrameCall_t>(Shown(L) ? Offsets::FUN_SIMPLEFRAME_SHOW
                                            : Offsets::FUN_SIMPLEFRAME_HIDE)(frame, nullptr);

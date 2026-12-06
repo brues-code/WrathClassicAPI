@@ -3817,4 +3817,67 @@ enum Offsets {
     FUN_CAMERA_SETUP_SCREEN_PROJECTION = 0x004BEE60,
     FUN_GX_XFORM_SET_PROJECTION = 0x00408030,
     FUN_GX_XFORM_SET_VIEW = 0x00408050,
+
+    // ---- Mouse clicks and motion (src/frame/MouseInput.cpp) -----------------
+    //
+    // A frame is in the top's mouse lists while its m_enabledEventsBitmask has
+    // SIMPLE_EVENT_MOUSE (EnableMouse, `enableMouse` in XML). Both go through
+    // CSimpleFrame::EnableEvent `__thiscall(frame, CSimpleEventType, int
+    // priority)`, ret 8, and DisableEvent `__thiscall(frame, type)`, ret 4.
+    OFF_FRAME_ENABLED_EVENTS = 0xD8,
+    SIMPLE_EVENT_MOUSE = 2,
+    FUN_SIMPLEFRAME_ENABLE_EVENT = 0x0048F6A0,
+    FUN_SIMPLEFRAME_DISABLE_EVENT = 0x0048F6F0,
+    // Our click / motion bits, above the engine's.
+    FRAME_FLAG_CLICKS_OFF = 0x800000,
+    FRAME_FLAG_MOTION_OFF = 0x1000000,
+    FRAME_FLAG_PROPAGATE_CLICKS = 0x2000000,
+    FRAME_FLAG_CLICKS_NEVER_PROPAGATE = 0x4000000, // propagateMouseInputMask="Clicks"
+    // The top's mouse handlers, `int __cdecl(const EVENT_DATA_MOUSE *, CSimpleTop
+    // *)`, 0 when the UI took the event:
+    //   OnMouseDown — the target is m_mouseCapture, else m_mouseFocus; it is
+    //     raised, becomes m_mouseCapture and gets OnLayerMouseDown(evt, null).
+    //   OnMouseUp — m_mouseCapture gets OnLayerMouseUp(evt, null); with no
+    //     button left down the capture is cleared.
+    //   OnMouseMove — the capture gets OnLayerTrackUpdate (its drag test), then
+    //     the mouse lists are walked top stratum first and the first frame
+    //     whose OnLayerTrackUpdate answers nonzero becomes m_mouseFocus, with
+    //     OnLeave / OnEnter. CSimpleTop::OnLayerUpdate runs it again with
+    //     &m_mousePosition while m_checkFocus is set.
+    FUN_SIMPLETOP_ON_MOUSE_DOWN = 0x00495470,
+    FUN_SIMPLETOP_ON_MOUSE_UP = 0x004947A0,
+    FUN_SIMPLETOP_ON_MOUSE_MOVE = 0x004945A0,
+    OFF_SIMPLE_TOP_MOUSE_FOCUS = 0x78,
+    OFF_SIMPLE_TOP_MOUSE_CAPTURE = 0x7C,
+    OFF_SIMPLE_TOP_CHECK_FOCUS = 0x120C,
+    // m_eventqueue[NUM_SIMPLE_EVENTS][9 strata]: CSimpleSortedArray<FRAMEPRIORITY
+    // *> {TSGrowableArray (data at +8), count at +0x10, ...}, 0x1C bytes; a
+    // FRAMEPRIORITY starts with its frame.
+    OFF_SIMPLE_TOP_EVENT_QUEUES = 0xD20,
+    EVENT_QUEUE_STRIDE = 0x1C,
+    OFF_EVENT_QUEUE_DATA = 0x8,
+    OFF_EVENT_QUEUE_COUNT = 0x10,
+    FRAME_STRATA_COUNT = 9,
+    // CSimpleFrame::OnLayerTrackUpdate — `int __thiscall(frame, const CMouseEvent
+    // &)`, ret 4: starts a pending drag, then answers the hit test. Every
+    // override (edit box, slider, color select, minimap, world frame) answers
+    // through it.
+    FUN_SIMPLEFRAME_ON_LAYER_TRACK_UPDATE = 0x0048F950,
+    VTBL_FRAME_ON_LAYER_TRACK_UPDATE = 0x7C,
+    // OnLayerMouseDown / OnLayerMouseUp — `int __thiscall(frame, const
+    // CMouseEvent &, const char *button)`, ret 8; a null button is the
+    // event's own (and arms or ends a drag).
+    VTBL_FRAME_ON_LAYER_MOUSE_DOWN = 0xAC,
+    VTBL_FRAME_ON_LAYER_MOUSE_UP = 0xB0,
+    // CMouseEvent: CEvent {vtable, refcount, m_id, m_param}, then MouseEventData
+    // (EVENT_DATA_MOUSE's layout: mode, button bit, buttons still down, meta,
+    // flags, x, y, wheel, time).
+    OFF_MOUSE_EVENT_ID = 0x8,
+    OFF_MOUSE_EVENT_DATA = 0x10,
+    MOUSE_EVENT_DATA_SIZE = 0x24,
+    OFF_MOUSE_DATA_BUTTON = 0x4,
+    OFF_MOUSE_DATA_BUTTONS_DOWN = 0x8,
+    EVENT_MOUSE_DOWN = 0x400500C8,
+    EVENT_MOUSE_UP = 0x400500C9,
+    EVENT_MOUSE_MOVE = 0x400500CA,
 };

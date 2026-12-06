@@ -93,6 +93,7 @@ Conventions:
 - [Frames](#frames)
   - [`Frame:SetPropagateKeyboardInput(propagate)` / `Frame:GetPropagateKeyboardInput()`](#framesetpropagatekeyboardinputpropagate--framegetpropagatekeyboardinput)
   - [`Frame:SetClipsChildren(clipsChildren)` / `Frame:DoesClipChildren()`](#framesetclipschildrenclipschildren--framedoesclipchildren)
+  - [Mouse clicks and mouse motion](#mouse-clicks-and-mouse-motion)
 - [Friend List](#friend-list)
   - [`C_FriendList.GetNumFriends()` / `GetNumOnlineFriends()`](#c_friendlistgetnumfriends--getnumonlinefriends)
   - [`C_FriendList.GetFriendInfo(name)`](#c_friendlistgetfriendinfoname)
@@ -1670,6 +1671,71 @@ than one frame draws only where all of their rects meet. The rect is the
 frame's hit rect, so `SetHitRectInsets` also changes the clip.
 
 In XML, use the frame attribute `clipChildren="true"`.
+
+### Mouse clicks and mouse motion
+
+A frame takes two kinds of mouse input, and each can be turned on or off on
+its own:
+
+- **Clicks:** `OnMouseDown`, `OnMouseUp`, `OnClick` and drags.
+- **Motion:** `OnEnter`, `OnLeave`, tooltips on hover, and `GetMouseFocus()`.
+
+Hover goes to the top frame under the cursor whose motion is on. A click goes
+to the top frame under the cursor whose clicks are on, even when another
+frame holds the hover. A frame that takes neither lets the click through to
+the frames below it, or to the world.
+
+| Method | Description |
+|---|---|
+| `Frame:SetMouseClickEnabled([enabled])` | Turns clicks on or off. Missing counts as `false`. |
+| `Frame:SetMouseMotionEnabled([enabled])` | Turns motion on or off. Missing counts as `false`. |
+| `Frame:EnableMouseMotion([enable])` | The same as `SetMouseMotionEnabled`. |
+| `Frame:IsMouseClickEnabled()` | Returns `true` when the frame takes clicks. |
+| `Frame:IsMouseMotionEnabled()` | Returns `true` when the frame takes motion. |
+| `Frame:SetPropagateMouseClicks(propagate)` | When `true`, a click on the frame also goes to the next frame under the cursor that takes clicks. `propagate` is required. |
+| `Frame:CanPropagateMouseClicks()` | Returns `true` when the frame passes its clicks on. |
+| `Frame:SetPassThroughButtons([button, ...])` | Names the mouse buttons the frame lets through. A click with one of them goes to the frame below it, or to the world. With no names, the frame takes every button again. |
+
+`EnableMouse(enable)` turns both halves on or off together. `IsMouseEnabled()`
+returns `1` only when both halves are on.
+
+```lua
+-- A highlight that shows a tooltip but lets clicks reach the button under it.
+overlay:SetMouseMotionEnabled(true)
+overlay:SetMouseClickEnabled(false)
+
+-- A list row that handles left clicks and lets right clicks reach the list.
+row:SetPassThroughButtons("RightButton")
+
+-- A frame that reacts to a click and lets the frame below handle it too.
+watcher:EnableMouse(true)
+watcher:SetPropagateMouseClicks(true)
+```
+
+Button names are `LeftButton`, `RightButton`, `MiddleButton`, and `Button4`
+to `Button31`. A name that is not a button is ignored. An argument that is
+not a string raises an error.
+
+When a click propagates, each frame gets `OnMouseDown`, then `OnMouseUp`
+when the button is released, in order from the top. Each frame can start its
+own drag.
+
+When a frame's clicks are turned off during a press, it gets no `OnMouseUp`
+for that press. When its motion is turned off while the cursor is over it,
+it gets `OnLeave`.
+
+During combat, addon code cannot change these settings on a protected frame,
+as with `EnableMouse`. The attempt raises `ADDON_ACTION_BLOCKED`.
+
+In XML, use these frame attributes:
+
+| Attribute | Effect |
+|---|---|
+| `enableMouseClicks="true"` | Turns clicks on. |
+| `enableMouseMotion="true"` | Turns motion on. |
+| `propagateMouseInput="Clicks"` (or `"Both"`) | Passes clicks on. |
+| `propagateMouseInputMask="Clicks"` (or `"Both"`) | Stops the frame from passing clicks on, even after `SetPropagateMouseClicks(true)`. |
+| `passThroughButtons="LeftButton, RightButton"` | Lets those buttons through. |
 
 ---
 
