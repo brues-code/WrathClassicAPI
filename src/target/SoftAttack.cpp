@@ -40,6 +40,13 @@
 // setter carries a running attack to the new target, as 3.80.2's does.
 // With no soft enemy the check runs as stock 3.3.5 has it (and targets the
 // nearest enemy).
+//
+// With a ranged weapon the attack is a repeating step (the auto-ranged
+// handler): in melee range it starts the swing, else it casts the
+// auto-ranged spell. 3.3.5's step works on the target; 3.80.2's
+// (LAB_141462b50, registered by FUN_141462440) on the action enemy. So the
+// step's reads of the target are pointed at a GUID the hook fills with the
+// action enemy — with no soft enemy, that is the target, as before.
 
 #include "Game.h"
 #include "Offsets.h"
@@ -47,6 +54,8 @@
 #include "target/Reason.h"
 #include "target/SoftUnit.h"
 #include "unit/Player.h"
+
+#include <windows.h>
 
 #include <cstdint>
 
@@ -98,6 +107,45 @@ void __fastcall MeleeModeEnter_h(void *player, void *edx, const uint64_t *target
 const Game::HookAutoRegister _meleeHook{Offsets::FUN_PLAYER_MELEE_MODE_ENTER,
                                         reinterpret_cast<void *>(&MeleeModeEnter_h),
                                         reinterpret_cast<void **>(&g_meleeOriginal)};
+
+// The auto-ranged step's unit (CGPlayer_C::AutoCombatModeEventHandler). Its
+// two loads of the target are pointed here, and each step fills it with the
+// action enemy first.
+uint64_t g_autoRangedUnit = 0;
+
+using AutoCombatStep_t = int(__cdecl *)(const void *data, void *param);
+
+AutoCombatStep_t g_autoCombatOriginal = nullptr;
+
+int __cdecl AutoCombatStep_h(const void *data, void *param) {
+    g_autoRangedUnit = SoftUnit::GetAny(SoftUnit::Side::Enemy);
+    return g_autoCombatOriginal(data, param);
+}
+
+const Game::HookAutoRegister _autoCombatHook{Offsets::FUN_PLAYER_AUTO_COMBAT_STEP,
+                                             reinterpret_cast<void *>(&AutoCombatStep_h),
+                                             reinterpret_cast<void **>(&g_autoCombatOriginal)};
+
+// Points the 4-byte absolute operand at `operand` to `to`, when it still
+// holds `from`.
+void RedirectOperand(uintptr_t operand, uint32_t from, const void *to) {
+    auto *site = reinterpret_cast<uint32_t *>(operand);
+    DWORD protect = 0;
+    if (!VirtualProtect(site, sizeof(*site), PAGE_EXECUTE_READWRITE, &protect))
+        return;
+    if (*site == from)
+        *site = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(to));
+    VirtualProtect(site, sizeof(*site), protect, &protect);
+    FlushInstructionCache(GetCurrentProcess(), site, sizeof(*site));
+}
+
+void RedirectAutoRanged() {
+    const auto *unit = reinterpret_cast<const uint8_t *>(&g_autoRangedUnit);
+    RedirectOperand(Offsets::OPERAND_AUTO_COMBAT_TARGET_LO, Offsets::VAR_TARGET_GUID, unit);
+    RedirectOperand(Offsets::OPERAND_AUTO_COMBAT_TARGET_HI, Offsets::VAR_TARGET_GUID + 4, unit + 4);
+}
+
+const Game::ModuleAutoRegister _autoreg{&RedirectAutoRanged};
 
 } // namespace
 

@@ -3309,6 +3309,10 @@ change. When you attack another unit, it becomes your locked target. With
 no soft enemy, the attack works as before: with no enemy target, it
 targets the nearest enemy.
 
+With a ranged weapon and `autoRangedCombat` on, the attack shoots at
+`"anyenemy"` while you are out of melee range, and swings at it in melee
+range.
+
 **Pets and emotes.** With no target or a loose target, a pet action with
 no unit given goes to `"anytarget"`. This applies to `PetAttack()`, the
 pet bar, `CastPetAction` and pet spells. Your target does not change when

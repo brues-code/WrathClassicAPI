@@ -4438,4 +4438,14 @@ enum Offsets {
     // auto-ranged handler. It selects the unit (CGGameUI::Target at
     // 0x006E2780) before sending the swing.
     FUN_PLAYER_MELEE_MODE_ENTER = 0x006E2610,
+    // CGPlayer_C::AutoCombatModeEventHandler — `int __cdecl(const void *,
+    // void *)`, the EVENT_ID_IDLE step CombatModeEnter registers while the
+    // auto-ranged attack is on: it enters melee in melee range, else casts
+    // the auto-ranged spell. Its unit is the target, read once by
+    // `mov ecx,[VAR_TARGET_GUID+4]` (0x006E2C0D, 8B 0D) and
+    // `mov eax,[VAR_TARGET_GUID]` (0x006E2C13, A1); the OPERAND_ addresses
+    // are those loads' 4-byte absolute operands.
+    FUN_PLAYER_AUTO_COMBAT_STEP = 0x006E2BE0,
+    OPERAND_AUTO_COMBAT_TARGET_HI = 0x006E2C0F,
+    OPERAND_AUTO_COMBAT_TARGET_LO = 0x006E2C14,
 };
