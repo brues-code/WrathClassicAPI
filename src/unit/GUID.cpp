@@ -16,24 +16,21 @@
 // server's first object update arrives — after FrameXML and the addons have
 // loaded. So the engine returns nil until then.
 //
-// The client already knows the GUID: char select stores the character it
-// logs in as (CGlueMgr::GetActive, the GUID sent in CMSG_PLAYER_LOGIN), and
-// it stays set for the session. A post-hook on Script_UnitGUID answers
-// "player" from it when the engine has no answer yet. Every other token, and
-// "player" once the object exists, is the engine's own result.
+// Unit::LocalPlayerGuid already answers in that window, from the character
+// char select logged in as. A post-hook on Script_UnitGUID answers "player"
+// from it when the engine has no answer yet. Every other token, and "player"
+// once the object exists, is the engine's own result.
 
 #include "Game.h"
 #include "Guid.h"
 #include "Offsets.h"
+#include "unit/Player.h"
 
-#include <cstdint>
 #include <cstring>
 
 namespace Unit::GUID {
 
 namespace {
-
-using GetActiveCharacter_t = uint64_t(__cdecl *)();
 
 Game::Lua::CFunction g_unitGuidOriginal = nullptr;
 
@@ -42,8 +39,7 @@ int __cdecl Script_UnitGUID_h(void *L) {
     if (results != 1 || Game::Lua::Type(L, -1) != Game::Lua::TYPE_NIL ||
         _stricmp(Game::Lua::ToString(L, 1), "player") != 0)
         return results;
-    const Guid::Pair guid = Guid::Split(
-        reinterpret_cast<GetActiveCharacter_t>(Offsets::FUN_GLUEMGR_GET_ACTIVE_CHARACTER)());
+    const Guid::Pair guid = LocalPlayerGuid();
     if (!guid.valid())
         return results;
     char buf[Guid::STRING_SIZE];

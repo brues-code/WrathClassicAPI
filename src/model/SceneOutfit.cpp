@@ -42,6 +42,7 @@
 #include "Guid.h"
 #include "Offsets.h"
 #include "dbc/Store.h"
+#include "unit/Player.h"
 #include "unit/Resolve.h"
 
 #include <cstdint>
@@ -112,8 +113,8 @@ void *PlayerOf(const Actor &actor) {
 }
 
 bool IsActivePlayer(const Actor &actor) {
-    const uint64_t active = Engine<uint64_t(__cdecl *)()>(Offsets::FUN_LOCAL_PLAYER_GUID)();
-    return active != 0 && active == ((static_cast<uint64_t>(actor.unitGuid[1]) << 32) | actor.unitGuid[0]);
+    const Guid::Pair active = Unit::LocalPlayerGuid();
+    return active.valid() && active.lo == actor.unitGuid[0] && active.hi == actor.unitGuid[1];
 }
 
 bool CanDualWield() { return Global<int32_t>(Offsets::VAR_DUAL_WIELD_GRANT_SPELL_ID) != 0; }

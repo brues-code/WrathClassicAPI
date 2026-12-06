@@ -92,11 +92,6 @@ const uint8_t *EquippedWeaponStats(int slot1Based) {
     return stats;
 }
 
-uint64_t PlayerGuid() {
-    using GetGuid_t = uint64_t(__cdecl *)();
-    return reinterpret_cast<GetGuid_t>(static_cast<uintptr_t>(Offsets::FUN_LOCAL_PLAYER_GUID))();
-}
-
 // The server's leeway test (WorldObject::GetLeewayBonusRangeForTargets): the
 // unit runs, strafes or falls, and isn't walking.
 bool MovingForLeeway(const void *unit) {
@@ -246,7 +241,7 @@ AttackRoundUnpack_t g_unpackOriginal = nullptr;
 
 void __fastcall AttackRoundUnpack_h(void *self, void *edx, void *msg) {
     g_unpackOriginal(self, edx, msg);
-    const uint64_t player = PlayerGuid();
+    const uint64_t player = Unit::LocalPlayerGuid().value();
     if (player == 0)
         return;
     if (Read<uint64_t>(self, Offsets::OFF_ATTACKROUND_ATTACKER) == player) {
@@ -419,7 +414,7 @@ void OnSpellCastPacket(uint32_t msgId, void *msg) {
     ReadU32(msg); // castFlags
     const auto castTimeMs = static_cast<int32_t>(ReadU32(msg));
 
-    const uint64_t player = PlayerGuid();
+    const uint64_t player = Unit::LocalPlayerGuid().value();
     if (player == 0 || caster != player || spellID == 0)
         return;
     if (msgId == Offsets::SMSG_SPELL_START)
@@ -437,7 +432,7 @@ void OnSpellFailurePacket(void *msg) {
     const uint64_t caster = ReadPackedGuid(msg);
     const uint8_t castCount = ReadU8(msg);
     const uint32_t spellID = ReadU32(msg);
-    if (caster == PlayerGuid() && IsCurrentCast(castCount, spellID))
+    if (caster == Unit::LocalPlayerGuid().value() && IsCurrentCast(castCount, spellID))
         EndCast();
 }
 

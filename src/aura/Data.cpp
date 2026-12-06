@@ -20,6 +20,7 @@
 #include "Guid.h"
 #include "Offsets.h"
 #include "spell/Lookup.h"
+#include "unit/Player.h"
 #include "unit/Resolve.h"
 
 #include <cstdint>
@@ -100,10 +101,9 @@ const uint32_t *CasterGuid(const uint8_t *entry) {
 
 // The PLAYER filter: cast by the local player, their pet, or their charm.
 bool IsCastByActivePlayer(const uint8_t *entry) {
-    const uint64_t g = reinterpret_cast<uint64_t(__cdecl *)()>(
-        static_cast<uintptr_t>(Offsets::FUN_LOCAL_PLAYER_GUID))();
+    const Guid::Pair g = Unit::LocalPlayerGuid();
     return reinterpret_cast<IsAuraCaster_t>(Offsets::FUN_SPELLBOOK_IS_AURA_CASTER)(
-               static_cast<uint32_t>(g), static_cast<uint32_t>(g >> 32), CasterGuid(entry)) != 0;
+               g.lo, g.hi, CasterGuid(entry)) != 0;
 }
 
 uint32_t DispelType(const uint8_t *record) {

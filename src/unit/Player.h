@@ -20,18 +20,27 @@
 
 namespace Unit {
 
-// The local player's GUID, from the thread-local ObjectMgr slot; invalid
-// before entering the world.
+// The local player's GUID; invalid before char select has logged in.
+//
+// The ObjectMgr slot is set only when the server's self-create update arrives
+// (with the player object, after FrameXML and the addons have loaded). Until
+// then the answer is the character char select logged in as
+// (CGlueMgr::GetActive): the GUID sent in CMSG_PLAYER_LOGIN, so the same value
+// the slot will hold. Both reads are main-thread TLS.
 inline Guid::Pair LocalPlayerGuid() {
     using GetGuid_t = uint64_t(__cdecl *)();
-    return Guid::Split(
+    const Guid::Pair live = Guid::Split(
         reinterpret_cast<GetGuid_t>(static_cast<uintptr_t>(Offsets::FUN_LOCAL_PLAYER_GUID))());
+    if (live.valid())
+        return live;
+    return Guid::Split(reinterpret_cast<GetGuid_t>(
+        static_cast<uintptr_t>(Offsets::FUN_GLUEMGR_GET_ACTIVE_CHARACTER))());
 }
 
 // The local player's CGPlayer object — the pointer the engine's `__thiscall`
 // player helpers (cost calculators, skill lookups, …) expect. Resolved the same
 // way the engine's own script functions do: LocalPlayerGuid looked up with the
-// PLAYER type mask. Returns nullptr before entering the world.
+// PLAYER type mask. Returns nullptr until the object manager has created it.
 inline void *LocalPlayer() {
     const Guid::Pair guid = LocalPlayerGuid();
     if (!guid.valid())
