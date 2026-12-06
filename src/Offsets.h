@@ -2887,6 +2887,11 @@ enum Offsets {
     // float unused, uint styleFlags)`: the text's width on one line, sizes
     // scaled.
     FUN_TEXTBLOCK_GET_TEXT_EXTENT = 0x004BDCD0,
+    // Script SetText (0x0048D780) raises "%s:SetText(): Font not set" without
+    // a font, then runs FUN_FONTSTRING_SET_TEXT with process 1.
+    // The layout's SetWidth slot `__thiscall(layout, float width)`, as Script
+    // Region SetWidth (0x0049D480) calls it; 0 clears the explicit width.
+    VTBL_LAYOUT_SET_WIDTH = 0x1C,
 
     // Frame Show / Hide (Script 0x0049FD70 / 0x0049FDD0): CSimpleFrame::Show /
     // Hide when FUN_REGION_CAN_CHANGE_PROTECTED_STATE allows it, else the
