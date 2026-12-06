@@ -24,7 +24,15 @@ namespace Target::Tab {
 // history seed.
 void OnSet(uint64_t old, uint64_t guid, Reason::Why why);
 
-// The target was cleared: the cycle history is forgotten.
+// The target was cleared: the cycle history is forgotten, and a hold ends.
 void OnClear();
+
+// A TargetPriorityHighlightStart hold is past its start delay: the
+// candidate list scores with the hold's bank (Target::Priority).
+bool HoldActive();
+
+// The soft-target driver's step after the candidate rebuild: while the hold
+// is active, the enemy on the camera's line becomes the target.
+void HoldStep();
 
 } // namespace Target::Tab

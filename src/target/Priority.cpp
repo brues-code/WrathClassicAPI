@@ -43,7 +43,8 @@
 //      The tab score adds the casting term (an enemy casting or
 //      channeling), and the tab order (Target::Tab) sorts by it.
 //
-// The tables are 3.80.2's bank 1 (its TargetPriorityValueBank default).
+// The tables are 3.80.2's bank 1 (its TargetPriorityValueBank default), and
+// bank 2 while a hold-to-target is active (Target::Tab), as 3.80.2 switches.
 // Where 3.3.5 has the input, it is 3.3.5's own: the model's box is the loaded
 // model's bounds times the object's render scale, the frustum is the world
 // frame's view-projection, melee range is CGUnit_C::IsInMeleeRange (3.80.2's
@@ -61,6 +62,7 @@
 #include "cursor/Hover.h"
 #include "cvar/CVar.h"
 #include "object/Object.h"
+#include "target/Tab.h"
 #include "time/Clock.h"
 #include "unit/Player.h"
 #include "unit/Position.h"
@@ -93,16 +95,22 @@ using GetBox_t = float *(__thiscall *)(void *model, float *out);
 constexpr float kPi = 3.14159265f;
 constexpr float kDeg = 0.017453292f;
 
-// 3.80.2's bank 1 (decoded from its .rdata).
+// 3.80.2's banks 1 and 2 (decoded from its .rdata): bank 1 always, bank 2
+// while a hold-to-target is active (Target::Tab).
 struct Bank {
     float rangeFar, rangeNear, angInner, angOuter, expA, expB, coneAng, interactRange;
     float fwd, distMix, distW, sideW, fromTargetW, melee, faceIn, faceOut, camIn, camOut;
     float cone, camRay, close, pvpPlayer, pvpNpc, combat, boss, critter, noLos, ownObject;
     float casting;
 };
-constexpr Bank kBank = {51,  3,     20 * kDeg, 90 * kDeg, 1,   2,    18 * kDeg, 16,     200,  0.5f,
-                        -10, -10,   -50,       200,       100, 400,  300,       500,    2000, 0,
-                        1500, 30000, 10000,    40000,     1000, -20000, -4000,  20000, 4000};
+constexpr Bank kNormalBank = {51,   3,     20 * kDeg, 90 * kDeg, 1,    2,      18 * kDeg, 16,    200,   0.5f,
+                              -10,  -10,   -50,       200,       100,  400,    300,       500,   2000,  0,
+                              1500, 30000, 10000,     40000,     1000, -20000, -4000,     20000, 4000};
+constexpr Bank kHoldBank = {100, 1,    5 * kDeg, 6 * kDeg, 0.4f, 10,     5 * kDeg, 16,  200, 0.25f,
+                            -1,  0,    0,        200,      0,    0,      0,        0,   1600, 3000,
+                            0,   100,  50,       100,      0,    -20000, 0,        100, 500};
+
+const Bank *g_bank = &kNormalBank; // the bank of the last rebuild
 
 // The engine's registered values of its internal cvars: the rebuild delay
 // and the frustum pull-in.
@@ -433,7 +441,7 @@ bool Admit(const Context &ctx, uint64_t guid, Entry &e) {
 
     if (!IsUnitObject(object)) {
         e.flags = GameObject;
-        if (!WithinRange(e.pos, ctx.mover.pos, kBank.interactRange))
+        if (!WithinRange(e.pos, ctx.mover.pos, g_bank->interactRange))
             return false;
         ClassifyInteract(ctx.player, guid, object, e);
         return (e.flags & Interact) != 0 && ReadBox(object, e);
@@ -452,9 +460,9 @@ bool Admit(const Context &ctx, uint64_t guid, Entry &e) {
     float range;
     if (dead) {
         e.flags |= Dead;
-        range = kBank.interactRange;
+        range = g_bank->interactRange;
     } else {
-        range = kBank.rangeFar + CombatReach(ctx.mover.object) + CombatReach(object);
+        range = g_bank->rangeFar + CombatReach(ctx.mover.object) + CombatReach(object);
     }
     if (!WithinRange(e.pos, ctx.mover.pos, range))
         return false;
@@ -541,16 +549,16 @@ bool Geometry(const Camera &c, const Entry &mover, float facing, Entry &e) {
                  MeleeRange(e.object, mover.object);
     }
     const bool sameVehicle = unit && SharesVehicle(mover.object, e.object);
-    if (e.aFace > kBank.angOuter && e.aCam > kBank.angOuter && !hitsMe &&
+    if (e.aFace > g_bank->angOuter && e.aCam > g_bank->angOuter && !hitsMe &&
         ((d >= rad && d >= kCloseDistance) || sameVehicle))
         e.flags |= Excluded;
 
-    const float span = kBank.angOuter - kBank.angInner;
-    const float t1 = Clamp01((e.aFace - kBank.angInner) / span);
-    const float t2 = Clamp01((e.aCam - kBank.angInner) / span);
+    const float span = g_bank->angOuter - g_bank->angInner;
+    const float t1 = Clamp01((e.aFace - g_bank->angInner) / span);
+    const float t2 = Clamp01((e.aCam - g_bank->angInner) / span);
     const float a = std::min(1 - (1 - t1) * (1 - t1), 1 - (1 - t2) * (1 - t2));
-    const float w = (1 - std::pow(1 - a, kBank.expB)) * a + std::pow(a, kBank.expA) * (1 - a);
-    if (d < (1 - w) * kBank.rangeFar + w * kBank.rangeNear || hitsMe)
+    const float w = (1 - std::pow(1 - a, g_bank->expB)) * a + std::pow(a, g_bank->expA) * (1 - a);
+    if (d < (1 - w) * g_bank->rangeFar + w * g_bank->rangeNear || hitsMe)
         e.flags |= InRange;
 
     // The cone and the camera's line, from the model's edge nearest that line.
@@ -564,10 +572,10 @@ bool Geometry(const Camera &c, const Entry &mover, float facing, Entry &e) {
     if (cameraRay)
         e.flags |= CameraRay;
     const float edgeOffset = crosses ? -std::fabs(edgeAngle) : std::fabs(edgeAngle);
-    if (e.aCam <= kBank.coneAng) {
+    if (e.aCam <= g_bank->coneAng) {
         e.cone = 1;
-    } else if (edgeOffset < kBank.coneAng) {
-        const float k = Clamp01((e.aCam - kBank.coneAng) / (e.aCam - edgeOffset));
+    } else if (edgeOffset < g_bank->coneAng) {
+        const float k = Clamp01((e.aCam - g_bank->coneAng) / (e.aCam - edgeOffset));
         e.cone = 1 - k;
     }
     if (e.cone > 0)
@@ -579,7 +587,7 @@ bool Geometry(const Camera &c, const Entry &mover, float facing, Entry &e) {
     if (along > 0 && px * px + py * py < rad * rad)
         e.flags |= FacingRay;
 
-    if ((e.flags & InFrustum) != 0 && d < kBank.rangeFar && (cameraRay || (e.flags & FacingRay) != 0 || e.cone > 0))
+    if ((e.flags & InFrustum) != 0 && d < g_bank->rangeFar && (cameraRay || (e.flags & FacingRay) != 0 || e.cone > 0))
         e.flags = (e.flags & ~Excluded) | InRange;
     return (e.flags & (InCone | CombatLock)) == (InCone | CombatLock);
 }
@@ -599,55 +607,55 @@ bool Casting(const void *unit) {
 void Score(const Camera &c, const Entry &mover, const float *targetPos, float combat, Entry &e) {
     const float toCam[3] = {e.pos[0] - c.pos[0], e.pos[1] - c.pos[1], e.pos[2] - c.pos[2]};
     const float camLen = std::sqrt(Dot3(toCam, toCam));
-    float s = camLen > 1e-5f ? Dot3(toCam, c.forward) / camLen * kBank.fwd : kBank.fwd;
+    float s = camLen > 1e-5f ? Dot3(toCam, c.forward) / camLen * g_bank->fwd : g_bank->fwd;
     if ((e.flags & Enemy) != 0) {
         if ((e.flags & Boss) != 0)
-            s += kBank.boss;
+            s += g_bank->boss;
         if ((e.flags & CombatLock) != 0)
             s += combat;
     }
     if ((e.flags & Critter) != 0)
-        s += kBank.critter;
+        s += g_bank->critter;
     if ((e.flags & Visible) != 0 && NeedsLos(e.flags) && !e.playerLos)
-        s += kBank.noLos;
+        s += g_bank->noLos;
 
     const float rel[3] = {e.pos[0] - mover.pos[0], e.pos[1] - mover.pos[1], e.pos[2] - mover.pos[2]};
     const float d2 = Dot3(rel, rel);
     const float d = std::sqrt(d2);
-    s += ((1 - kBank.distMix) * d + d2 * kBank.distMix) * kBank.distW;
-    s -= Dot3(rel, c.left) * kBank.sideW;
+    s += ((1 - g_bank->distMix) * d + d2 * g_bank->distMix) * g_bank->distW;
+    s -= Dot3(rel, c.left) * g_bank->sideW;
     if (targetPos != nullptr) {
         const float tx = targetPos[0] - e.pos[0], ty = targetPos[1] - e.pos[1], tz = targetPos[2] - e.pos[2];
         const float dt2 = tx * tx + ty * ty + tz * tz;
         if (dt2 > 1e-5f)
-            s += std::sqrt(dt2) * kBank.fromTargetW;
+            s += std::sqrt(dt2) * g_bank->fromTargetW;
     }
     if ((e.flags & InMelee) != 0)
-        s += kBank.melee;
-    const float span = kBank.angOuter - kBank.angInner;
-    if (e.aFace < kBank.angOuter) {
-        const float t = Clamp01((e.aFace - kBank.angInner) / span);
+        s += g_bank->melee;
+    const float span = g_bank->angOuter - g_bank->angInner;
+    if (e.aFace < g_bank->angOuter) {
+        const float t = Clamp01((e.aFace - g_bank->angInner) / span);
         const float k = (1 - t) * (1 - t);
-        s += (1 - k) * kBank.faceIn + k * kBank.faceOut;
+        s += (1 - k) * g_bank->faceIn + k * g_bank->faceOut;
     }
-    if (e.aCam < kBank.angOuter) {
-        const float t = Clamp01((e.aCam - kBank.angInner) / span);
+    if (e.aCam < g_bank->angOuter) {
+        const float t = Clamp01((e.aCam - g_bank->angInner) / span);
         const float k = (1 - t) * (1 - t);
-        s += (1 - k) * kBank.camIn + k * kBank.camOut;
+        s += (1 - k) * g_bank->camIn + k * g_bank->camOut;
     }
     if (d < e.radius || d < kCloseDistance)
-        s += kBank.close;
+        s += g_bank->close;
     if ((e.flags & CameraRay) != 0)
-        s += kBank.camRay;
+        s += g_bank->camRay;
     if ((e.flags & PvpPriority) != 0)
-        s += (e.flags & Player) != 0 ? kBank.pvpPlayer : kBank.pvpNpc;
+        s += (e.flags & Player) != 0 ? g_bank->pvpPlayer : g_bank->pvpNpc;
     if ((e.flags & OwnObject) != 0)
-        s += kBank.ownObject;
-    s += kBank.cone * e.cone;
+        s += g_bank->ownObject;
+    s += g_bank->cone * e.cone;
     e.score = s;
     e.tabScore = s;
     if ((e.flags & (Unit | Enemy)) == (Unit | Enemy) && Casting(e.object))
-        e.tabScore += kBank.casting;
+        e.tabScore += g_bank->casting;
 }
 
 int __cdecl Gather(uint64_t guid, void *arg) {
@@ -659,6 +667,7 @@ int __cdecl Gather(uint64_t guid, void *arg) {
 }
 
 void Build() {
+    g_bank = Tab::HoldActive() ? &kHoldBank : &kNormalBank;
     g_entries.clear();
     g_softOrder.clear();
     g_tabOrder.clear();
@@ -693,7 +702,7 @@ void Build() {
     float targetPos[3];
     void *target = Object::ByGuid(Object::ReadGlobal<uint64_t>(Offsets::VAR_TARGET_GUID), Offsets::OBJ_FLAGS_OBJECT);
     const bool haveTarget = target != nullptr && Unit::Position::Read(target, targetPos);
-    const float combat = (lockedInCone || CVar::Int(g_relaxation) == 0) ? kBank.combat : 0;
+    const float combat = (lockedInCone || CVar::Int(g_relaxation) == 0) ? g_bank->combat : 0;
     for (Entry &e : g_entries) {
         Score(camera, ctx.mover, haveTarget ? targetPos : nullptr, combat, e);
         g_allFlags |= e.flags;

@@ -49,6 +49,7 @@
 #include "target/Reason.h"
 #include "target/SoftInteract.h"
 #include "target/SoftTarget.h"
+#include "target/Tab.h"
 #include "tick/FrameTick.h"
 #include "unit/Player.h"
 #include "unit/TokenEvents.h"
@@ -138,6 +139,7 @@ void OnFrameTick() {
         ClearAll();
     } else {
         rebuilt = Priority::Update();
+        Tab::HoldStep();
         const uint64_t target = Reason::Selection();
         const bool allowed = target == 0 || CVar::Int(g_withLocked) != 0;
         if (!allowed) {

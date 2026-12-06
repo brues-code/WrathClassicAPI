@@ -46,9 +46,21 @@
 //   - with TargetPriorityPvpLock and TargetPriorityPvp 2, a PvP target in a
 //     PvP context locks the same way to PvP units.
 //
-// 3.80.2 runs a bank of values (bank 1 here); its hold-to-target (bank 2)
-// is not here. Distances are measured from the player's mover (the player,
-// or the vehicle the player drives), as 3.80.2 does.
+// Hold-to-target — TargetPriorityHighlightStart([useStartDelay]) /
+// TargetPriorityHighlightEnd(), as 3.80.2 runs them (FUN_1405e0650's hold
+// step): Start arms a hold for enemies on the camera's line, after
+// TargetPriorityHoldHighlightDelay (300 ms) with useStartDelay. While it is
+// active, each frame the chooser runs again from the hold's start — the
+// target when the last hold ended less than TargetPriorityHighlightHistoryMs
+// (1000) ago, else none — so the enemy the camera aims at becomes the
+// target as the camera turns. Meanwhile the candidate list scores with
+// 3.80.2's bank 2 (Target::Priority: 100 yd, a 5° cone), the cycle uses its
+// bank-2 timers, and the locks come from TargetPriorityCombatLockHighlight /
+// TargetPriorityPvpLockHighlight (both off). End, a chosen target (any
+// reason that is not loose), a clear and a Tab end the hold.
+//
+// Distances are measured from the player's mover (the player, or the
+// vehicle the player drives), as 3.80.2 does.
 
 #include "target/Tab.h"
 
@@ -81,13 +93,14 @@ constexpr uint32_t kNeed = Priority::InFrustum | Priority::Visible | Priority::I
 constexpr uint32_t kExclude = Priority::Excluded | Priority::Critter;
 constexpr uint32_t kLocks = Priority::PvpPriority | Priority::CombatLock;
 
-// Bank 1's cycle tables (3.80.2 0x143a83334 / 58 / 40 / 64 / 4c / 70).
-constexpr uint32_t kRestartMs = 3000;
-constexpr uint32_t kForgetMs = 6000;
-constexpr float kRestartTurn = 20 * kDeg;
-constexpr float kForgetTurn = 80 * kDeg;
-constexpr float kRestartMove = 15;
-constexpr float kForgetMove = 100;
+// The cycle tables (3.80.2 0x143a83334 / 58 / 40 / 64 / 4c / 70), bank 1
+// for Tab and bank 2 for the hold. 0 turns a test off.
+struct CycleBank {
+    uint32_t restartMs, forgetMs;
+    float restartTurn, forgetTurn, restartMove, forgetMove;
+};
+constexpr CycleBank kTabBank{3000, 6000, 20 * kDeg, 80 * kDeg, 15, 100};
+constexpr CycleBank kHoldBank{1000, 1000, 20 * kDeg, 0, 15, 100};
 
 Cycle_t g_cycleOriginal = nullptr;
 
@@ -96,6 +109,10 @@ CVar::Handle g_allowAny = nullptr;
 CVar::Handle g_continueManual = nullptr;
 CVar::Handle g_ignoreWindow = nullptr;
 CVar::Handle g_pvpLock = nullptr;
+CVar::Handle g_combatLockHighlight = nullptr;
+CVar::Handle g_pvpLockHighlight = nullptr;
+CVar::Handle g_holdDelay = nullptr;
+CVar::Handle g_holdHistory = nullptr;
 
 std::vector<uint64_t> g_history; // the targets this cycle has visited
 uint32_t g_setAt = 0;            // when the target was set
@@ -106,6 +123,9 @@ bool g_continue = false;         // go on from a clicked target
 uint32_t g_locks = 0;            // the lock bits taken from the target
 int g_lastLockMode = 0;          // TargetPriorityCombatLock at the last check
 bool g_lastPvpLock = false;      // TargetPriorityPvpLock at the last check
+uint32_t g_holdMask = 0;         // the hold's candidate mask; 0 with no hold
+uint32_t g_holdAt = 0;           // when the hold starts, then its last step
+uint64_t g_holdStart = 0;        // where the hold's chooser starts
 
 struct Filter {
     uint32_t need;
@@ -117,7 +137,10 @@ bool Reached(uint32_t now, uint32_t at) { return static_cast<int32_t>(now - at) 
 
 int AllowAny() { return CVar::Int(g_allowAny); }
 
-bool PvpLock() { return CVar::Int(g_pvpLock) != 0; }
+// The lock cvars, the hold's own while it is active.
+int CombatLockMode() { return HoldActive() ? CVar::Int(g_combatLockHighlight) : Priority::CombatLockMode(); }
+
+bool PvpLock() { return CVar::Int(HoldActive() ? g_pvpLockHighlight : g_pvpLock) != 0; }
 
 // The player, or the vehicle the player drives.
 void *Mover() {
@@ -129,7 +152,7 @@ void *Mover() {
 // combat-locked; with TargetPriorityPvpLock, PvpPriority for a PvP unit.
 uint32_t Locks(uint64_t guid) {
     uint32_t locks = 0;
-    if (Priority::CombatLockMode() != 0 && Priority::CombatLockedWith(guid))
+    if (CombatLockMode() != 0 && Priority::CombatLockedWith(guid))
         locks |= Priority::CombatLock;
     if (PvpLock() && Priority::PvpLockedWith(guid))
         locks |= Priority::PvpPriority;
@@ -283,7 +306,8 @@ float Moved(const float *from, const float *to) {
 // history; with none, the target stays.
 void Choose(uint64_t target, bool reverse, uint32_t mask) {
     const uint32_t now = Time::Clock::NowMs();
-    const int lockMode = Priority::CombatLockMode();
+    const CycleBank &bank = HoldActive() ? kHoldBank : kTabBank;
+    const int lockMode = CombatLockMode();
     Filter f{mask | kNeed | g_locks, kExclude};
     size_t rank = 0;
     bool inclusive = true;
@@ -327,17 +351,19 @@ void Choose(uint64_t target, bool reverse, uint32_t mask) {
         if (!reverse) {
             fresh = !g_continue;
             bool timedOut = false;
-            if (Reached(now, g_setAt + kRestartMs)) {
+            if (bank.restartMs != 0 && Reached(now, g_setAt + bank.restartMs)) {
                 timedOut = true;
                 fresh = true;
             }
-            bool forget = Reached(now, g_setAt + kForgetMs);
+            bool forget = bank.forgetMs != 0 && Reached(now, g_setAt + bank.forgetMs);
             float yaw, pos[3];
             if (Where(yaw, pos)) {
                 const float turn = Turned(g_setYaw, yaw);
                 const float moved = Moved(g_setPos, pos);
-                fresh |= turn > kRestartTurn || moved > kRestartMove;
-                forget |= turn > kForgetTurn || moved > kForgetMove;
+                fresh |= (bank.restartTurn != 0 && turn > bank.restartTurn) ||
+                         (bank.restartMove != 0 && moved > bank.restartMove);
+                forget |= (bank.forgetTurn != 0 && turn > bank.forgetTurn) ||
+                          (bank.forgetMove != 0 && moved > bank.forgetMove);
             }
             if (lockMode != g_lastLockMode) {
                 g_lastLockMode = lockMode;
@@ -465,11 +491,12 @@ void Run(bool reverse, int type) {
     }
     Priority::Refresh();
     Choose(target, reverse, mask);
+    g_holdMask = 0;
 }
 
 // The original keeps its own taint refusal (blocked-action feedback).
 void __cdecl Cycle_h(int reverse, int type) {
-    if (g_useNew == nullptr || CVar::Int(g_useNew) == 0 || !Object::InWorld() ||
+    if (g_useNew == nullptr || (CVar::Int(g_useNew) == 0 && !HoldActive()) || !Object::InWorld() ||
         Object::ReadGlobal<const char *>(Offsets::VAR_LUA_TAINTED) != nullptr) {
         g_cycleOriginal(reverse, type);
         return;
@@ -479,6 +506,30 @@ void __cdecl Cycle_h(int reverse, int type) {
 
 const Game::HookAutoRegister _hook{Offsets::FUN_TARGET_NEAREST_ENEMY, reinterpret_cast<void *>(&Cycle_h),
                                    reinterpret_cast<void **>(&g_cycleOriginal)};
+
+// TargetPriorityHighlightStart([useStartDelay]): with useStartDelay the
+// hold starts TargetPriorityHoldHighlightDelay ms from now (a delay of 0 or
+// less starts none). It starts from the target when the last hold stepped
+// less than TargetPriorityHighlightHistoryMs ago.
+int __cdecl Script_HighlightStart(void *L) {
+    const bool useStartDelay = Game::Lua::ToBoolean(L, 1) != 0;
+    const int delay = useStartDelay ? CVar::Int(g_holdDelay) : 0;
+    if (useStartDelay && delay <= 0)
+        return 0;
+    const uint32_t now = Time::Clock::NowMs();
+    const bool recent = g_holdAt != 0 && static_cast<int32_t>(now - g_holdAt) < CVar::Int(g_holdHistory);
+    g_holdStart = recent ? Reason::Selection() : 0;
+    g_holdAt = now + static_cast<uint32_t>(delay);
+    if (g_holdAt == 0)
+        g_holdAt = 1;
+    g_holdMask = Priority::CameraRay | Priority::Enemy;
+    return 0;
+}
+
+int __cdecl Script_HighlightEnd(void *) {
+    g_holdMask = 0;
+    return 0;
+}
 
 void Register() {
     g_useNew = CVar::Register("TargetNearestUseNew",
@@ -491,6 +542,16 @@ void Register() {
         "Number of MS a non-user selected target should be ignored For priority order purposes", "500");
     g_pvpLock = CVar::Register("TargetPriorityPvpLock",
         "Lock to important pvp targets when starting from a pvp target.", "0");
+    g_combatLockHighlight = CVar::Register("TargetPriorityCombatLockHighlight",
+        "Lock to in-combat targets when starting from an in-combat target, while holding to target.", "0");
+    g_pvpLockHighlight = CVar::Register("TargetPriorityPvpLockHighlight",
+        "Lock to important pvp targets when starting from a pvp target, while holding to target.", "0");
+    g_holdDelay = CVar::Register("TargetPriorityHoldHighlightDelay",
+        "Delay in milliseconds before hold-to-target starts, when its key is held.", "300");
+    g_holdHistory = CVar::Register("TargetPriorityHighlightHistoryMs",
+        "Milliseconds after a hold-to-target ends during which the next one continues from the target.", "1000");
+    Game::Lua::RegisterGlobalFunction("TargetPriorityHighlightStart", &Script_HighlightStart);
+    Game::Lua::RegisterGlobalFunction("TargetPriorityHighlightEnd", &Script_HighlightEnd);
 }
 
 const Game::ModuleAutoRegister _autoreg{&Register};
@@ -498,6 +559,8 @@ const Game::ModuleAutoRegister _autoreg{&Register};
 } // namespace
 
 void OnSet(uint64_t old, uint64_t guid, Reason::Why why) {
+    if (why != Reason::Auto && why != Reason::Force && why != Reason::InteractKey && why != Reason::AutoSpell)
+        g_holdMask = 0;
     const bool seed = why == Reason::Click || why == Reason::AutoSpell;
     if (seed || old == 0)
         g_locks = Locks(guid);
@@ -519,6 +582,32 @@ void OnSet(uint64_t old, uint64_t guid, Reason::Why why) {
 void OnClear() {
     g_history.clear();
     g_continue = false;
+    g_holdMask = 0;
+}
+
+bool HoldActive() {
+    return g_holdMask != 0 && g_holdAt != 0 && Reached(Time::Clock::NowMs(), g_holdAt);
+}
+
+void HoldStep() {
+    if (!HoldActive())
+        return;
+    const uint32_t now = Time::Clock::NowMs();
+    g_setAt = now;
+    const uint64_t target = Reason::Selection();
+    if (g_holdStart == 0) {
+        g_history.clear();
+    } else {
+        g_continue = true;
+        if (!g_history.empty() && target != 0 && g_history.back() == target)
+            g_history.pop_back();
+    }
+    // The chooser's select ends the hold, as any chosen target does; the
+    // step carries it on.
+    const uint32_t mask = g_holdMask;
+    Choose(g_holdStart, false, mask);
+    g_holdMask = mask;
+    g_holdAt = now;
 }
 
 } // namespace Target::Tab

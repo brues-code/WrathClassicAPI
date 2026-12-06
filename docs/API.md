@@ -3373,6 +3373,45 @@ search.
 /dump UnitName("target"), IsTargetLoose()
 ```
 
+### Hold-to-target
+
+While a hold is active, the enemy in the center of the camera becomes your
+target. Turn the camera to move the target from enemy to enemy. During
+the hold, the candidates are scored for a narrow line from the camera, up
+to 100 yards.
+
+- **Tab.** When `TargetNearestUseNew` is `1`, hold the **Target Nearest
+  Enemy** key (Tab) for 300 ms to start a hold. Release the key to end
+  it.
+- **Target Scan Enemy (Hold).** This key binding, in the Targeting
+  section, starts a hold at once and ends it when you release the key.
+- A hold also ends when you choose a target, for example with a click,
+  or when your target is cleared.
+- When a new hold starts less than 1 second after the last one, it
+  continues from your target.
+
+#### `TargetPriorityHighlightStart([useStartDelay])`
+
+Starts a hold. With `useStartDelay` `true`, the hold starts
+`TargetPriorityHoldHighlightDelay` milliseconds later. When that cvar is
+`0` or less, no hold starts.
+
+#### `TargetPriorityHighlightEnd()`
+
+Ends the hold.
+
+| cvar | default | values |
+|---|---|---|
+| `TargetPriorityHoldHighlightDelay` | `300` | Milliseconds from `TargetPriorityHighlightStart(true)` until the hold starts. |
+| `TargetPriorityHighlightHistoryMs` | `1000` | Milliseconds after a hold during which the next hold continues from your target. |
+| `TargetPriorityCombatLockHighlight` | `0` | `1`: during a hold, when your target is an enemy in combat with you, only those enemies are picked. `0`: off. |
+| `TargetPriorityPvpLockHighlight` | `0` | `1`: during a hold, with `TargetPriorityPvp` `2`, a PvP target picks only PvP units. `0`: off. |
+
+```
+/run TargetPriorityHighlightStart(false)
+/run TargetPriorityHighlightEnd()
+```
+
 ### Soft-target visuals
 
 The soft targets show in the world while the interface shows. Each side

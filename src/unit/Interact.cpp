@@ -13,7 +13,7 @@
 
 // `C_PlayerInteractionManager.InteractUnit(unit [, exactMatch [,
 // looseTargeting]])` — what the INTERACTTARGET / INTERACTMOUSEOVER bindings
-// call (input/InteractBindings.cpp), with "anyinteract" for the Interact Key.
+// call (input/Bindings.cpp), with "anyinteract" for the Interact Key.
 //
 // It resolves the unit as the engine's own InteractUnit does (Script_
 // InteractUnit 0x00527F00): "mouseover" is the hovered object of any kind,
