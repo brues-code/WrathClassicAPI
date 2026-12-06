@@ -21,4 +21,8 @@ namespace Net::Packet {
 // engine's own packet buffer and world connection.
 void SendUint32(uint32_t opcode, uint32_t value);
 
+// The same with one uint64 (a GUID), low dword first as the engine's
+// CDataStore::Put(uint64) writes it.
+void SendUint64(uint32_t opcode, uint64_t value);
+
 } // namespace Net::Packet

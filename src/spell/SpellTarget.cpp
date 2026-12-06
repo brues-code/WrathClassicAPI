@@ -33,12 +33,12 @@
 
 #include "Game.h"
 #include "Guid.h"
+#include "cache/Cache.h"
 #include "Offsets.h"
 #include "dbc/Store.h"
 #include "spell/Lookup.h"
 #include "time/Clock.h"
 #include "unit/Name.h"
-#include "unit/NameCache.h"
 #include "unit/Player.h"
 #include "unit/Resolve.h"
 
@@ -106,7 +106,7 @@ int ClassOf(Guid::Pair guid) {
     if (const uint8_t *desc =
             Unit::Descriptor(Guid::ResolveObject(guid, Offsets::OBJ_FLAGS_UNIT)))
         return Read<uint8_t>(desc, Offsets::OFF_UNIT_DESCRIPTOR_CLASS_BYTE);
-    if (const uint8_t *rec = Unit::NameCache::Record(guid.lo, guid.hi))
+    if (const uint8_t *rec = Cache::Record(Cache::KIND_PLAYER, guid.value()))
         return Read<int32_t>(rec, Offsets::OFF_PLAYER_NAME_REC_CLASS);
     return 0;
 }

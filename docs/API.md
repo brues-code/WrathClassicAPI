@@ -259,6 +259,7 @@ Conventions:
   - [`UnitSpellTargetName(unit)` / `UnitSpellTargetClass(unit)`](#unitspelltargetnameunit--unitspelltargetclassunit)
   - [`UnitShouldDisplaySpellTargetName(unit)` / `PlayerIsSpellTarget(unit)`](#unitshoulddisplayspelltargetnameunit--playerisspelltargetunit)
   - [`UnitGUID("player")`](#unitguidplayer)
+  - [`GetPlayerInfoByGUID(guid)`](#getplayerinfobyguidguid)
 - [Unit Auras](#unit-auras)
   - [Filters](#filters)
   - [`C_UnitAuras.GetAuraDataByIndex(unit, index[, filter])`](#c_unitaurasgetauradatabyindexunit-index-filter)
@@ -4413,7 +4414,8 @@ client has cached a name for — group members, plus anyone seen in chat, the
 combat log, or `/who` — whether or not they're on screen, and any unit or
 creature currently in view. `realm` is `nil` for a same-realm player (so,
 everyone on a single-realm server) and for creatures. A GUID the client has no
-name for returns `nil`.
+name for returns `nil`. For a player GUID, that call also asks the server for
+the player, so calling again a moment later returns the name.
 
 ### `UnitCreatedBySpell(unit)`
 
@@ -4588,6 +4590,20 @@ code and `ADDON_LOADED` handlers can use it.
 
 ```lua
 local playerGUID = UnitGUID("player")  -- "0x0000000000000042"
+```
+
+### `GetPlayerInfoByGUID(guid)`
+
+Returns `localizedClass, englishClass, localizedRace, englishRace, sex, name,
+realm` for a player GUID. For a player the client has no data for yet, it
+returns nothing and asks the server for them, so calling again a moment later
+returns the full set.
+
+```lua
+local _, class, _, _, _, name = GetPlayerInfoByGUID(guid)
+if not name then
+    C_Timer.After(0.5, function() print(GetPlayerInfoByGUID(guid)) end)
+end
 ```
 
 ---

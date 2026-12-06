@@ -15,8 +15,9 @@
 // or nil if the client doesn't know it (see unit/Name.h for the sources).
 //
 // `realm` is nil for a same-realm player (always, on a single-realm 3.3.5 server)
-// and for creatures. A GUID the client has no name for returns nil — no name
-// query is issued (pure cache lookup), matching the modern call.
+// and for creatures. A GUID the client has no name for returns nil; for a
+// player GUID it also asks the server (Unit::Name::Request), the way
+// GetPlayerInfoByGUID does, so a later call returns the name.
 
 #include "Game.h"
 #include "Guid.h"
@@ -33,6 +34,7 @@ int __cdecl Script_UnitNameFromGUID(void *L) {
     const Guid::Pair g = Guid::Parse(guidStr);
     if (!g.valid())
         return 0;
+    Unit::Name::Request(g);
 
     const char *name = nullptr;
     const char *realm = nullptr;

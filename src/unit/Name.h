@@ -15,7 +15,7 @@
 
 #include "Guid.h"
 #include "Offsets.h"
-#include "unit/NameCache.h"
+#include "cache/Cache.h"
 
 #include <cstdint>
 
@@ -25,15 +25,24 @@
 //     cached player (group, chat, combat, /who), in view or not; name + realm.
 //   * the live CGUnit — any player or creature in the object manager; name,
 //     realm null for creatures.
-// A pure lookup: no name query is sent for a GUID the client doesn't know.
+// FromGuid is a pure lookup; Request asks the server.
 
 namespace Unit::Name {
+
+// Asks the server for a player the name cache does not hold, as 3.80's
+// GetPlayerInfoByGUID does: the call that misses still answers from what the
+// client has, and a later call finds the record once the answer has arrived.
+// Only player GUIDs are asked for. No event fires for it.
+inline void Request(Guid::Pair guid) {
+    if (guid.IsPlayer())
+        Cache::Track(Cache::KIND_PLAYER, guid.value(), 0);
+}
 
 // Fills `*name` (and `*realm`, possibly null or empty) and returns true, or
 // returns false when the client has no name for `guid`. The strings belong to
 // the engine; copy them before the next call into it.
 inline bool FromGuid(Guid::Pair guid, const char **name, const char **realm) {
-    if (const uint8_t *rec = Unit::NameCache::Record(guid.lo, guid.hi)) {
+    if (const uint8_t *rec = Cache::Record(Cache::KIND_PLAYER, guid.value())) {
         *name = reinterpret_cast<const char *>(rec + Offsets::OFF_PLAYER_NAME_REC_NAME);
         *realm = reinterpret_cast<const char *>(rec + Offsets::OFF_PLAYER_NAME_REC_REALM);
         return true;

@@ -13,27 +13,19 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "cache/Cache.h"
 #include "event/Custom.h"
 #include "item/Arg.h"
 #include "item/Data.h"
 #include "item/ID.h"
 #include "item/Location.h"
-#include "net/Packet.h"
 #include "tick/FrameTick.h"
 
 #include <cstdint>
-#include <unordered_map>
-#include <vector>
 
 namespace Item::Data {
 
 namespace {
-
-// `DBCache<ItemStats_C>::GetRecord` — `__thiscall(this, itemID, *guid,
-// callback, param, unique)`. See Offsets.h.
-using GetItemRecord_t = const uint8_t *(__thiscall *)(void *cache, uint32_t itemID,
-                                                      const uint64_t *guid, void *callback,
-                                                      void *param, int unique);
 
 // Two completion events, one per kind of request. A load fires the event
 // of every kind of request made for the item while it was pending, so an
@@ -65,139 +57,41 @@ void FireItemDataLoadResult(int itemID, int success) {
     Event::Custom::Fire(eventID, "%d%b", itemID, success);
 }
 
-// Item-load callback — `__cdecl(itemID, guid, param, success)`, 4 args /
-// 16 bytes, caller-cleaned (FUN_0067CBD0's dispatch: PUSH success; PUSH
-// param; PUSH guidPtr; PUSH itemID; CALL EDX; ADD ESP, 0x10). `success`
-// is a C++ bool, so only its low byte is defined.
-using ItemLoadCallback_t = void(__cdecl *)(uint32_t itemID, const uint64_t *guid,
-                                           void *param, int success);
+// The kinds of request, as Cache::Track flags.
+constexpr uint32_t kImplicit = 1; // fire GET_ITEM_INFO_RECEIVED on completion
+constexpr uint32_t kExplicit = 2; // fire ITEM_DATA_LOAD_RESULT on completion
 
-// Calls `DBCache<ItemStats_C>::GetRecord`. With `callback == nullptr`,
-// performs only the hash-table lookup; returns the cached record or
-// nullptr, no query. With a callback, also attaches it to the entry and,
-// for a new entry, queries the server. This is the ONE primitive; every
-// path into the cache goes through it.
-const uint8_t *CacheFetch(uint32_t itemID, ItemLoadCallback_t callback) {
-    auto fn = reinterpret_cast<GetItemRecord_t>(Offsets::FUN_DBCACHE_ITEMSTATS_GET_RECORD);
-    auto *cache = reinterpret_cast<void *>(Offsets::VAR_ITEMDB_CACHE);
-    const uint64_t zeroGuid = 0;
-    void *cb = reinterpret_cast<void *>(callback);
-    return fn(cache, itemID, &zeroGuid, cb, nullptr, /*unique=*/1);
+// The cache answers every query the server processes, with the record or
+// with the server's "no such item" reply: each event whose kind of request
+// was made while the item was pending.
+void OnItemLoaded(uint64_t itemID, bool success, uint32_t flags) {
+    if (flags & kImplicit)
+        FireGetItemInfoReceived(static_cast<int>(itemID), success ? 1 : 0);
+    if (flags & kExplicit)
+        FireItemDataLoadResult(static_cast<int>(itemID), success ? 1 : 0);
 }
 
-bool InWorld() {
-    return *reinterpret_cast<const volatile uint8_t *>(
-               static_cast<uintptr_t>(Offsets::VAR_IN_WORLD)) != 0;
+const Cache::Client _cacheClient{Cache::KIND_ITEM, &OnItemLoaded};
+
+bool IsCached(uint32_t itemID) { return Cache::Record(Cache::KIND_ITEM, itemID) != nullptr; }
+
+// Already loaded: an explicit RequestLoadItemData fires its completion
+// event synchronously (modern API contract). An implicit warm-up mirrors
+// the engine's already-loaded shortcut, which runs no callback, so a cache
+// hit fires nothing.
+void Track(uint32_t itemID, uint32_t kind) {
+    if (Cache::Track(Cache::KIND_ITEM, itemID, kind) && kind == kExplicit)
+        FireItemDataLoadResult(static_cast<int>(itemID), 1);
 }
 
-// --- Requests we owe a completion event for -------------------------------
-//
-// The cache does the work: it throttles its own queries (see Offsets.h)
-// and calls our callback when the server answers, with success or with
-// the server's "no such item" reply. The server answers every query it
-// processes, so the callback is the single completion path.
-//
-// The one thing the cache can't handle is a lost query. The server drops
-// item queries that arrive while the player isn't in the world (login
-// and every loading screen), and the cache never asks again for an entry
-// it already has. So:
-//
-//   - A request made outside the world waits here, unsent, and goes out
-//     on the next frame in the world.
-//   - A query sent just before a loading screen can still reach the server
-//     after it has taken the player out of the world. On the first frame
-//     back in the world, anything sent and still not loaded is asked for
-//     again with a bare CMSG_ITEM_QUERY_SINGLE; the response fills the
-//     existing entry and runs its callbacks.
-
-struct Request {
-    bool implicitRequest; // fire GET_ITEM_INFO_RECEIVED on completion
-    bool explicitRequest; // fire ITEM_DATA_LOAD_RESULT on completion
-    bool sent;            // our callback is attached and the cache has the query
-};
-
-std::unordered_map<uint32_t, Request> g_requests;
-bool g_wasInWorld = false;
 // Have we requested the player's carried items this session? The engine
 // doesn't query bag item stats on enter-world or bag draw, so on a cold
 // cache the bag and paperdoll UI shows "?" until something else asks.
 bool g_ownedPrefetched = false;
 
-// Fires and forgets the request for `itemID`, if we owe one: each event
-// whose kind of request was made. Erases before firing, so an OnEvent
-// handler that requests the item again starts fresh.
-void Complete(uint32_t itemID, bool success) {
-    const auto it = g_requests.find(itemID);
-    if (it == g_requests.end())
-        return;
-    const Request request = it->second;
-    g_requests.erase(it);
-    if (request.implicitRequest)
-        FireGetItemInfoReceived(static_cast<int>(itemID), success ? 1 : 0);
-    if (request.explicitRequest)
-        FireItemDataLoadResult(static_cast<int>(itemID), success ? 1 : 0);
-}
-
-void __cdecl OnItemLoaded(uint32_t itemID, const uint64_t *guid, void *param, int success) {
-    (void)guid;
-    (void)param;
-    Complete(itemID, (success & 0xFF) != 0);
-}
-
-void Send(uint32_t itemID) {
-    g_requests[itemID].sent = true;
-    // Loaded between the request and now (a response that was already on
-    // its way): the cache won't call back for a loaded entry.
-    if (CacheFetch(itemID, &OnItemLoaded) != nullptr)
-        Complete(itemID, true);
-}
-
-// Records an item we owe a completion event for, and hands it to the cache
-// once the player is in the world.
-void Track(uint32_t itemID, bool implicit) {
-    if (CacheFetch(itemID, nullptr) != nullptr) {
-        // Already loaded. Explicit RequestLoadItemData fires its
-        // completion event synchronously (modern API contract). Implicit
-        // warmup mirrors the engine's already-loaded shortcut, which does
-        // not run a callback — so a cache hit fires nothing.
-        if (!implicit)
-            FireItemDataLoadResult(static_cast<int>(itemID), 1);
-        return;
-    }
-    Request &request = g_requests[itemID];
-    if (implicit)
-        request.implicitRequest = true;
-    else
-        request.explicitRequest = true;
-    if (!request.sent && InWorld())
-        Send(itemID);
-}
-
-std::vector<uint32_t> RequestIDs(bool sent) {
-    std::vector<uint32_t> ids;
-    for (const auto &[itemID, request] : g_requests)
-        if (request.sent == sent)
-            ids.push_back(itemID);
-    return ids;
-}
-
-void ResendLost() {
-    for (const uint32_t itemID : RequestIDs(/*sent=*/true)) {
-        if (CacheFetch(itemID, nullptr) != nullptr)
-            Complete(itemID, true);
-        else
-            Net::Packet::SendUint32(Offsets::OPCODE_CMSG_ITEM_QUERY_SINGLE, itemID);
-    }
-}
-
-void SendWaiting() {
-    for (const uint32_t itemID : RequestIDs(/*sent=*/false))
-        Send(itemID);
-}
-
 void TrackID(uint32_t itemID) {
     if (itemID != 0)
-        Track(itemID, /*implicit=*/true);
+        Track(itemID, kImplicit);
 }
 
 // Equipment + backpack + the four equipped bags, from the engine inventory
@@ -218,38 +112,23 @@ void PrefetchOwned() {
     }
 }
 
-// On the first frame in the world: re-ask for queries a loading screen
-// swallowed, then the carried items, then everything that waited. Carried
-// items go ahead of an addon's backlog so they fit in the cache's first
-// throttle window.
+// The carried items, once per session, in the world. Runs before the frame's
+// OnUpdate handlers, so on the first frame in the world it goes ahead of the
+// backlog Cache sends at the end of that frame and fits in the cache's first
+// throttle window. Gated on a live inventory manager so an early frame
+// retries instead of latching an empty walk.
 void OnTick() {
-    const bool inWorld = InWorld();
-    const bool entered = inWorld && !g_wasInWorld;
-    g_wasInWorld = inWorld;
-    if (!inWorld)
+    const bool inWorld = *reinterpret_cast<const volatile uint8_t *>(
+                             static_cast<uintptr_t>(Offsets::VAR_IN_WORLD)) != 0;
+    if (g_ownedPrefetched || !inWorld || Item::Location::PlayerInventoryManager() == nullptr)
         return;
-    if (entered)
-        ResendLost();
-    // Gated on a live inventory manager so an early frame retries instead
-    // of latching an empty walk.
-    if (!g_ownedPrefetched && Item::Location::PlayerInventoryManager() != nullptr) {
-        PrefetchOwned();
-        g_ownedPrefetched = true;
-    }
-    if (entered)
-        SendWaiting();
+    PrefetchOwned();
+    g_ownedPrefetched = true;
 }
 
-const Tick::FrameTick::AutoSubscribe _tickSub{&OnTick};
+const Tick::FrameTick::AutoSubscribeBefore _tickSub{&OnTick};
 
-// The Lua state is going away (/reload or logout), and with it every
-// listener for the events we owe. A callback still attached to a cache
-// entry finds nothing here and does nothing; a request for the same item
-// from the new UI reuses it.
-void PrepareForReload() {
-    g_requests.clear();
-    g_ownedPrefetched = false;
-}
+void PrepareForReload() { g_ownedPrefetched = false; }
 
 const Game::ReloadAutoRegister _reload{&PrepareForReload};
 
@@ -258,7 +137,7 @@ int __cdecl Script_IsItemDataCachedByID(void *L) {
         Item::Arg::Require(L, 1, "Usage: local isCached = C_Item.IsItemDataCachedByID(itemInfo)")
             .itemID;
     const bool cached =
-        (itemID > 0) && (CacheFetch(static_cast<uint32_t>(itemID), nullptr) != nullptr);
+        itemID > 0 && IsCached(static_cast<uint32_t>(itemID));
     Game::Lua::PushBool(L, cached);
     return 1;
 }
@@ -273,7 +152,7 @@ int __cdecl Script_IsItemDataCached(void *L) {
     const int itemID =
         RequireLocationItemID(L, "Usage: local isCached = C_Item.IsItemDataCached(itemLocation)");
     const bool cached =
-        (itemID > 0) && (CacheFetch(static_cast<uint32_t>(itemID), nullptr) != nullptr);
+        itemID > 0 && IsCached(static_cast<uint32_t>(itemID));
     Game::Lua::PushBool(L, cached);
     return 1;
 }
@@ -281,7 +160,7 @@ int __cdecl Script_IsItemDataCached(void *L) {
 // Explicit-request path: completion fires ITEM_DATA_LOAD_RESULT.
 int RequestExplicit(int itemID) {
     if (itemID > 0)
-        Track(static_cast<uint32_t>(itemID), /*implicit=*/false);
+        Track(static_cast<uint32_t>(itemID), kExplicit);
     return 0;
 }
 
@@ -314,7 +193,7 @@ const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};
 // `Script_GetItemInfo` hook and every `GetItem*` getter's cache-miss
 // warmup. A cache hit resolves for free; a miss goes to the cache, and
 // GET_ITEM_INFO_RECEIVED fires when the response lands.
-void WarmCache(uint32_t itemID) { Track(itemID, /*implicit=*/true); }
+void WarmCache(uint32_t itemID) { Track(itemID, kImplicit); }
 
 // Hook for `Script_GetItemInfo`. Pre-warms the cache from arg 1, then
 // dispatches to the original. The original still returns nil for cache

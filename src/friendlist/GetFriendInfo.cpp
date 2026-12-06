@@ -30,8 +30,8 @@
 
 #include "Game.h"
 #include "Guid.h"
+#include "cache/Cache.h"
 #include "dbc/Store.h"
-#include "unit/NameCache.h"
 
 #include <cstdint>
 
@@ -60,7 +60,7 @@ const char *StringAt(const uint8_t *record, int offset) {
 // player-name-cache record; NameMale / NameFemale when present, else the
 // neutral Name.
 const char *ClassName(const uint8_t *classRec, Guid::Pair guid) {
-    const uint8_t *nameRec = Unit::NameCache::Record(guid.lo, guid.hi);
+    const uint8_t *nameRec = Cache::Record(Cache::KIND_PLAYER, guid.value());
     if (nameRec != nullptr) {
         const int gender =
             *reinterpret_cast<const int32_t *>(nameRec + Offsets::OFF_PLAYER_NAME_REC_GENDER);

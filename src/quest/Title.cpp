@@ -19,7 +19,7 @@
 // contract modern WoW exposes — the title-only getter doesn't auto-
 // warm the cache, unlike the chattier `GetQuestLink` path.
 
-#include "Cache.h"
+#include "cache/Cache.h"
 
 #include "Game.h"
 #include "Offsets.h"
@@ -38,7 +38,7 @@ int __cdecl Script_GetTitleForQuestID(void *L) {
     if (questID <= 0)
         return 0;
 
-    const uint8_t *data = Cache::Peek(static_cast<uint32_t>(questID));
+    const uint8_t *data = ::Cache::Record(::Cache::KIND_QUEST, static_cast<uint32_t>(questID));
     if (data == nullptr)
         return 0; // not cached — caller should RequestLoadQuestByID
 

@@ -658,16 +658,27 @@ enum Offsets {
     //     or creature you can see). `__thiscall`; realmOut receives the realm
     //     string pointer (null for creatures).
     //   * player name cache -> FUN_0067D770, a `__thiscall` DBCache::GetRecord on
-    //     the cache object at VAR_PLAYER_NAME_CACHE. Exact call from
-    //     Script_GetPlayerInfoByGUID: `ECX = cache; (guidLo, guidHi, &scratch[2],
-    //     0, 0, 0)`, non-null return = the record; the trailing 0s keep it a pure
-    //     lookup (no name query / side effects). Same store/record that backs
+    //     the cache object at VAR_PLAYER_NAME_CACHE (DBCache<NameCache, uint64_t>):
+    //     `ECX = cache; (guidLo, guidHi, const WOWGUID *guid, callback, param,
+    //     bool unique)`, non-null return = the record. A null callback keeps it
+    //     a pure lookup; with one, a miss sends CMSG_NAME_QUERY (see
+    //     src/cache/Cache.cpp). Same store/record that backs
     //     GetPlayerInfoByGUID, so it covers cached players (group, chat, combat)
     //     whether or not they're in view. Record holds the name inline at +0x00
     //     and the realm inline at +0x34.
+    //
+    //     The cache throttles itself: built with 256 queries per minute, it
+    //     sends at most 128 per 30 s window and holds the rest in its own queue.
+    //     Its query is the opcode and the GUID, no requester GUID
+    //     (sendRequester = false).
     FUN_UNIT_NAME_FROM_OBJECT = 0x004FD0E0,
     VAR_PLAYER_NAME_CACHE = 0x00C5D938,
     FUN_PLAYER_NAME_CACHE_GET = 0x0067D770,
+    OPCODE_CMSG_NAME_QUERY = 0x50, // payload: uint64 guid
+    // Script_GetPlayerInfoByGUID — `int __cdecl(L)`. Reads the name cache with
+    // no callback (it asks the server only for an arena commentator), so an
+    // uncached player returns nothing.
+    FUN_SCRIPT_GET_PLAYER_INFO_BY_GUID = 0x00613F90,
     OFF_PLAYER_NAME_REC_NAME = 0x00,
     OFF_PLAYER_NAME_REC_REALM = 0x34,
 
@@ -1709,6 +1720,7 @@ enum Offsets {
     // `__thiscall(this, questID, *outBuf, callback, userData, char unused)`
     // → returns the data block (`entry + 0x18`) on cache hit, NULL on
     // miss (and queues a `CMSG_QUEST_QUERY` if `callback != nullptr`).
+    // Loading goes through src/cache/Cache.cpp.
     //
     // The single global instance lives at `VAR_QUEST_CACHE`; the
     // string `"questcache.wdb"` (its WDB filename) cross-references
