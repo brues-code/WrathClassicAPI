@@ -647,7 +647,7 @@ void Build() {
     Camera camera;
     if (ctx.player == nullptr || !ReadCamera(camera))
         return;
-    ctx.playerGuid = Object::PlayerGuid();
+    ctx.playerGuid = Unit::LocalPlayerGuid().value();
     ctx.moverGuid = Object::ReadGlobal<uint64_t>(Offsets::VAR_ACTIVE_MOVER_GUID);
     void *mover = Object::ByGuid(ctx.moverGuid, Offsets::OBJ_FLAGS_UNIT);
     ctx.mover.object = mover != nullptr ? mover : ctx.player;
@@ -731,7 +731,7 @@ bool Has(uint64_t guid, uint32_t mask) {
         return false;
     if ((FlagsOf(guid) & mask) == mask)
         return true;
-    return (mask & Friend) != 0 && guid == Object::PlayerGuid();
+    return (mask & Friend) != 0 && guid == Unit::LocalPlayerGuid().value();
 }
 
 uint64_t First(uint32_t type, int arc) {

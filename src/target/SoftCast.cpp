@@ -57,6 +57,7 @@
 #include "target/Priority.h"
 #include "target/Reason.h"
 #include "target/SoftUnit.h"
+#include "unit/Player.h"
 
 #include <cstdint>
 
@@ -95,7 +96,7 @@ uint64_t Default(int spellId, uint64_t unit) {
 }
 
 bool __cdecl CastSpell_h(void *caster, int spellId, void *item, uint64_t target, void *cast, int confirmed) {
-    if (cast == nullptr && caster != nullptr && Object::Guid(caster) == Object::PlayerGuid() &&
+    if (cast == nullptr && caster != nullptr && Object::Guid(caster) == Unit::LocalPlayerGuid().value() &&
         (target == 0 || target == Reason::Selection()))
         target = Default(spellId, target);
     return g_original(caster, spellId, item, target, cast, confirmed);
@@ -131,7 +132,7 @@ void OnSpellCastPacket(uint32_t msgId, void *msg) {
         return;
     const uint32_t hitLo = ReadU32(msg);
     const uint64_t hit = (static_cast<uint64_t>(ReadU32(msg)) << 32) | hitLo;
-    if (Overrun(msg) || caster == 0 || caster != Object::PlayerGuid() || hit == 0)
+    if (Overrun(msg) || caster == 0 || caster != Unit::LocalPlayerGuid().value() || hit == 0)
         return;
     uint8_t record[Offsets::SPELL_DBC_RECORD_SIZE];
     if (!Spell::Lookup::CopyRecord(spellId, record))

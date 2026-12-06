@@ -67,6 +67,7 @@
 #include "target/SoftTarget.h"
 #include "target/SoftUnit.h"
 #include "tick/FrameTick.h"
+#include "unit/Player.h"
 
 #include <cstdarg>
 
@@ -113,7 +114,7 @@ void FireTargetChanged() {
 // The player is busy with the target: attacking it, or an auto-repeat spell
 // (Auto Shot) running.
 bool Engaged() {
-    void *player = Object::ByGuid(Object::PlayerGuid(), Offsets::OBJ_FLAGS_UNIT);
+    void *player = Unit::LocalPlayer();
     return (player != nullptr && Object::Read<uint64_t>(player, Offsets::OFF_UNIT_MELEE_VICTIM) != 0) ||
            Object::ReadGlobal<int>(Offsets::VAR_AUTO_REPEATING_SPELL) != 0;
 }

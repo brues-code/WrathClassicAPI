@@ -50,6 +50,7 @@
 #include "target/SoftInteract.h"
 #include "target/SoftTarget.h"
 #include "tick/FrameTick.h"
+#include "unit/Player.h"
 #include "unit/TokenEvents.h"
 
 namespace Target::SoftUnit {
@@ -95,7 +96,7 @@ uint32_t LockedFlags(uint64_t target) {
 }
 
 bool PlayerAttacking() {
-    void *player = Object::ByGuid(Object::PlayerGuid(), Offsets::OBJ_FLAGS_UNIT);
+    void *player = Unit::LocalPlayer();
     return player != nullptr && Object::Read<uint64_t>(player, Offsets::OFF_UNIT_MELEE_VICTIM) != 0;
 }
 

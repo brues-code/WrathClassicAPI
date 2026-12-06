@@ -15,6 +15,7 @@
 
 #include "cvar/CVar.h"
 #include "object/Object.h"
+#include "unit/Player.h"
 #include "unit/Position.h"
 
 #include <cstdint>
@@ -31,7 +32,7 @@ inline bool Enabled(CVar::Handle enable) {
 // `guid`'s object (of `typeMask`) is within the range cvar of the player:
 // 3D, centre to centre.
 inline bool WithinRange(uint64_t guid, int typeMask, CVar::Handle range) {
-    void *player = Object::ByGuid(Object::PlayerGuid(), Offsets::OBJ_FLAGS_UNIT);
+    void *player = Unit::LocalPlayer();
     void *object = Object::ByGuid(guid, typeMask);
     float a[3], b[3];
     if (player == nullptr || object == nullptr || !Unit::Position::Read(player, a) ||

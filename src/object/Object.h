@@ -38,10 +38,6 @@ template <typename Fn> Fn Virtual(const void *object, uintptr_t slot) {
 // objects can be walked.
 inline bool InWorld() { return ReadGlobal<uint8_t>(Offsets::VAR_IN_WORLD) != 0; }
 
-inline uint64_t PlayerGuid() {
-    return reinterpret_cast<uint64_t(__cdecl *)()>(static_cast<uintptr_t>(Offsets::FUN_LOCAL_PLAYER_GUID))();
-}
-
 // The object `guid` names, if it is one of `typeMask` (OBJ_FLAGS_*), else null.
 inline void *ByGuid(uint64_t guid, int typeMask) {
     return guid != 0 ? Guid::ResolveObject(Guid::Split(guid), typeMask) : nullptr;

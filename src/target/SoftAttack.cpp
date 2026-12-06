@@ -44,6 +44,7 @@
 #include "object/Object.h"
 #include "target/Reason.h"
 #include "target/SoftUnit.h"
+#include "unit/Player.h"
 
 #include <cstdint>
 
@@ -58,7 +59,7 @@ Verify_t g_original = nullptr;
 
 int __fastcall Verify_h(void *unit, void *edx, uint64_t *target, int useGiven, int checkRange, bool autoTarget,
                         bool showErrors) {
-    if (unit == nullptr || target == nullptr || Object::Guid(unit) != Object::PlayerGuid())
+    if (unit == nullptr || target == nullptr || Object::Guid(unit) != Unit::LocalPlayerGuid().value())
         return g_original(unit, edx, target, useGiven, checkRange, autoTarget, showErrors);
     const uint64_t action = SoftUnit::GetAny(SoftUnit::Side::Enemy);
     const uint64_t victim = *target != 0 || useGiven != 0 ? *target : action;
