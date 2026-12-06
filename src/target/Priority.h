@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 namespace Target::Priority {
@@ -50,8 +51,41 @@ enum Flag : uint32_t {
 // rebuilt.
 bool Update();
 
+// Rebuilds the list unless it was built at this millisecond, and restarts
+// the TargetPriorityUpdateDelay wait (3.80.2's Tab does this before it picks).
+void Refresh();
+
 // Drops the list and rebuilds it on the next Update.
 void Invalidate();
+
+// The tab order: the candidates by tab score (the soft score plus the
+// casting term), best first. Valid until the next rebuild.
+size_t TabSize();
+uint64_t TabGuid(size_t rank);
+uint32_t TabFlags(size_t rank);
+
+// `guid`'s place in the tab order, or -1 when it is not a candidate.
+int TabRank(uint64_t guid);
+
+// Some candidate is a combat-locked enemy inside the camera cone (3.80.2's
+// "contextual relaxation" input), as of the last rebuild.
+bool LockedInCone();
+
+// TargetPriorityCombatLock, and its test (FUN_1405e3490) for the player and
+// the unit `guid`: false for anything that is not a unit.
+int CombatLockMode();
+bool CombatLockedWith(uint64_t guid);
+
+// TargetPriorityCombatLockContextualRelaxation.
+bool CombatLockRelaxation();
+
+// FUN_1405e36a0's PvP lock test for the unit `guid`: the player is in a PvP
+// context, TargetPriorityPvp is 2, and the unit is a PvP unit or flagged.
+bool PvpLockedWith(uint64_t guid);
+
+// The camera's yaw, the angle the candidate geometry measures from; false
+// without a camera.
+bool CameraYaw(float &yaw);
 
 // The candidate's flag word, or 0 when `guid` is not a candidate.
 uint32_t FlagsOf(uint64_t guid);

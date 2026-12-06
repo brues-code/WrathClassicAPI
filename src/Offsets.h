@@ -4301,6 +4301,31 @@ enum Offsets {
     // returns 1, or nil when there was none.
     FUN_SCRIPT_CLEAR_TARGET = 0x00525FC0,
 
+    // CGGameUI::HandleSpriteClick — `int __cdecl(const CSpriteClickEvent *)`:
+    // a mouse click on an object in the world, handed to OnSpriteLeftClick
+    // (0x005274F0) or OnSpriteRightClick (FUN_ON_SPRITE_RIGHT_CLICK), both of
+    // which can target it. The Interact Key calls OnSpriteRightClick itself.
+    FUN_GAMEUI_HANDLE_SPRITE_CLICK = 0x00527870,
+
+    // TargetNearestEnemy — `void __cdecl(BOOL reverse, UNIT_TARGET_TYPE
+    // type)`: the engine's tab search. Every TargetNearest* script runs it,
+    // and so does the melee attack with no target (0x0072C136). It refuses
+    // while lua_tainted is set (blocked-action feedback, no target).
+    FUN_TARGET_NEAREST_ENEMY = 0x00524FC0,
+    // UnitMatchesTargetType — the search's predicate, register-called: ECX
+    // the searcher, EDX the unit, EAX the type; returns int in EAX. Enemy:
+    // attackable, alive, not shown or lying dead. Friend: assistable, health
+    // above 0. The player types add the player test; party and raid ask the
+    // group; any other type matches.
+    FUN_UNIT_MATCHES_TARGET_TYPE = 0x00518E40,
+    UNIT_TARGET_ANY = 0,
+    UNIT_TARGET_ENEMY = 1,
+    UNIT_TARGET_ENEMY_PLAYER = 2,
+    UNIT_TARGET_FRIEND = 3,
+    UNIT_TARGET_FRIEND_PLAYER = 4,
+    UNIT_TARGET_PARTY_MEMBER = 5,
+    UNIT_TARGET_RAID_MEMBER = 6,
+
     // The target's circle, CGUnit_C::RenderTargetSelection —
     // `void __thiscall(unit)` (vtable +0x6C), drawn by
     // FUN_WORLDFRAME_RENDER_TRACKED for the target only.

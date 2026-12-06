@@ -40,6 +40,8 @@
 //      always for a unit riding the player's vehicle), InCone, CameraRay /
 //      FacingRay.
 //   3. Score: the bank's weighted terms, then the soft order, best first.
+//      The tab score adds the casting term (an enemy casting or
+//      channeling), and the tab order (Target::Tab) sorts by it.
 //
 // The tables are 3.80.2's bank 1 (its TargetPriorityValueBank default).
 // Where 3.3.5 has the input, it is 3.3.5's own: the model's box is the loaded
@@ -96,10 +98,11 @@ struct Bank {
     float rangeFar, rangeNear, angInner, angOuter, expA, expB, coneAng, interactRange;
     float fwd, distMix, distW, sideW, fromTargetW, melee, faceIn, faceOut, camIn, camOut;
     float cone, camRay, close, pvpPlayer, pvpNpc, combat, boss, critter, noLos, ownObject;
+    float casting;
 };
 constexpr Bank kBank = {51,  3,     20 * kDeg, 90 * kDeg, 1,   2,    18 * kDeg, 16,     200,  0.5f,
                         -10, -10,   -50,       200,       100, 400,  300,       500,    2000, 0,
-                        1500, 30000, 10000,    40000,     1000, -20000, -4000,  20000};
+                        1500, 30000, 10000,    40000,     1000, -20000, -4000,  20000, 4000};
 
 // The engine's registered values of its internal cvars: the rebuild delay
 // and the frustum pull-in.
@@ -120,14 +123,17 @@ struct Entry {
     float aCam;
     float cone;
     float score;
+    float tabScore;
     bool playerLos; // Visible came from the player's ray, not only the camera's
 };
 
 std::vector<Entry> g_entries;
 std::vector<const Entry *> g_softOrder;
+std::vector<const Entry *> g_tabOrder;
 uint32_t g_allFlags = 0;
 uint32_t g_lastBuild = 0;
 bool g_built = false;
+bool g_lockedInCone = false;
 
 CVar::Handle g_combatLock = nullptr;
 CVar::Handle g_relaxation = nullptr;
@@ -578,7 +584,18 @@ bool Geometry(const Camera &c, const Entry &mover, float facing, Entry &e) {
     return (e.flags & (InCone | CombatLock)) == (InCone | CombatLock);
 }
 
-// Step 3 (FUN_1405e5800), the soft score.
+// The tab score's casting test (3.80.2: unit +0x794 / +0x7cc): a cast or a
+// channel in progress, as UnitCastingInfo / UnitChannelInfo time it.
+bool Casting(const void *unit) {
+    const uint32_t now = Time::Clock::NowMs();
+    const auto running = [&](uintptr_t spell, uintptr_t end) {
+        return Read<uint32_t>(unit, spell) != 0 && static_cast<int32_t>(now - Read<uint32_t>(unit, end)) < 0;
+    };
+    return running(Offsets::OFF_UNIT_CASTING_SPELL_ID, Offsets::OFF_UNIT_CAST_END_MS) ||
+           running(Offsets::OFF_UNIT_CHANNEL_SPELL_ID, Offsets::OFF_UNIT_CHANNEL_END_MS);
+}
+
+// Step 3 (FUN_1405e5800), the soft and the tab score.
 void Score(const Camera &c, const Entry &mover, const float *targetPos, float combat, Entry &e) {
     const float toCam[3] = {e.pos[0] - c.pos[0], e.pos[1] - c.pos[1], e.pos[2] - c.pos[2]};
     const float camLen = std::sqrt(Dot3(toCam, toCam));
@@ -628,6 +645,9 @@ void Score(const Camera &c, const Entry &mover, const float *targetPos, float co
         s += kBank.ownObject;
     s += kBank.cone * e.cone;
     e.score = s;
+    e.tabScore = s;
+    if ((e.flags & (Unit | Enemy)) == (Unit | Enemy) && Casting(e.object))
+        e.tabScore += kBank.casting;
 }
 
 int __cdecl Gather(uint64_t guid, void *arg) {
@@ -641,7 +661,9 @@ int __cdecl Gather(uint64_t guid, void *arg) {
 void Build() {
     g_entries.clear();
     g_softOrder.clear();
+    g_tabOrder.clear();
     g_allFlags = 0;
+    g_lockedInCone = false;
     Context ctx{};
     ctx.player = Unit::LocalPlayer();
     Camera camera;
@@ -666,6 +688,7 @@ void Build() {
     bool lockedInCone = false;
     for (Entry &e : g_entries)
         lockedInCone |= Geometry(camera, ctx.mover, facing, e);
+    g_lockedInCone = lockedInCone;
 
     float targetPos[3];
     void *target = Object::ByGuid(Object::ReadGlobal<uint64_t>(Offsets::VAR_TARGET_GUID), Offsets::OBJ_FLAGS_OBJECT);
@@ -675,9 +698,18 @@ void Build() {
         Score(camera, ctx.mover, haveTarget ? targetPos : nullptr, combat, e);
         g_allFlags |= e.flags;
         g_softOrder.push_back(&e);
+        g_tabOrder.push_back(&e);
     }
     std::stable_sort(g_softOrder.begin(), g_softOrder.end(),
                      [](const Entry *a, const Entry *b) { return a->score > b->score; });
+    std::stable_sort(g_tabOrder.begin(), g_tabOrder.end(),
+                     [](const Entry *a, const Entry *b) { return a->tabScore > b->tabScore; });
+}
+
+void Rebuild(uint32_t now) {
+    g_built = true;
+    g_lastBuild = now;
+    Build();
 }
 
 const Entry *Find(uint64_t guid) {
@@ -708,17 +740,69 @@ bool Update() {
     const uint32_t now = Time::Clock::NowMs();
     if (g_built && now - g_lastBuild < kUpdateDelayMs)
         return false;
-    g_built = true;
-    g_lastBuild = now;
-    Build();
+    Rebuild(now);
     return true;
+}
+
+void Refresh() {
+    if (!Object::InWorld() || g_pvp == nullptr) {
+        Invalidate();
+        return;
+    }
+    const uint32_t now = Time::Clock::NowMs();
+    if (!g_built || g_lastBuild != now)
+        Rebuild(now);
 }
 
 void Invalidate() {
     g_entries.clear();
     g_softOrder.clear();
+    g_tabOrder.clear();
     g_allFlags = 0;
+    g_lockedInCone = false;
     g_built = false;
+}
+
+size_t TabSize() { return g_tabOrder.size(); }
+
+uint64_t TabGuid(size_t rank) { return g_tabOrder[rank]->guid; }
+
+uint32_t TabFlags(size_t rank) { return g_tabOrder[rank]->flags; }
+
+int TabRank(uint64_t guid) {
+    if (guid == 0)
+        return -1;
+    for (size_t i = 0; i < g_tabOrder.size(); ++i)
+        if (g_tabOrder[i]->guid == guid)
+            return static_cast<int>(i);
+    return -1;
+}
+
+bool LockedInCone() { return g_lockedInCone; }
+
+int CombatLockMode() { return CVar::Int(g_combatLock); }
+
+bool CombatLockedWith(uint64_t guid) {
+    void *player = Unit::LocalPlayer();
+    void *unit = Object::ByGuid(guid, Offsets::OBJ_FLAGS_UNIT);
+    return player != nullptr && unit != nullptr && CombatLocked(player, unit);
+}
+
+bool CombatLockRelaxation() { return CVar::Int(g_relaxation) != 0; }
+
+bool PvpLockedWith(uint64_t guid) {
+    void *player = Unit::LocalPlayer();
+    void *unit = Object::ByGuid(guid, Offsets::OBJ_FLAGS_UNIT);
+    return player != nullptr && unit != nullptr && PvpContext(player) && CVar::Int(g_pvp) == 2 &&
+           (PvpUnit(player, unit) || (PvpFlags(unit) & Offsets::UNIT_PVP_FLAG_PVP) != 0);
+}
+
+bool CameraYaw(float &yaw) {
+    Camera camera;
+    if (!ReadCamera(camera))
+        return false;
+    yaw = camera.yaw;
+    return true;
 }
 
 uint32_t FlagsOf(uint64_t guid) {

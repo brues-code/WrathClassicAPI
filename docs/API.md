@@ -3298,6 +3298,47 @@ the same way. It never replaces a locked target.
 /dump UnitExists("target"), UnitName("anyenemy")
 ```
 
+### Tab targeting (`TargetNearestUseNew`)
+
+When `TargetNearestUseNew` is `1`, Tab and the other `TargetNearest…`
+functions pick from the soft-target candidates, in the same order. An
+enemy that casts or channels a spell counts for more.
+
+- With a soft enemy, an enemy search targets the soft enemy first. With a
+  soft friend, a friend search targets the soft friend first.
+- When your target is loose and the search accepts it, Tab locks it. The
+  target does not change.
+- Otherwise, each Tab goes to the best candidate that the cycle has not
+  visited yet. Shift-Tab (`reverse`) goes back through the visited
+  targets.
+- A candidate must be on the screen, in line of sight, in range, and not
+  far behind you. Critters are never picked.
+- When your target is an enemy in combat with you, Tab picks only enemies
+  in combat with you. When none of them is in front of the camera, or none
+  is available, other enemies can be picked.
+- The cycle starts again from the best candidate after 3 seconds, a 20°
+  camera turn or 15 yards of movement. The visited targets are forgotten
+  after 6 seconds, an 80° turn or 100 yards, and when your target is
+  cleared.
+- After you click a unit, Tab continues from that unit.
+- When no candidate is available, your target does not change.
+
+An attack with no target, for example `AttackTarget()`, uses the same
+search.
+
+| cvar | default | values |
+|---|---|---|
+| `TargetNearestUseNew` | `0` | `1`: Tab picks from the candidates. `0`: Tab cycles through the nearest units. |
+| `TargetPriorityAllowAnyOnScreen` | `0` | `1`: when your target is not the best candidate, Tab can leave the combat lock. `2`: the same, and when nothing else is available, Tab can pick units out of range or behind you. `0`: off. |
+| `TargetPriorityContinueFromManualTarget` | `1` | `1`: after a click, Tab continues from the clicked unit. `0`: Tab starts from the best candidate. |
+| `TargetPriorityAutoTargetIgnoreWindow` | `500` | Milliseconds. A target that the game set less than this time ago is not where the cycle continues from. |
+| `TargetPriorityPvpLock` | `0` | `1`: with `TargetPriorityPvp` `2`, in a duel, in free-for-all PvP or on a battleground, Tab from a PvP target picks only PvP units. `0`: off. |
+
+```
+/console TargetNearestUseNew 1
+/dump UnitName("target"), IsTargetLoose()
+```
+
 ### Soft-target visuals
 
 The soft targets show in the world while the interface shows. Each side

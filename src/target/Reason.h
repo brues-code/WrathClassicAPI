@@ -28,7 +28,9 @@ enum Why : int {
     Force = 4,       // SoftTargetForce: hidden from `target`, no PLAYER_TARGET_CHANGED
     InteractKey = 5, // InteractUnit on a soft / any token
     AutoSpell = 6,   // TargetAutoEnemy / TargetAutoFriend: your spell landed on the soft unit
-    Chosen = 8,      // every other select: a click, TargetUnit, Tab, assist, ...
+    Chosen = 8,      // every other select: TargetUnit, assist, the engine's own Tab, ...
+    Click = 9,       // a mouse click on the object in the world
+    Tab = 10,        // Tab on the scored list (TargetNearestUseNew)
 };
 
 // The current target, or 0.
@@ -53,6 +55,10 @@ bool IsSoftTarget(uint64_t guid);
 // Auto with TargetAutoLock) is stored as Locked, and setting the same target
 // again only raises its reason.
 void Set(uint64_t guid, Why why);
+
+// Changes the current target's reason in place: no select, no event
+// (3.80.2's Tab over a loose target that already fits).
+void Promote(Why why);
 
 // For its lifetime, the next select is for `why` (by Set()'s rules) instead
 // of Chosen: for an engine function that selects on its own, such as the

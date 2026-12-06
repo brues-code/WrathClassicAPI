@@ -32,11 +32,13 @@
 //     unit lands on it, and a running melee attack moves to it.
 //
 // The reason follows the engine's two target calls. CGGameUI::Target takes
-// the reason Set() or SelectFor handed it, Attack inside the melee attack's
-// target check (Target::SoftAttack), and Chosen from anywhere else;
-// CGGameUI::ClearTarget, which every clear goes through, drops it. Their
-// PLAYER_TARGET_CHANGED is dropped while a Force target appears, moves or
-// goes.
+// the reason Set() or SelectFor handed it, Click inside a mouse click on an
+// object in the world, Attack inside the melee attack's target check
+// (Target::SoftAttack), and Chosen from anywhere else; CGGameUI::ClearTarget,
+// which every clear goes through, drops it. Their PLAYER_TARGET_CHANGED is
+// dropped while a Force target appears, moves or goes. Each new target, and
+// each clear, is also handed to Target::Tab, which keeps its cycle state
+// from them.
 //
 // The soft-target driver (Target::SoftUnit) runs the per-frame steps in
 // 3.80.2's order (FUN_1405dd710 around its soft driver):
@@ -66,6 +68,7 @@
 #include "target/SoftInteract.h"
 #include "target/SoftTarget.h"
 #include "target/SoftUnit.h"
+#include "target/Tab.h"
 #include "tick/FrameTick.h"
 #include "unit/Player.h"
 
@@ -194,6 +197,7 @@ void __cdecl Target_h(uint64_t guid) {
     }
     if (IsLooseWhy(why))
         Highlight(Offsets::FUN_CGOBJECT_HIDE_HIGHLIGHT, guid);
+    Tab::OnSet(target, guid, why);
 }
 
 const Game::HookAutoRegister _targetHook{Offsets::FUN_GAMEUI_TARGET, reinterpret_cast<void *>(&Target_h),
@@ -213,12 +217,27 @@ void __cdecl ClearTarget_h(uint64_t guid, int send) {
         return;
     g_guid = 0;
     g_reason = None;
+    Tab::OnClear();
     if (g_clearWhy != Force)
         g_reforce = true;
 }
 
 const Game::HookAutoRegister _clearHook{Offsets::FUN_GAMEUI_CLEAR_TARGET, reinterpret_cast<void *>(&ClearTarget_h),
                                         reinterpret_cast<void **>(&g_clearOriginal)};
+
+// A mouse click on an object in the world selects it for Click. The
+// Interact Key's own OnSpriteRightClick call does not come through here.
+using SpriteClick_t = int(__cdecl *)(const void *event);
+SpriteClick_t g_spriteClickOriginal = nullptr;
+
+int __cdecl SpriteClick_h(const void *event) {
+    const SelectFor click{Click};
+    return g_spriteClickOriginal(event);
+}
+
+const Game::HookAutoRegister _spriteClickHook{Offsets::FUN_GAMEUI_HANDLE_SPRITE_CLICK,
+                                              reinterpret_cast<void *>(&SpriteClick_h),
+                                              reinterpret_cast<void **>(&g_spriteClickOriginal)};
 
 // FrameScript_SignalEvent is only va_start around vFrameScript_SignalEvent,
 // so the hook does the same, minus PLAYER_TARGET_CHANGED while quiet.
@@ -390,6 +409,16 @@ Attacking::~Attacking() {
 void Set(uint64_t guid, Why why) {
     const SelectFor pending{why};
     reinterpret_cast<Target_t>(Offsets::FUN_GAMEUI_TARGET)(guid);
+}
+
+void Promote(Why why) {
+    const uint64_t selection = Selection();
+    if (selection == 0)
+        return;
+    g_guid = selection;
+    g_reason = why;
+    if (!IsLooseWhy(why) && SoftTarget::HighlightsAllowed())
+        Highlight(Offsets::FUN_CGOBJECT_SHOW_HIGHLIGHT, selection);
 }
 
 } // namespace Target::Reason
