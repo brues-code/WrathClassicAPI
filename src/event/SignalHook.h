@@ -13,13 +13,19 @@
 
 #pragma once
 
-// Observers of the engine's own events. Every event the engine fires reaches
-// FUN_VFIRE_EVENT, whichever way it was raised (see the event-ID block in
-// Offsets.h), so one detour there sees them all. An observer runs before the
-// event's script handlers, once per fire; it takes no payload.
+// The engine's own events, seen and reshaped where they fire. Every event
+// the engine fires reaches FUN_VFIRE_EVENT, whichever way it was raised (see
+// the event-ID block in Offsets.h), so this module owns the one detour there.
+//   - An observer runs before the event's script handlers, once per fire; it
+//     takes no payload.
+//   - A payload gives the event the arguments it fires with instead of the
+//     engine's, after the observers ran. One per event.
 //
 // Declare a file-scope
 //   static const Event::SignalHook::AutoObserve _o{Offsets::EVENT_X, &OnX};
+//   static const Event::SignalHook::AutoPayload _p{Offsets::EVENT_X, &PayloadX};
+
+#include <cstdarg>
 
 namespace Event::SignalHook {
 
@@ -28,6 +34,17 @@ struct AutoObserve {
     int eventID;
     void (*fn)();
     AutoObserve *next;
+};
+
+// `fn` sets `*format` (FUN_VFIRE_EVENT's tokens) and `*args`, the values in
+// that order as the engine's va_list reads them: on x86 a pointer to them.
+// They must outlive the fire.
+struct AutoPayload {
+    using Fn = void (*)(const char **format, va_list *args);
+    AutoPayload(int eventID, Fn fn);
+    int eventID;
+    Fn fn;
+    AutoPayload *next;
 };
 
 } // namespace Event::SignalHook

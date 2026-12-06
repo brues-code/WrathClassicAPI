@@ -29,6 +29,7 @@ namespace {
 // Chained at static-init time, before DllMain; zero-initialized ahead of any
 // dynamic init, so the head is valid when observers link in.
 AutoObserve *g_observers = nullptr;
+AutoPayload *g_payloads = nullptr;
 
 using vFireEvent_t = void(__cdecl *)(int eventID, const char *format, va_list args);
 vFireEvent_t g_orig = nullptr;
@@ -37,6 +38,9 @@ void __cdecl Hook(int eventID, const char *format, va_list args) {
     for (const AutoObserve *o = g_observers; o != nullptr; o = o->next)
         if (o->eventID == eventID)
             o->fn();
+    for (const AutoPayload *p = g_payloads; p != nullptr; p = p->next)
+        if (p->eventID == eventID)
+            p->fn(&format, &args);
     g_orig(eventID, format, args);
 }
 
@@ -47,6 +51,10 @@ const Game::HookAutoRegister _hook{Offsets::FUN_VFIRE_EVENT, reinterpret_cast<vo
 
 AutoObserve::AutoObserve(int id, void (*f)()) : eventID(id), fn(f), next(g_observers) {
     g_observers = this;
+}
+
+AutoPayload::AutoPayload(int id, Fn f) : eventID(id), fn(f), next(g_payloads) {
+    g_payloads = this;
 }
 
 } // namespace Event::SignalHook

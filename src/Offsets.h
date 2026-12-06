@@ -132,7 +132,10 @@ enum Offsets {
     //     slots stay empty. Fired from the unit field watchers
     //     (FUN_0060C240), the group-member stats dispatcher (FUN_006CF740)
     //     and FUN_00740570, all through FUN_SCRIPT_SEND_UNIT_SIGNAL.
+    //   - PLAYER_LOGIN / PLAYER_ENTERING_WORLD: CGGameUI::EnterWorld, directly.
     EVENT_PARTY_MEMBERS_CHANGED = 0xB5,
+    EVENT_PLAYER_LOGIN = 0xFD,
+    EVENT_PLAYER_ENTERING_WORLD = 0xFF,
     EVENT_RAID_ROSTER_UPDATE = 0x1B3,
     EVENT_UNIT_MANA = 0x13,
     EVENT_UNIT_MAXMANA = 0x1B,
