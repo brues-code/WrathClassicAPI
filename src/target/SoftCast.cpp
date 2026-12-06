@@ -28,7 +28,11 @@
 //   - a harmful spell takes the unit when it is an enemy candidate, else
 //     `anyenemy`; a helpful one the unit when it is a friend candidate
 //     (the player too), else `anyfriend` — before autoSelfCast, so a soft
-//     friend gets a buff that would have gone to the player;
+//     friend gets a buff that would have gone to the player. A dead unit is
+//     never a friend candidate, so for a helpful spell that may be cast at
+//     the dead (Raise Ally) a dead unit is kept too, where 3.80.2's helpful
+//     branch keeps only a candidate. The resurrection spells are of neither
+//     side and keep it anyway;
 //   - with no unit for the side, or a spell of neither side, the unit given,
 //     or with none AnyTarget.
 // The engine checks the range and binds the unit as for any unit given: a
@@ -80,6 +84,16 @@ CastSpell_t g_original = nullptr;
 CVar::Handle g_autoEnemy = nullptr;
 CVar::Handle g_autoFriend = nullptr;
 
+// A dead unit, for a spell that may be cast at the dead.
+bool TakesDead(const uint8_t *record, uint64_t unit) {
+    if ((Object::Read<uint32_t>(record, Offsets::OFF_SPELL_ATTRIBUTES_EX2) &
+         Offsets::SPELL_ATTR_EX2_ALLOW_DEAD_TARGET) == 0)
+        return false;
+    void *object = Object::ByGuid(unit, Offsets::OBJ_FLAGS_UNIT);
+    const uint8_t *fields = object != nullptr ? Object::UnitFields(object) : nullptr;
+    return fields != nullptr && Object::Read<int32_t>(fields, Offsets::OFF_UNIT_FIELD_HEALTH) <= 0;
+}
+
 // 3.80.2's default spell target for `unit`, which is 0 or the target.
 uint64_t Default(int spellId, uint64_t unit) {
     uint8_t record[Offsets::SPELL_DBC_RECORD_SIZE];
@@ -92,7 +106,9 @@ uint64_t Default(int spellId, uint64_t unit) {
         side = unit != 0 && Priority::Has(unit, Priority::Enemy) ? unit : SoftUnit::GetAny(SoftUnit::Side::Enemy);
         break;
     case Spell::Classify::Helpful:
-        side = unit != 0 && Priority::Has(unit, Priority::Friend) ? unit : SoftUnit::GetAny(SoftUnit::Side::Friend);
+        side = unit != 0 && (Priority::Has(unit, Priority::Friend) || TakesDead(record, unit))
+                   ? unit
+                   : SoftUnit::GetAny(SoftUnit::Side::Friend);
         break;
     default:
         break;

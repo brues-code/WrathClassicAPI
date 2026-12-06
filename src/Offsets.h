@@ -1563,6 +1563,9 @@ enum Offsets {
     OFF_SPELL_CASTING_TIME_INDEX       = 0x70,
     OFF_SPELL_POWER_TYPE               = 0xA4,
     SPELL_ATTR_EX2_HEALTH_FUNNEL       = 0x800,
+    // SPELL_ATTR2_ALLOW_DEAD_TARGET: the spell may be cast at a dead unit
+    // (Raise Ally, 61999, in a live 3.3.5.12340 Spell.dbc).
+    SPELL_ATTR_EX2_ALLOW_DEAD_TARGET   = 0x1,
     // PowerCostPercentage (cost as a % of the caster's base mana) — the field
     // that makes most WotLK caster spells' flat ManaCost 0. Surfaced by
     // C_Spell.GetSpellPowerCost as `costPercent`.

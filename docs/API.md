@@ -3287,7 +3287,9 @@ the spell goes to a soft unit. This applies to action buttons, macros,
   accepts. Otherwise it goes to `"anyenemy"`.
 - A helpful spell goes to your target when it is a friendly unit that soft
   friend accepts, or yourself. Otherwise it goes to `"anyfriend"`. The soft
-  friend comes before `autoSelfCast`.
+  friend comes before `autoSelfCast`. A helpful spell that can be cast on
+  the dead, for example Raise Ally, also goes to your target when it is
+  dead.
 - When that side has no unit, or the spell is neither harmful nor
   helpful, the spell goes to your target. With no target, it goes to
   `"anytarget"`.
