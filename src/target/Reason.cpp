@@ -320,12 +320,40 @@ int __cdecl Script_IsTargetLoose(void *L) {
     return 1;
 }
 
+// TargetToggle, as 3.80.2's (FUN_140dee230): a loose target becomes chosen
+// (locked), a chosen one is cleared. Then, with no target or a loose one,
+// the soft enemy, else the soft friend, else (with no target) the soft
+// interact object becomes the chosen target. The soft units are the last
+// frame's, as 3.80.2's clear leaves them.
+int __cdecl Script_TargetToggle(void *) {
+    if (Object::ReadGlobal<const char *>(Offsets::VAR_LUA_TAINTED) != nullptr) {
+        using BlockedFeedback_t = void(__cdecl *)(void *object, int type);
+        reinterpret_cast<BlockedFeedback_t>(Offsets::FUN_SHOW_BLOCKED_ACTION_FEEDBACK)(nullptr, 0);
+        return 0;
+    }
+    const uint64_t target = Selection();
+    if (target != 0)
+        Set(IsLoose() ? target : 0, Chosen);
+    const uint64_t now = Selection();
+    if (now != 0 && !IsLoose())
+        return 0;
+    uint64_t pick = SoftUnit::Get(SoftUnit::Side::Enemy);
+    if (pick == 0)
+        pick = SoftUnit::Get(SoftUnit::Side::Friend);
+    if (pick == 0 && now == 0)
+        pick = SoftInteract::Get();
+    if (pick != 0)
+        Set(pick, Chosen);
+    return 0;
+}
+
 void Register() {
     g_autoLock = CVar::Register("TargetAutoLock", "Lock targets auto-set by the game", "1");
     g_force = CVar::Register("SoftTargetForce", "Auto-set target to match soft target. 1 = for enemies, 2 = for friends",
                              "1");
     g_targetChanged = Event::Custom::Lookup("PLAYER_TARGET_CHANGED");
     Game::Lua::RegisterGlobalFunction("IsTargetLoose", &Script_IsTargetLoose);
+    Game::Lua::RegisterGlobalFunction("TargetToggle", &Script_TargetToggle);
 }
 
 const Game::ModuleAutoRegister _autoreg{&Register};

@@ -3254,6 +3254,23 @@ is locked, or when you have no target.
 /dump IsTargetLoose(), UnitExists("target"), UnitName("softenemy")
 ```
 
+#### `TargetToggle()`
+
+Changes your target between loose and locked:
+
+- A loose target becomes locked. The target does not change.
+- A locked target is cleared.
+- Then, when you have no target or a loose one, the soft enemy becomes
+  your locked target. With no soft enemy, the soft friend does. With
+  neither and no target, the soft interact object does.
+
+When the soft enemy was your locked target, it becomes your target again
+after the clear.
+
+```
+/run TargetToggle()
+```
+
 ### Spells and attacks
 
 **Spells.** When you cast a spell with no unit given, or at your target,
