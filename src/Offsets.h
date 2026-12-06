@@ -117,6 +117,16 @@ enum Offsets {
     // or literals. Calling with `eventID < 0` is a no-op (the engine
     // bounds-checks against the event list count).
     FUN_VFIRE_EVENT = 0x0081AC90,
+    // FrameScript_SignalEvent — `void __cdecl(uint index, lua_State *L, int
+    // argCount)`: runs every listener's OnEvent with the top argCount values
+    // (event name, arg1, …), which it leaves on the stack. FUN_VFIRE_EVENT is
+    // its varargs front: with a listener, ++lua_taintexpected and, unless
+    // lua_taintedclosure, lua_tainted = null; push the name and the values;
+    // this; pop them; give lua_tainted back (same condition); then
+    // --lua_taintexpected, not below 0. VAR_LUA_TAINTED is lua_tainted.
+    FUN_FRAMESCRIPT_SIGNAL_EVENT = 0x0081AA00,
+    VAR_LUA_TAINT_EXPECTED = 0x00D413A0,
+    VAR_LUA_TAINTED_CLOSURE = 0x00D413A4,
 
     // Engine event IDs (slots in the event-name array at 0x00C24EB0, filled
     // by FUN_00608880), for Event::SignalHook observers. Every fire of these
@@ -660,6 +670,11 @@ enum Offsets {
     FUN_PLAYER_NAME_CACHE_GET = 0x0067D770,
     OFF_PLAYER_NAME_REC_NAME = 0x00,
     OFF_PLAYER_NAME_REC_REALM = 0x34,
+
+    // CGObject::m_obj — the object's own updatefields (CGObjectData), whose
+    // first field is the object's GUID (OBJECT_FIELD_GUID).
+    OFF_OBJECT_DATA = 0x08,
+    OFF_OBJECT_DATA_GUID = 0x00,
 
     // CGUnit descriptor (updatefields buffer) pointer offset.
     // Verified inside the engine's own `Script_UnitClassBase`
@@ -1377,6 +1392,14 @@ enum Offsets {
     // of these is set — a stale slot waiting for cleanup has bits 0..2
     // all clear. Engine check: `*(byte *)(entry + 0xC) & 7 != 0`.
     AURA_FLAG_EFF_INDEX_MASK           = 0x07,
+
+    // CGUnit_C::OnAuraUpdate — `void __thiscall(unit, CDataStore *msg, bool
+    // updateAll)`, ret 8: SMSG_AURA_UPDATE / SMSG_AURA_UPDATE_ALL for a unit
+    // (Packet_AuraUpdate 0x007300A0 is its one caller), the only writer of the
+    // aura entries: every slot the packet names is unpacked in place (all
+    // cleared first for updateAll), then the engine's added / removed / dose /
+    // refresh handling runs. Aura::Instance reads the result after it.
+    FUN_CGUNIT_ON_AURA_UPDATE          = 0x0072F5D0,
 
     // `IsAuraStealable` — `__cdecl(targetUnit, auraEntry, spellRecord)`
     // -> bool. The engine's own predicate for whether a helpful aura

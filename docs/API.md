@@ -266,6 +266,8 @@ Conventions:
   - [`C_UnitAuras.GetPlayerAuraBySpellID(spellID)`](#c_unitaurasgetplayeraurabyspellidspellid)
   - [`C_UnitAuras.GetUnitAuras(unit, filter[, maxCount[, sortRule[, sortDirection]]])`](#c_unitaurasgetunitaurasunit-filter-maxcount-sortrule-sortdirection)
   - [`C_UnitAuras.GetAuraDispelTypeColor(type)`](#c_unitaurasgetauradispeltypecolortype)
+  - [Aura instance IDs](#aura-instance-ids)
+  - [`UNIT_AURA_DELTA`](#unit_aura_delta)
   - [`AuraData` table shape](#auradata-table-shape)
 - [XML Templates](#xml-templates)
   - [`mixin="Name, ..."`](#mixinname-)
@@ -4740,6 +4742,7 @@ Fields populated with real data:
 | `isStealable` | boolean | True when you can Spellsteal this aura off `unit` right now. Always `false` if you have no Spellsteal, and for debuffs, your own auras, and auras on units you can't attack. |
 | `isRaid` | boolean | True when the aura passes the `RAID` [filter](#filters): a buff you can cast on others, or a debuff you can dispel. |
 | `canActivePlayerDispel` | boolean | True for a debuff you can dispel. |
+| `auraInstanceID` | number | The aura's [instance ID](#aura-instance-ids). |
 
 Fields with fixed values:
 
@@ -4755,7 +4758,70 @@ Fields with fixed values:
 | `canApplyAura` | `false` |
 | `isTankRoleAura`, `isHealerRoleAura`, `isDPSRoleAura` | `false` |
 
-`auraInstanceID` is `nil`: auras have no instance IDs.
+### Aura instance IDs
+
+Every aura on a unit has an instance ID: a number that names that one
+application of the aura. The ID stays the same while the aura is on the unit,
+also when its stacks or duration change. An aura that is removed and applied
+again gets a new ID. IDs are never used twice.
+
+| Function | Description |
+|---|---|
+| `C_UnitAuras.GetAuraDataByAuraInstanceID(unit, auraInstanceID)` | Returns the [`AuraData`](#auradata-table-shape) of the aura, or `nil` when the unit has no aura with that ID. |
+| `C_UnitAuras.GetUnitAuraInstanceIDs(unit, filter[, maxCount[, sortRule[, sortDirection]]])` | Returns a table of the instance IDs of the auras that `GetUnitAuras` returns, in the same order. |
+| `C_UnitAuras.IsAuraFilteredOutByInstanceID(unit, auraInstanceID, filter)` | Returns `true` when the aura does not pass the [filter](#filters), or when the unit has no aura with that ID. |
+
+A missing or wrong argument raises a usage error.
+
+### `UNIT_AURA_DELTA`
+
+`UNIT_AURA_DELTA(unitTarget, updateInfo)` tells you which auras changed on a
+unit, so you can update only those. It fires at most once per frame for each
+unit whose auras changed, after the frame's `OnUpdate` scripts. It fires for
+every unit token that names the unit, the same tokens `UNIT_AURA` uses. The
+stock `UNIT_AURA` event does not change.
+
+`updateInfo` is a table:
+
+| Field | Type | Description |
+|---|---|---|
+| `isFullUpdate` | boolean | `true` when you must read all the unit's auras again. Then the other fields are `nil`. |
+| `addedAuras` | table\|nil | The [`AuraData`](#auradata-table-shape) of each aura added to the unit. |
+| `updatedAuraInstanceIDs` | table\|nil | The instance IDs of the auras whose stacks, duration or other values changed. |
+| `removedAuraInstanceIDs` | table\|nil | The instance IDs of the auras removed from the unit. |
+
+A list is `nil` when it would be empty. A unit that comes into view gets an
+update with `isFullUpdate` set. All the tokens of one unit get the same
+`updateInfo` table in one frame.
+
+```lua
+local buffs = {}
+
+local f = CreateFrame("Frame")
+f:RegisterUnitEvent("UNIT_AURA_DELTA", "player")
+f:SetScript("OnEvent", function(_, _, unit, info)
+    if info.isFullUpdate then
+        wipe(buffs)
+        for _, aura in ipairs(C_UnitAuras.GetUnitAuras(unit, "HELPFUL")) do
+            buffs[aura.auraInstanceID] = aura
+        end
+        return
+    end
+    for _, aura in ipairs(info.addedAuras or {}) do
+        if not C_UnitAuras.IsAuraFilteredOutByInstanceID(unit, aura.auraInstanceID, "HELPFUL") then
+            buffs[aura.auraInstanceID] = aura
+        end
+    end
+    for _, id in ipairs(info.updatedAuraInstanceIDs or {}) do
+        if buffs[id] then
+            buffs[id] = C_UnitAuras.GetAuraDataByAuraInstanceID(unit, id)
+        end
+    end
+    for _, id in ipairs(info.removedAuraInstanceIDs or {}) do
+        buffs[id] = nil
+    end
+end)
+```
 
 ---
 

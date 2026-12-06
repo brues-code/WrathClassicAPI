@@ -99,6 +99,53 @@ void Fire(int eventID, const char *format, ...) {
     va_end(ap);
 }
 
+namespace {
+
+// The FrameScript_EventObject for `eventID`, or null.
+uint8_t *EventObject(int eventID) {
+    if (eventID < 0 || eventID >= CurrentCount())
+        return nullptr;
+    auto **arrayBase = *reinterpret_cast<uint8_t ***>(Offsets::VAR_EVENT_LIST_PTR);
+    return arrayBase != nullptr ? arrayBase[eventID] : nullptr;
+}
+
+template <typename T> T &Global(uintptr_t address) { return *reinterpret_cast<T *>(address); }
+
+} // namespace
+
+bool HasListeners(int eventID) {
+    const uint8_t *event = EventObject(eventID);
+    if (event == nullptr)
+        return false;
+    const uintptr_t head = *reinterpret_cast<const uintptr_t *>(event + Offsets::OFF_EVENT_LISTENERS_HEAD);
+    return head != 0 && (head & 1) == 0;
+}
+
+void FireStack(int eventID, void *L, int nargs) {
+    if (!HasListeners(eventID)) {
+        Game::Lua::SetTop(L, -nargs - 1);
+        return;
+    }
+    const uint8_t *event = EventObject(eventID);
+    // vFireEvent's taint steps around the dispatch.
+    auto &tainted = Global<const char *>(Offsets::VAR_LUA_TAINTED);
+    auto &expected = Global<int>(Offsets::VAR_LUA_TAINT_EXPECTED);
+    const auto &closure = Global<int>(Offsets::VAR_LUA_TAINTED_CLOSURE);
+    const char *const savedTaint = tainted;
+    if (++expected != 0 && closure == 0)
+        tainted = nullptr;
+    Game::Lua::PushString(L, *reinterpret_cast<const char *const *>(event + Offsets::OFF_EVENT_ENTRY_NAME_IN_ENTRY));
+    Game::Lua::Insert(L, -nargs - 1);
+    using SignalEvent_t = void(__cdecl *)(uint32_t index, void *L, int argCount);
+    reinterpret_cast<SignalEvent_t>(Offsets::FUN_FRAMESCRIPT_SIGNAL_EVENT)(static_cast<uint32_t>(eventID), L,
+                                                                         nargs + 1);
+    Game::Lua::SetTop(L, -nargs - 2);
+    if (expected != 0 && closure == 0)
+        tainted = savedTaint;
+    if (--expected <= 0)
+        expected = 0;
+}
+
 void RegisterReservedEvents() {
     const int existing = CurrentCount();
     if (existing <= 0)

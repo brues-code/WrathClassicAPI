@@ -24,6 +24,7 @@
 // A missing or mistyped argument raises 3.80's usage error.
 
 #include "Data.h"
+#include "Instance.h"
 
 #include "Game.h"
 #include "Offsets.h"
@@ -224,6 +225,61 @@ int __cdecl Script_GetUnitAuras(void *L) {
     return 1;
 }
 
+uint32_t ArgID(void *L, int idx) {
+    const double id = Game::Lua::ToNumber(L, idx);
+    return id > 0.0 ? static_cast<uint32_t>(id) : 0;
+}
+
+// `C_UnitAuras.GetAuraDataByAuraInstanceID(unit, auraInstanceID)` -> AuraData | nil
+int __cdecl Script_GetAuraDataByAuraInstanceID(void *L) {
+    if (!Game::Lua::IsString(L, 1) || !Game::Lua::IsNumber(L, 2))
+        return Game::Lua::ArgError(L, 1,
+            "Usage: local aura = C_UnitAuras.GetAuraDataByAuraInstanceID(unit, auraInstanceID)");
+    const uint8_t *unit = ResolveUnit(Game::Lua::ToString(L, 1));
+    const int slot = Instance::SlotForID(unit, ArgID(L, 2));
+    if (slot < 0) {
+        Game::Lua::PushNil(L);
+        return 1;
+    }
+    Data::Push(L, unit, slot);
+    return 1;
+}
+
+// `C_UnitAuras.GetUnitAuraInstanceIDs(unit, filter [, maxCount, sortRule, sortDirection])`
+// -> the instance IDs of the auras GetUnitAuras would return, in its order.
+int __cdecl Script_GetUnitAuraInstanceIDs(void *L) {
+    if (!Game::Lua::IsString(L, 1) || !Game::Lua::IsString(L, 2))
+        return Game::Lua::ArgError(L, 1,
+            "Usage: local auraInstanceIDs = C_UnitAuras.GetUnitAuraInstanceIDs(unit, filter [, maxCount, sortRule, sortDirection])");
+    const uint8_t *unit = ResolveUnit(Game::Lua::ToString(L, 1));
+    const Data::Filter filter = Data::ParseFilter(Game::Lua::ToString(L, 2));
+    const int maxCount = Game::Lua::IsNumber(L, 3) ? ArgInt(L, 3) : 0;
+
+    Game::Lua::SetTop(L, 0);
+    Game::Lua::NewTable(L);
+    int n = 0;
+    for (int slot = Data::NextSlot(unit, 0, filter); slot >= 0 && (maxCount <= 0 || n < maxCount);
+         slot = Data::NextSlot(unit, slot + 1, filter)) {
+        Game::Lua::PushNumber(L, static_cast<double>(++n));
+        Game::Lua::PushNumber(L, static_cast<double>(Instance::IDForSlot(unit, slot)));
+        Game::Lua::RawSet(L, 1);
+    }
+    return 1;
+}
+
+// `C_UnitAuras.IsAuraFilteredOutByInstanceID(unit, auraInstanceID, filter)` ->
+// true when the aura does not pass `filter`, or the unit has no such aura.
+int __cdecl Script_IsAuraFilteredOutByInstanceID(void *L) {
+    if (!Game::Lua::IsString(L, 1) || !Game::Lua::IsNumber(L, 2) || !Game::Lua::IsString(L, 3))
+        return Game::Lua::ArgError(L, 1,
+            "Usage: local isFiltered = C_UnitAuras.IsAuraFilteredOutByInstanceID(unit, auraInstanceID, filter)");
+    const uint8_t *unit = ResolveUnit(Game::Lua::ToString(L, 1));
+    const int slot = Instance::SlotForID(unit, ArgID(L, 2));
+    const Data::Filter filter = Data::ParseFilter(Game::Lua::ToString(L, 3));
+    Game::Lua::PushBool(L, slot < 0 || Data::NextSlot(unit, slot, filter) != slot);
+    return 1;
+}
+
 // Pushes a plain `{r, g, b, a}` table decoded from a packed argb
 // int. Used only on the fallback path where no addon-side helper
 // has wrapped the entry as a `ColorMixin` global.
@@ -307,6 +363,12 @@ void RegisterLuaFunctions() {
                                      &Script_GetUnitAuras);
     Game::Lua::RegisterTableFunction("C_UnitAuras", "GetAuraDispelTypeColor",
                                      &Script_GetAuraDispelTypeColor);
+    Game::Lua::RegisterTableFunction("C_UnitAuras", "GetAuraDataByAuraInstanceID",
+                                     &Script_GetAuraDataByAuraInstanceID);
+    Game::Lua::RegisterTableFunction("C_UnitAuras", "GetUnitAuraInstanceIDs",
+                                     &Script_GetUnitAuraInstanceIDs);
+    Game::Lua::RegisterTableFunction("C_UnitAuras", "IsAuraFilteredOutByInstanceID",
+                                     &Script_IsAuraFilteredOutByInstanceID);
 }
 
 const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};

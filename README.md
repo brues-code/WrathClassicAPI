@@ -69,7 +69,7 @@ Per-function reference with shape, semantics, and edge cases is in
 | Tooltip   | `GameTooltip:HasSpell`, `GameTooltip:HasItem`, `GameTooltip:HasUnit`, `GameTooltip:HasGameObject`, `GameTooltip:GetGameObject`, `OnTooltipSetGameObject` script |
 | UI Color  | `C_UIColor.GetColors` |
 | Unit      | `UnitClassID`, `UnitRaceID`, `UnitRaceBase`, `UnitPosition`, `UnitDistanceSquared`, `UnitHealthMissing`, `UnitPowerMissing`, `UnitTokenFromGUID`, `UnitNameFromGUID`, `UnitCreatedBySpell`, `UnitSubName`, `UnitOwnerGUID`, `UnitCreatureID`, `UnitCreatureTypeID`, `UnitHasIncomingResurrection`, `UnitGUID("player")` during addon loading |
-| Unit Auras | `C_UnitAuras.GetAuraDataByIndex`, `C_UnitAuras.GetBuffDataByIndex`, `C_UnitAuras.GetDebuffDataByIndex`, `C_UnitAuras.GetAuraSlots`, `C_UnitAuras.GetAuraDataBySlot`, `C_UnitAuras.UnitAuraBySlot`, `C_UnitAuras.GetUnitAuraBySpellID`, `C_UnitAuras.GetPlayerAuraBySpellID`, `C_UnitAuras.GetUnitAuras`, `C_UnitAuras.GetAuraDispelTypeColor` |
+| Unit Auras | `C_UnitAuras.GetAuraDataByIndex`, `C_UnitAuras.GetBuffDataByIndex`, `C_UnitAuras.GetDebuffDataByIndex`, `C_UnitAuras.GetAuraSlots`, `C_UnitAuras.GetAuraDataBySlot`, `C_UnitAuras.UnitAuraBySlot`, `C_UnitAuras.GetUnitAuraBySpellID`, `C_UnitAuras.GetPlayerAuraBySpellID`, `C_UnitAuras.GetUnitAuras`, `C_UnitAuras.GetAuraDispelTypeColor`, `C_UnitAuras.GetAuraDataByAuraInstanceID`, `C_UnitAuras.GetUnitAuraInstanceIDs`, `C_UnitAuras.IsAuraFilteredOutByInstanceID`, `auraInstanceID` in `AuraData` |
 | XML       | `mixin=`, `<KeyValues>` and `method=` script handlers on frames and actors; `DoesTemplateExist`, `C_XMLUtil.DoesTemplateExist`, `C_XMLUtil.GetTemplateInfo`, `C_XMLUtil.GetTemplates` |
 
 ### Events
@@ -95,6 +95,7 @@ Per-function reference with shape, semantics, and edge cases is in
 | `GROUP_JOINED` / `GROUP_FORMED` / `GROUP_LEFT` | `category` | When you join (`JOINED`, then `FORMED`) or leave a group. `category` is `LE_PARTY_CATEGORY_HOME` for your own group or `LE_PARTY_CATEGORY_INSTANCE` for a battleground or arena group |
 | `UNIT_POWER_UPDATE` / `UNIT_POWER_FREQUENT` | `unitTarget, powerType` | When a unit's power of any type changes, once for each token that names the unit. `powerType` is a token such as `"MANA"` or `"RUNIC_POWER"` |
 | `UNIT_MAXPOWER` | `unitTarget, powerType` | When a unit's maximum power of any type changes, once for each token that names the unit |
+| `UNIT_AURA_DELTA` | `unitTarget, updateInfo` | At most once per frame when a unit's auras change, once for each token that names the unit. `updateInfo` lists the auras added, changed and removed |
 
 ### Client extensions
 

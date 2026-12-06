@@ -82,6 +82,15 @@ int Lookup(const char *name);
 // `FrameScript::FireEvent`.
 void Fire(int eventID, const char *format, ...);
 
+// Whether any frame is registered for the event. False for `eventID < 0`.
+bool HasListeners(int eventID);
+
+// Fires the event with the top `nargs` values of `L` (the game's Lua state)
+// as its payload, any Lua values (tables included), and pops them. It is
+// what `Fire` does with its formatted values: the same dispatch, taint and
+// RegisterUnitEvent filtering. Pops them without firing when nothing listens.
+void FireStack(int eventID, void *L, int nargs);
+
 // Internal: append all reserved names to the engine's event table by
 // re-invoking `FrameScript_FillEvents` with the current name list +
 // our reservations. Called from this module's `RegisterLuaFunctions`,

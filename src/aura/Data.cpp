@@ -16,6 +16,7 @@
 #include "Data.h"
 
 #include "Game.h"
+#include "Instance.h"
 #include "Guid.h"
 #include "Offsets.h"
 #include "spell/Lookup.h"
@@ -339,6 +340,7 @@ struct Resolved {
     bool stealable = false;
     bool raid = false;
     bool canDispel = false;
+    uint32_t instanceID = 0;
 };
 
 Resolved ResolveAura(const uint8_t *unit, int slot) {
@@ -382,6 +384,7 @@ Resolved ResolveAura(const uint8_t *unit, int slot) {
     }
 
     const bool raid = entry != nullptr && IsRaidAura(entry, haveSpell ? record.bytes : nullptr);
+    const uint32_t instanceID = entry != nullptr ? Instance::IDForSlot(unit, slot) : 0;
 
     // Last: the token may live in an engine buffer the next engine call reuses.
     const char *source = (entry != nullptr) ? ResolveCasterToken(entry) : nullptr;
@@ -400,6 +403,7 @@ Resolved ResolveAura(const uint8_t *unit, int slot) {
     out.stealable = stealable;
     out.raid = raid;
     out.canDispel = raid && !helpful;
+    out.instanceID = instanceID;
     return out;
 }
 
@@ -444,10 +448,8 @@ void BuildTable(void *L, const Resolved &a) {
     Game::Lua::SetFieldBool(L, "isHealerRoleAura", false);
     Game::Lua::SetFieldBool(L, "isDPSRoleAura", false);
 
-    // `auraInstanceID` omitted (nil): 3.3.5 has no per-application instance-ID
-    // system, and the companion APIs (GetAuraDataByAuraInstanceID, the UNIT_AURA
-    // instance payloads) don't exist here — a synthesized id would only mislead
-    // callers that key on it.
+    if (a.instanceID != 0)
+        Game::Lua::SetFieldNumber(L, "auraInstanceID", static_cast<double>(a.instanceID));
 }
 
 // `Emit::Positional` leaf — the `UnitAura` value tuple, no table allocated.

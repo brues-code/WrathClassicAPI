@@ -95,13 +95,13 @@ int NextSlot(const uint8_t *unit, int fromSlot, const Filter &filter);
 // Table fields carrying real data:
 //   name, icon, applications, spellId, dispelName, isHelpful, isHarmful,
 //   duration, expirationTime, sourceUnit, isFromPlayerOrPlayerPet,
-//   isStealable, isRaid, canActivePlayerDispel
+//   isStealable, isRaid, canActivePlayerDispel, auraInstanceID
+//   (Aura::Instance)
 //
 // Fields with no 3.3.5 source carry AuraData's defaults: points={},
 // timeMod=1, isBossAura, isNameplateOnly, nameplateShowAll,
 // nameplateShowPersonal, hideOnPartyFrames, canApplyAura, isTankRoleAura,
-// isHealerRoleAura, isDPSRoleAura = false. auraInstanceID is nil: there is no
-// per-application instance ID.
+// isHealerRoleAura, isDPSRoleAura = false.
 void Push(void *L, const uint8_t *unit, int slot, Emit emit = Emit::Table);
 
 // `Push` for a slot id that came from an enumeration and may since have gone
