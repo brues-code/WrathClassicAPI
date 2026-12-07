@@ -457,6 +457,7 @@ enum Offsets {
     CVAR_FLAG_ACCOUNT = 0x10,    // saved with the account's server-stored config
     CVAR_FLAG_CHARACTER = 0x20,  // saved with the character's
     CVAR_FLAG_HIDDEN = 0x40,     // every Lua getter treats it as missing
+    CVAR_FLAG_NOT_SAVED = 0x80,  // Lua-registered: CVar::IterateForArchive never writes it
     CVAR_FLAG_LOCKED_FROM_USER = 0x100, // CONSOLE_READ_ONLY: SetCVar refuses it too
     // `CVar *__cdecl CVar::LookupRegistered(const char *name)` — the lookup
     // every Lua cvar function makes; null for a name Lua can't see.

@@ -78,9 +78,14 @@ float Float(Handle cvar) {
 }
 
 Handle Register(const char *name, const char *help, const char *value, Callback callback) {
-    // As Lua's RegisterCVar, with the engine's own help line and callback.
+    // As the engine registers its own (CGObject_C::Initialize's
+    // ObjectSelectionCircle): with setCommand and the last argument false
+    // the cvar is code-registered, `value` is its default, and Config.wtf
+    // saves it when it differs. A SET line in Config.wtf has already created
+    // it at startup, so its value stays. Lua's RegisterCVar passes both true,
+    // which adds CVAR_FLAG_NOT_SAVED: the value would be lost at every exit.
     return reinterpret_cast<Register_t>(Offsets::FUN_CVAR_REGISTER)(
-        name, help, 0, value, callback, Offsets::CVAR_CATEGORY_GAME, true, nullptr, true);
+        name, help, 0, value, callback, Offsets::CVAR_CATEGORY_GAME, false, nullptr, false);
 }
 
 } // namespace CVar
