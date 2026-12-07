@@ -79,20 +79,6 @@ constexpr const char *kDevMarkerFile = ".wrathclassicapi-dev";
 // case-insensitive and the engine mixes `/` and `\`).
 constexpr const char *kAddonPathPrefix = "Interface\\AddOns\\!!!WrathClassicAPI\\";
 
-char NormalizeChar(char c) {
-    if (c == '/') return '\\';
-    if (c >= 'A' && c <= 'Z') return static_cast<char>(c + 32);
-    return c;
-}
-
-bool PathEqualsCI(const char *a, const char *b) {
-    while (*a && *b) {
-        if (NormalizeChar(*a) != NormalizeChar(*b)) return false;
-        ++a; ++b;
-    }
-    return *a == *b;
-}
-
 // Strip the `Interface\AddOns\!!!WrathClassicAPI\` prefix and return the
 // suffix (e.g. `Util\Constants.lua`) on a match, NULL otherwise.
 const char *StripAddonPrefix(const char *path) {
@@ -101,7 +87,7 @@ const char *StripAddonPrefix(const char *path) {
     const char *q = kAddonPathPrefix;
     while (*q) {
         if (*p == '\0') return nullptr;
-        if (NormalizeChar(*p) != NormalizeChar(*q)) return nullptr;
+        if (Embed::FoldPathChar(*p) != Embed::FoldPathChar(*q)) return nullptr;
         ++p; ++q;
     }
     return p;
@@ -110,11 +96,8 @@ const char *StripAddonPrefix(const char *path) {
 // The embedded bytes for `suffix`, a path relative to the addon folder;
 // `data` is NULL when it is not embedded.
 Embed::Bytes LookupEmbedded(const char *suffix) {
-    for (const Manifest::File &file : Manifest::kFiles) {
-        if (PathEqualsCI(suffix, file.path))
-            return Embed::File(Manifest::kResourceId, file.index);
-    }
-    return {nullptr, 0};
+    const Manifest::File *file = Embed::FindFile(Manifest::kFiles, suffix);
+    return file != nullptr ? Embed::File(Manifest::kResourceId, file->index) : Embed::Bytes{nullptr, 0};
 }
 
 // Engine file reader + Storm allocator/free — shapes centralized in EngineIO.h

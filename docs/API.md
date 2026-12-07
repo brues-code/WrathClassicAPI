@@ -3432,9 +3432,11 @@ follows its own `SoftTargetEnemy`, `SoftTargetFriend` or
   `UnitName*` cvars are. A unit that has a nameplate or a chat bubble
   shows its name there instead.
 - **Circle.** A `"softenemy"`, `"softfriend"` or `"softinteract"` unit has a
-  selection circle under it. It is smaller and paler than the circle of
-  your target. When the unit is also your target, it has only the target's
-  circle.
+  selection circle under it: an even ring over a filled disc, with no
+  facing tip. It is smaller and paler than the circle of your target. When
+  the unit is also your target, it has only the target's circle. The
+  circle's texture is `Textures\UnitSelectTexture-Full`, which
+  `texture:SetTexture` can also load.
 - **Nameplate.** With friendly nameplates off, the `"softfriend"` unit
   keeps its nameplate while `SoftTargetNameplateFriend` is `1`, and the
   `"softinteract"` unit while `SoftTargetNameplateInteract` is `1`. The

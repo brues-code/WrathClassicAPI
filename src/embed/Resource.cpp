@@ -90,4 +90,20 @@ Bytes File(int id, size_t index) {
     return index < files.size() ? files[index] : Bytes{nullptr, 0};
 }
 
+char FoldPathChar(char c) {
+    if (c == '/')
+        return '\\';
+    if (c >= 'A' && c <= 'Z')
+        return static_cast<char>(c + ('a' - 'A'));
+    return c;
+}
+
+bool SamePath(const char *a, const char *b) {
+    for (; *a != '\0' && *b != '\0'; ++a, ++b) {
+        if (FoldPathChar(*a) != FoldPathChar(*b))
+            return false;
+    }
+    return *a == *b;
+}
+
 } // namespace Embed

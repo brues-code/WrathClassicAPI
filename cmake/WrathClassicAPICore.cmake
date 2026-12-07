@@ -19,7 +19,8 @@
 # rather than in the caller's own tree.
 get_filename_component(WRATHCLASSICAPI_CORE_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 
-# The embedded addon is compiled into the front-end DLL as a resource script.
+# The embedded addon and textures are compiled into the front-end DLL as a
+# resource script.
 enable_language(RC)
 include("${CMAKE_CURRENT_LIST_DIR}/embed_resources.cmake")
 
@@ -62,6 +63,7 @@ function(wrathclassicapi_add_core target)
         TARGET ${target}
         ADDON_DIR "${WRATHCLASSICAPI_CORE_ROOT}/AddOns/!!!WrathClassicAPI"
         ADDON_VERSION "${WRATHCLASSICAPI_TOC_VERSION}"
+        TEXTURES_ROOT "${WRATHCLASSICAPI_CORE_ROOT}/src/embed/Textures"
         OUT_DIR "${CMAKE_BINARY_DIR}/generated")
 
     target_sources(${target} PRIVATE

@@ -18,11 +18,16 @@
 //
 // 3.80.2 draws its soft slots with the target's own circle call
 // (FUN_14119d880, ClassicAPI's docs/notes/soft-targeting-3802.md). Retail
-// tells them apart: its soft circle is smaller, paler and fainter than the
-// target's (ClassicAPI's screenshot fits: radius 0.75, the reaction colour
-// halfway to white, 0.55 of the alpha). Here it is the target's ring drawn
-// that way: a mirror of CGUnit_C::RenderTargetSelection (0x00725980) with the
-// radius, colour and alpha changed.
+// tells them apart: its soft circle is drawn with
+// textures/unitselecttexture-full.blp (an even ring over a filled disc, no
+// facing tip), smaller, paler and fainter than the target's (ClassicAPI's
+// screenshot fits: radius 0.75, the reaction colour halfway to white, 0.55 of
+// the alpha). 3.3.5 has no file there; retail's is embedded at
+// Textures\UnitSelectTexture-Full.blp (Texture::Builtin). The circle is a
+// mirror of CGUnit_C::RenderTargetSelection (0x00725980) with the radius and
+// colour changed, and the ring's state binding the retail texture: it reads
+// its texture from VAR_SELECTION_TEXTURE each time it runs, so the global
+// holds the soft texture for that call only.
 //
 // It is drawn where the target's is: CGWorldFrame's tracked-object draw
 // (0x004F6F90), inside the world render, before the target's own. A soft
@@ -38,6 +43,7 @@
 #include "target/Reason.h"
 #include "target/SoftInteract.h"
 #include "target/SoftUnit.h"
+#include "texture/Load.h"
 
 #include <cstdint>
 
@@ -54,9 +60,15 @@ using DrawDecal_t = void(__cdecl *)(const float box[6], const uint32_t *argb, co
                                     uint32_t flags, int stage, float arg);
 using Device_t = void(__thiscall *)(void *device);
 
+constexpr const char *kTexture = "Textures\\UnitSelectTexture-Full.blp";
 constexpr float kScale = 0.75f;
 
 RenderTracked_t g_original = nullptr;
+
+// The soft circle's texture, loaded on the first draw with the ring's filter
+// (linear, clamped) and kept: one reference for the DLL's life.
+void *g_texture = nullptr;
+bool g_textureTried = false;
 
 // The reaction colour halfway to white, at 0.55 of its alpha (140 of 255).
 uint32_t SoftColor(uint32_t argb) {
@@ -68,8 +80,16 @@ uint32_t SoftColor(uint32_t argb) {
     return out;
 }
 
-// 0x00725999-0x00725A8F with the radius scaled and the soft colour.
+// 0x00725999-0x00725A8F with the radius scaled, the soft colour and the soft
+// texture.
 void DrawSoftCircle(void *unit) {
+    if (!g_textureTried) {
+        g_textureTried = true;
+        g_texture = Texture::LoadFile(kTexture);
+    }
+    if (g_texture == nullptr)
+        return;
+
     float pos[3];
     reinterpret_cast<GetPosition_t>(Offsets::FUN_CGOBJECT_GET_POSITION)(unit, pos);
     const float r = kScale * Object::Read<float>(unit, Offsets::OFF_UNIT_SELECTION_RADIUS);
@@ -84,7 +104,12 @@ void DrawSoftCircle(void *unit) {
 
     void *device = Object::ReadGlobal<void *>(Offsets::VAR_GX_DEVICE);
     reinterpret_cast<Device_t>(Offsets::FUN_GX_PUSH)(device);
-    if (reinterpret_cast<CircleState_t>(Offsets::FUN_SELECTION_CIRCLE_STATE)(unit) != 0)
+    void **ring = reinterpret_cast<void **>(Offsets::VAR_SELECTION_TEXTURE);
+    void *stock = *ring;
+    *ring = g_texture;
+    const int ready = reinterpret_cast<CircleState_t>(Offsets::FUN_SELECTION_CIRCLE_STATE)(unit);
+    *ring = stock;
+    if (ready != 0)
         reinterpret_cast<DrawDecal_t>(Offsets::FUN_DRAW_DECAL)(box, &argb, m, 0.5f, Offsets::DECAL_SELECTION_FLAGS, 1,
                                                                0.4f);
     reinterpret_cast<Device_t>(Offsets::FUN_GX_POP)(device);

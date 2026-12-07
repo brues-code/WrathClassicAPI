@@ -3003,6 +3003,46 @@ enum Offsets {
     // HTEXTURE → renderable `__cdecl(h, int force, int *)`; force=1 is the
     // per-frame residency reference the batch renderer itself takes.
     FUN_TEXTURE_GET_RENDERABLE = 0x004B6CB0,
+    // FUN_TEXTURE_LOAD_BY_PATH's BLP step, CreateBlpTexture — `HTEXTURE
+    // (ECX name, EAX extension, stack: flags, CGxTexFlags)`, caller cleans.
+    // Its one caller is FUN_TEXTURE_LOAD_BY_PATH (0x004B9879), which caches
+    // what it returns under the name and the requested flags; on null it
+    // tries the .tga, then hands back the solid placeholder. `extension`
+    // points into `name` (null when the name has none to change): the step
+    // writes ".blp" there, and the texture it makes cuts the name at it, so
+    // the cache's name has no extension. Null when SFile has no such file.
+    FUN_TEXTURE_CREATE_BLP = 0x004B8BE0,
+    // TextureCreate with a texel source — `HTEXTURE __cdecl(target, width,
+    // height, depth, format, dataFormat, CGxTexFlags, userArg, userFunc,
+    // name, int defaultFilter)`, never cached. userFunc is `void
+    // __cdecl(command, width, height, face, level, userArg, uint *stride,
+    // const void **texels)`; on GXTEX_CMD_LATCH it hands over a level's
+    // texels. The device uploads level 0 only for a nearest or linear
+    // filter, else the whole chain from the texture-resolution skip down
+    // (CGxDevice::ITexWHDStartEnd 0x006A5EF0).
+    FUN_TEXTURE_CREATE_WITH_CALLBACK = 0x004B8C80,
+    GXTEX_TARGET_2D = 0,
+    GXTEX_FORMAT_ARGB8888 = 2,
+    GXTEX_CMD_LATCH = 1,
+    // CBLPFile, the engine's BLP reader, on a record of BLP_RECORD_SIZE
+    // bytes: the constructor `__fastcall(rec)`; Source `int __thiscall(rec,
+    // const void *file)` copies the BLP_HEADER_SIZE-byte header and keeps
+    // the pointer (nonzero for 'BLP2' version 1); Lock `int __thiscall(rec,
+    // PIXEL_FORMAT, uint level, uint8_t **data, uint *stride)` decodes a
+    // level (palettized or DXT) into a buffer it allocates, or hands a raw
+    // level back as it is; Unlock `__thiscall(rec, uint level)` frees that
+    // buffer — only after a Lock that succeeded, as a failed DXT blit has
+    // freed it already; Close `__fastcall(rec)`, the inlined destructor.
+    FUN_BLP_CONSTRUCT = 0x004B58D0,
+    FUN_BLP_SOURCE = 0x006AE900,
+    FUN_BLP_LOCK = 0x006AF990,
+    FUN_BLP_UNLOCK = 0x006AF6E0,
+    FUN_BLP_CLOSE = 0x006AE8B0,
+    BLP_RECORD_SIZE = 0x4B4,
+    BLP_HEADER_SIZE = 0x494,
+    OFF_BLP_WIDTH = 0x10,
+    OFF_BLP_HEIGHT = 0x14,
+    BLP_PIXEL_ARGB8888 = 2,
 
     // --- Gx device ---------------------------------------------------------
     // Render-state array at device+0x28F4 (0x18 bytes/state). Setters journal
@@ -4244,6 +4284,9 @@ enum Offsets {
     OFF_CGOBJECT_VTBL_SELECTION_COLOR = 0x78,
     FUN_CGOBJECT_YAW_MATRIX = 0x00744150,
     FUN_SELECTION_CIRCLE_STATE = 0x00744EB0,
+    // CGObject_C::s_selectionTexture (Textures\UnitSelectTexture.blp): the
+    // HTEXTURE the ring's state binds as Texture0, read each time it runs.
+    VAR_SELECTION_TEXTURE = 0x00CA12C4,
     FUN_DRAW_DECAL = 0x007E4370,
     DECAL_SELECTION_FLAGS = 0x200122,
     FUN_GX_PUSH = 0x00409670,
