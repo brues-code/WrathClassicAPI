@@ -66,4 +66,23 @@ int ResolveSpellID(void *L, int idx, const char *usage) {
     return NameToSpellID(s);
 }
 
+int ResolveSpellOrBookSlot(void *L, const char *function, const char *usage) {
+    if (Game::Lua::IsNumber(L, 1)) {
+        const int top = Game::Lua::GetTop(L);
+        if (top == 1 || (top == 2 && Game::Lua::IsNumber(L, 2)))
+            return static_cast<int>(Game::Lua::ToNumber(L, 1));
+        if (Game::Lua::IsString(L, 2)) {
+            const double slot = Game::Lua::ToNumber(L, 1) - 1.0;
+            if (!(slot >= 0.0 && slot < Offsets::SPELLBOOK_MAX_SLOTS))
+                return Game::Lua::Error(L, "%s(): Invalid spell slot", function);
+            const int pet = _stricmp(Game::Lua::ToString(L, 2), "pet") == 0 ? 1 : 0;
+            using GetSpellIdBySlot_t = int(__cdecl *)(int slot, int petSpell);
+            return reinterpret_cast<GetSpellIdBySlot_t>(Offsets::FUN_GET_SPELL_ID_BY_SLOT)(static_cast<int>(slot), pet);
+        }
+    }
+    if (!Game::Lua::IsString(L, 1))
+        return Game::Lua::Error(L, usage);
+    return ResolveSpellID(L, 1, usage);
+}
+
 } // namespace Spell::Arg

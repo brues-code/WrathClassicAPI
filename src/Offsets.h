@@ -1552,6 +1552,23 @@ enum Offsets {
     // identifier string.
     FUN_SPELL_NAME_TO_ID               = 0x00540200,
 
+    // GetSpellIdBySlot — `int __cdecl(int slot, BOOL petSpell)`: the spellID
+    // in a 0-based spellbook slot, or 0 out of range (player slots stop at the
+    // known count, pet slots at SPELLBOOK_MAX_SLOTS). GetSlotFromLua
+    // (0x00540670) rejects a slot at or past SPELLBOOK_MAX_SLOTS with
+    // "%s(): Invalid spell slot"; for a bookType it takes "pet" (any case) as
+    // the pet book and anything else as the player's.
+    FUN_GET_SPELL_ID_BY_SLOT           = 0x0053B4A0,
+    SPELLBOOK_MAX_SLOTS                = 0x400,
+
+    // Spell.dbc cooldown columns in the FUN_DBC_COPY_RECORD buffer (file
+    // fields 29, 30 and 206; checked against Spell.dbc: Blink 1953 has
+    // category recovery 15000 and start recovery 1500, Shield Wall 871 has
+    // recovery 300000).
+    OFF_SPELL_RECOVERY_TIME            = 0x074,
+    OFF_SPELL_CATEGORY_RECOVERY_TIME   = 0x078,
+    OFF_SPELL_START_RECOVERY_TIME      = 0x238,
+
     // Additional Spell.dbc record fields within the FUN_DBC_COPY_RECORD output
     // buffer (the same buffer OFF_SPELL_NAME / OFF_SPELL_ICON_DBC_ID target),
     // used to assemble C_Spell.GetSpellInfo. Verified against the native
@@ -3401,6 +3418,10 @@ enum Offsets {
     OFF_GX_DEVICE_VIEW_STACK = 0x1B00,    // C44Matrix[level]
     VTBL_GX_DEVICE_SET_PROJECTION = 0xA0, // __thiscall(device, const C44Matrix *)
     VTBL_GX_DEVICE_SET_VIEW = 0xA4,       // __thiscall(device, const C44Matrix *)
+    // CGxDevice::DeviceWindow — `HWND __thiscall(device)`: the game window,
+    // which the engine recreates with the device (OsClipboardGetString
+    // 0x00872280 reads it this way on every call).
+    VTBL_GX_DEVICE_WINDOW = 0x44,
     FUN_GX_XFORM_VIEWPORT = 0x00408070,   // __cdecl(float *minX, *maxX, *minY, *maxY, *minZ, *maxZ)
     FUN_GX_XFORM_SET_VIEWPORT = 0x00681F60, // __cdecl(minX, maxX, minY, maxY, minZ, maxZ)
     FUN_GX_SCENE_CLEAR = 0x006813B0,      // __cdecl(uint mask, CImVector color); 2 = depth
@@ -4500,4 +4521,27 @@ enum Offsets {
     FUN_PLAYER_AUTO_COMBAT_STEP = 0x006E2BE0,
     OPERAND_AUTO_COMBAT_TARGET_HI = 0x006E2C0F,
     OPERAND_AUTO_COMBAT_TARGET_LO = 0x006E2C14,
+
+    // --- Clipboard (src/clipboard/) ------------------------------------------
+    //
+    // The Win32 clipboard pair the edit box's Ctrl+C / Ctrl+V reach, through
+    // the OsClipboardGetString (0x00872280) / OsClipboardPutString (0x008722A0)
+    // wrappers that pass the device window. Both `__cdecl`:
+    //   char *IOsClipboardGetString(HWND window) — an SMemAlloc'd UTF-8 copy,
+    //       or null; the caller frees it with SMemFree (OsClipboardFreeString).
+    //   int IOsClipboardPutString(const char *utf8, HWND window) — 1 on success.
+    // The engine goes through CF_TEXT in the ANSI code page, so text outside
+    // that code page reads back as '?'.
+    FUN_OS_CLIPBOARD_GET_STRING_IMPL = 0x008726F0,
+    FUN_OS_CLIPBOARD_PUT_STRING_IMPL = 0x008727E0,
+    FUN_OS_CLIPBOARD_PUT_STRING = 0x008722A0, // int __cdecl(const char *utf8)
+
+    // GxuFontStripEscapeCodes — `const char *__cdecl(const char *text, uint
+    // length, uint mask, char *out, uint outSize)`. Copies `length` bytes of
+    // `text` into `out` with the escape codes `mask` selects removed; never
+    // lengthens, always terminates `out`. CSimpleEditBox::CopyToClipboard
+    // (0x009632D0) strips with GXU_STRIP_MASK_COPY, as 3.80.2's CopyToClipboard
+    // does with removeMarkup.
+    FUN_GXU_FONT_STRIP_ESCAPE_CODES = 0x006BDC50,
+    GXU_STRIP_MASK_COPY = 0x1500,
 };

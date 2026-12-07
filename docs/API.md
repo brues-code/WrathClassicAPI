@@ -27,6 +27,9 @@ Conventions:
   - [`C_AddOns.GetAddOnOptionalDependencies(name)`](#c_addonsgetaddonoptionaldependenciesname)
 - [Chat Bubbles](#chat-bubbles)
   - [`C_ChatBubbles.GetAllChatBubbles([includeForbidden])`](#c_chatbubblesgetallchatbubblesincludeforbidden)
+- [Client](#client)
+  - [`CopyToClipboard(text [, removeMarkup])`](#copytoclipboardtext--removemarkup)
+  - [`FlashClientIcon([briefly])`](#flashclienticonbriefly)
 - [Color](#color)
   - [`C_ColorUtil.ConvertRGBToHSV` / `ConvertHSVToRGB`](#c_colorutilconvertrgbtohsv--converthsvtorgb)
   - [`C_ColorUtil.ConvertHSVToHSL` / `ConvertHSLToHSV`](#c_colorutilconverthsvtohsl--converthsltohsv)
@@ -206,6 +209,7 @@ Conventions:
   - [`C_Spell.IsSpellHarmful` / `IsSpellHelpful`](#c_spellisspellharmfulspellidentifier--isspellhelpfulspellidentifier)
   - [`C_Spell.IsSelfBuff(spellID)`](#c_spellisselfbuffspellid)
   - [`CanDualWield()`](#candualwield)
+  - [`GetSpellBaseCooldown(spell)`](#getspellbasecooldownspell)
 - [Status Bar](#status-bar)
   - [`StatusBar` fill methods](#statusbar-fill-methods)
   - [`StatusBar` easing](#statusbar-easing)
@@ -298,6 +302,7 @@ Conventions:
 - [Behavioral extensions](#behavioral-extensions)
   - [`GetItemInfo` — auto cache warmup](#getiteminfo--auto-cache-warmup)
   - [`GameTooltip:SetSpellByID` — works for unknown spells](#gametooltipsetspellbyid--works-for-unknown-spells)
+  - [Copy and paste keep every character](#copy-and-paste-keep-every-character)
 - [Argument shapes](#argument-shapes)
   - [`itemLocation`](#itemlocation)
 
@@ -420,6 +425,42 @@ so fields you set on a bubble persist across calls.
 
 `includeForbidden` is accepted for signature compatibility and ignored —
 every active bubble is returned.
+
+---
+
+## Client
+
+### `CopyToClipboard(text [, removeMarkup])`
+
+Puts `text` on the system clipboard and returns its length in bytes.
+`text` must be a string or a number.
+
+With `removeMarkup` set to `true`, escape codes are removed first, the
+same way Ctrl+C in an edit box removes them: colors and link markers go,
+and the visible text stays. The returned length is then the length of the
+text without the codes.
+
+```lua
+CopyToClipboard("Hello")                         -- 5
+local link = select(2, GetItemInfo(6948))        -- "|cffffffff|Hitem:6948:...|h[Hearthstone]|h|r"
+CopyToClipboard(link, true)                      -- clipboard gets "[Hearthstone]"
+```
+
+### `FlashClientIcon([briefly])`
+
+Flashes the game's taskbar button to get the player's attention. Nothing
+happens when the game window is already in the foreground, or when the
+`EnableBlinkApplicationIcon` cvar is `0` (it is `1` by default).
+
+- `briefly` `false` or omitted: the button flashes until the player
+  brings the game to the front.
+- `briefly` `true`: the button flashes a few times, then stops.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterEvent("CHAT_MSG_WHISPER")
+f:SetScript("OnEvent", function() FlashClientIcon() end)
+```
 
 ---
 
@@ -4018,6 +4059,27 @@ spec switch — turns it off.
 CanDualWield()   -- true on a rogue; false on a mage
 ```
 
+### `GetSpellBaseCooldown(spell)`
+
+Returns `cooldownMS, gcdMS`: the spell's cooldown and global cooldown in
+milliseconds, before talents, items and haste change them. Both are `0`
+for a spell with no cooldown. Returns nothing for a spell that does not
+exist.
+
+`spell` is one of:
+
+- a spell ID;
+- a spellbook slot and book type, as `slot, "spell"` or `slot, "pet"`.
+  An invalid slot raises an error;
+- a spell name or spell link. A name finds only spells in your or your
+  pet's spellbook.
+
+```lua
+GetSpellBaseCooldown(1953)   -- 15000, 1500   (Blink)
+GetSpellBaseCooldown(871)    -- 300000, 0     (Shield Wall)
+GetSpellBaseCooldown(133)    -- 0, 1500       (Fireball)
+```
+
 ---
 
 ## Status Bar
@@ -5625,8 +5687,8 @@ The `groupType` values for [`IsInGroup`](#isingroupgrouptype) and
 
 ## Behavioral extensions
 
-WrathClassicAPI changes the behavior of two existing engine functions
-without changing their signatures. Existing callers see the new
+WrathClassicAPI changes how some existing parts of the game behave,
+without changing any function's signature. Existing callers see the new
 behavior automatically.
 
 ### `GetItemInfo` — auto cache warmup
@@ -5652,6 +5714,13 @@ GameTooltip:SetOwner(UIParent, "ANCHOR_PRELOAD")
 GameTooltip:SetSpellByID(2657)  -- Smelt Copper — populates even on a non-miner
 GameTooltip:Show()
 ```
+
+### Copy and paste keep every character
+
+Ctrl+C, Ctrl+X and Ctrl+V in edit boxes, and `CopyToClipboard`, keep
+every character, whatever the language of Windows: Cyrillic, Chinese,
+Korean, accented letters and symbols copy and paste as they are, not as
+`?`.
 
 ---
 
