@@ -79,8 +79,8 @@ using Object::Read;
 
 using Transform_t = float *(__cdecl *)(float *out, const float *v, const float *m);
 using Row_t = float *(__thiscall *)(void *camera, float *out);
-using Intersect_t = int(__cdecl *)(const float *start, const float *end, float *hit, float *t,
-                                   uint32_t flags, void *debug);
+using Intersect_t = bool(__cdecl *)(const float *start, const float *end, float *hit, float *t,
+                                    uint32_t flags, void *debug);
 using UnitPair_t = bool(__thiscall *)(void *unit, void *other);
 using CanAssist_t = bool(__thiscall *)(void *unit, void *other, bool ignoreFlags);
 using Reaction_t = int(__thiscall *)(void *unit, void *other);
@@ -253,18 +253,65 @@ bool BoxInFrustum(const Camera &c, const Entry &e) {
 // Line of sight is needed for an enemy that is not a player (FUN_1405e7030).
 bool NeedsLos(uint32_t flags) { return (flags & (Enemy | Player)) == Enemy; }
 
-// A clear ray from a point to the entry's mid-height.
-bool ClearRay(const float *start, const Entry &e) {
-    const float end[3] = {e.pos[0], e.pos[1], e.pos[2] + e.base + 0.5f * e.height};
+// 3.80.2's line-of-sight rays (FUN_1405f4940, uncached): a ray reaches an
+// entry's box top first, and on a hit the heights above the positions halve
+// and the ray goes again, while one is above kLosMinHeight. Past kLosMaxDist
+// a unit is out of sight. 3.80.2 counts a hit on the unit itself as clear;
+// 3.3.5's trace (WORLD_TRACE_LOS) never hits a unit, so that needs nothing.
+constexpr float kLosMaxDist = 150.0f;
+constexpr float kLosMinHeight = 3.0f;
+
+bool ClearRay(const float *start, const float *end) {
     float hit[3];
     float t = 1.0f;
-    return reinterpret_cast<Intersect_t>(Offsets::FUN_WORLD_INTERSECT)(start, end, hit, &t,
-                                                                       Offsets::WORLD_TRACE_LOS, nullptr) == 0;
+    return !reinterpret_cast<Intersect_t>(Offsets::FUN_WORLD_INTERSECT)(start, end, hit, &t,
+                                                                        Offsets::WORLD_TRACE_LOS, nullptr);
 }
 
+float Top(const Entry &e) { return e.base + e.height; }
+
+float FlatDistSq(const float *a, const float *b) {
+    const float dx = a[0] - b[0], dy = a[1] - b[1];
+    return dx * dx + dy * dy;
+}
+
+// The player's ray: clear when the two boxes overlap.
 bool PlayerLos(const Entry &player, const Entry &e) {
-    const float start[3] = {player.pos[0], player.pos[1], player.pos[2] + player.base + 0.5f * player.height};
-    return ClearRay(start, e);
+    float playerTop = Top(player), unitTop = Top(e);
+    const float flat = FlatDistSq(player.pos, e.pos);
+    const float reach = player.radius + e.radius;
+    if (player.pos[2] < e.pos[2] + unitTop && e.pos[2] < player.pos[2] + playerTop && flat < reach * reach)
+        return true;
+    const float dz = player.pos[2] - e.pos[2];
+    if (flat + dz * dz >= kLosMaxDist * kLosMaxDist)
+        return false;
+    do {
+        const float start[3] = {player.pos[0], player.pos[1], player.pos[2] + playerTop};
+        const float end[3] = {e.pos[0], e.pos[1], e.pos[2] + unitTop};
+        if (ClearRay(start, end))
+            return true;
+        playerTop *= 0.5f;
+        unitTop *= 0.5f;
+    } while (playerTop > kLosMinHeight || unitTop > kLosMinHeight);
+    return false;
+}
+
+// The camera's ray: clear when the camera is inside the entry's box.
+bool CameraLos(const Camera &c, const Entry &e) {
+    float unitTop = Top(e);
+    const float flat = FlatDistSq(c.pos, e.pos);
+    if (c.pos[2] > e.pos[2] && c.pos[2] < e.pos[2] + unitTop && flat < e.radius * e.radius)
+        return true;
+    const float dz = c.pos[2] - e.pos[2];
+    if (flat + dz * dz >= kLosMaxDist * kLosMaxDist)
+        return false;
+    do {
+        const float end[3] = {e.pos[0], e.pos[1], e.pos[2] + unitTop};
+        if (ClearRay(c.pos, end))
+            return true;
+        unitTop *= 0.5f;
+    } while (unitTop > kLosMinHeight);
+    return false;
 }
 
 bool MeleeRange(void *a, void *b) {
@@ -523,7 +570,7 @@ bool Geometry(const Camera &c, const Entry &mover, float facing, Entry &e) {
             e.flags |= Visible;
         } else {
             e.playerLos = PlayerLos(mover, e);
-            if (e.playerLos || ClearRay(c.pos, e))
+            if (e.playerLos || CameraLos(c, e))
                 e.flags |= Visible;
         }
     }

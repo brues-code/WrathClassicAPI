@@ -4125,11 +4125,16 @@ enum Offsets {
     VTBL_CAMERA_FORWARD = 0x04,
     VTBL_CAMERA_LEFT = 0x08,
     FUN_C44_TRANSFORM = 0x004C2270,
-    // World::Intersect — `int __cdecl(const C3Vector *start, const C3Vector
+    // World::Intersect — `bool __cdecl(const C3Vector *start, const C3Vector
     // *end, C3Vector *hit, float *t /* in 1.0 */, uint flags, void *debug)`,
-    // nonzero on a hit. 0x100111 = models, WMOs, terrain, object collision.
+    // true on a hit. The result is in AL only (callers `test al, al`): the
+    // rest of EAX is left over. The line-of-sight mask is 3.80.2's 0x900151
+    // (FUN_1405f4940) on 3.3.5's bits: WORLD_QUERY_COLLISION_MASK (M2 and
+    // WMO collision 0x1 / 0x10, terrain 0x100, object collision 0x100000)
+    // and WMO_CAMERA 0x40, which skips faces flagged no-camera-collide.
+    // 3.80.2's 0x800000 has no known meaning in 3.3.5 and is left out.
     FUN_WORLD_INTERSECT = 0x0077F310,
-    WORLD_TRACE_LOS = 0x100111,
+    WORLD_TRACE_LOS = 0x100151,
 
     // CGGameUI statics: the mouseover object (any kind), the open interaction
     // (the "npc" unit), the target.
