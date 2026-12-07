@@ -1058,6 +1058,7 @@ enum Offsets {
     LUA_TO_BOOLEAN    = 0x0084E0B0, // int   lua_toboolean(L, idx) — returns 0 for nil/false/missing, 1 otherwise
     LUA_PCALL         = 0x0084EC50, // int   lua_pcall(L, nargs, nresults, errfunc) — protected call
     LUA_RAW_SETI      = 0x0084EA00, // void  lua_rawseti(L, idx, n) — t[n] = top, pops top
+    LUA_RAW_GETI      = 0x0084E670, // void  lua_rawgeti(L, idx, n) — pushes t[n]; idx may be relative
     // lua_pushlstring — binary-safe string push (keeps embedded NULs,
     // counts `len` explicitly). Derived from lua_pushstring (0x0084E350),
     // which computes strlen then tail-calls this with (L, s, len).
@@ -1476,9 +1477,9 @@ enum Offsets {
     // the GUID right now — "player", "pet", "partyN", "raidN", "arenaN",
     // "bossN", "target", "focus", "npc" (no "mouseover") — and sets *outCount.
     // This is the engine's own chokepoint for naming a unit when it dispatches
-    // UNIT_* events (FUN_0060BF10 fires each event once per keyword), so tokens
-    // other loaded client mods inject by hooking it — e.g. awesome_wotlk's
-    // "nameplateN" — appear here too. Wrapped by Unit::GuidToTokens. Consume the
+    // UNIT_* events (FUN_0060BF10 fires each event once per keyword), so the
+    // tokens Unit::TokenEvents adds by hooking it ("nameplateN", the soft
+    // tokens) appear here too. Wrapped by Unit::GuidToTokens. Consume the
     // strings before the next engine call.
     FUN_GUID_TO_UNIT_KEYWORDS          = 0x0060BB70,
 
@@ -3374,7 +3375,6 @@ enum Offsets {
     // the old script, upvalue 2 the hook, both called with the same arguments.
     FUN_FRAMESCRIPT_HOOK_WRAPPER = 0x00817050,
     VAR_LUA_TAINTED = 0x00D4139C, // const char *lua_tainted
-    LUA_RAW_GETI = 0x0084E670,    // void lua_rawgeti(L, idx, n)
     LUAL_REF = 0x0084F6C0,        // int luaL_ref(L, t)
     LUAL_UNREF = 0x0084F7A0,      // void luaL_unref(L, t, ref)
     // The registry ref of the function seterrorhandler set (geterrorhandler
@@ -4544,4 +4544,25 @@ enum Offsets {
     // does with removeMarkup.
     FUN_GXU_FONT_STRIP_ESCAPE_CODES = 0x006BDC50,
     GXU_STRIP_MASK_COPY = 0x1500,
+
+    // --- Nameplates (src/nameplate/) -------------------------------------------
+    //
+    // The engine's shown plates are a TSList<CGNamePlateFrame> at 0x00ADAA80
+    // (s_namePlates); its first node is the terminator's next pointer,
+    // VAR_NAMEPLATE_LIST_HEAD, and a node pointer with bit 0 set (or null)
+    // ends the walk. Each frame links to the next at OFF_NAMEPLATE_LINK_NEXT
+    // and carries its unit's GUID at OFF_NAMEPLATE_GUID; the unit points back
+    // at OFF_UNIT_NAMEPLATE. NamePlateClearAll (0x00727130) walks the list
+    // this way. Hidden frames sit on s_unusedNamePlates (0x00ADAA8C) and are
+    // reused, never freed.
+    // (OFF_NAMEPLATE_GUID and OFF_UNIT_NAMEPLATE are defined with the
+    // soft-target offsets above.)
+    VAR_NAMEPLATE_LIST_HEAD = 0x00ADAA88,
+    OFF_NAMEPLATE_LINK_NEXT = 0x2A0,
+    // CGUnit_C::DestroyNamePlate — `void __thiscall(unit)`: hides the unit's
+    // plate and moves it to the unused list; returns at once for a unit with
+    // none. The unit-per-frame update (PostAnimate 0x0072B350) calls it when
+    // a unit stops showing its plate. NamePlateClearAll and the unit's
+    // destructor release plates inline instead.
+    FUN_UNIT_DESTROY_NAMEPLATE = 0x00725840,
 };

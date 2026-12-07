@@ -151,6 +151,11 @@ Conventions:
   - [Scene templates](#scene-templates)
   - [`C_ModelInfo`](#c_modelinfo)
   - [Vectors, splines and cursor helpers](#vectors-splines-and-cursor-helpers)
+- [Nameplates](#nameplates)
+  - [`C_NamePlate.GetNamePlates()`](#c_nameplategetnameplates)
+  - [`C_NamePlate.GetNamePlateForUnit(unitToken [, includeForbidden])`](#c_nameplategetnameplateforunitunittoken--includeforbidden)
+  - [`nameplateN` unit tokens](#nameplaten-unit-tokens)
+  - [`NAME_PLATE_CREATED` / `NAME_PLATE_UNIT_ADDED` / `NAME_PLATE_UNIT_REMOVED` events](#name_plate_created--name_plate_unit_added--name_plate_unit_removed-events)
 - [Player Info](#player-info)
   - [`C_PlayerInfo.CanUseItem(item)`](#c_playerinfocanuseitemitem)
   - [`C_PlayerInfo.GetAlternateFormInfo()`](#c_playerinfogetalternateforminfo)
@@ -2760,6 +2765,95 @@ The Lua library that the scene templates use. Addons can use it too.
 | `InputUtil.GetCursorPosition(parent)` / `InputUtil.GetCursorDelta(parent)` | The same, divided by `parent`'s effective scale. |
 | `GetScaledCursorDelta()` | `GetCursorDelta()` divided by `UIParent`'s effective scale. |
 | `GetAppropriateTopLevelParent()` | `UIParent`, or the frame set with `SetAlternateTopLevelParent(frame)` while it is shown. `ClearAlternateTopLevelParent()` removes that frame. |
+
+---
+
+## Nameplates
+
+The game's own nameplates, with the nameplate API and events addons use
+to find and decorate them.
+
+### `C_NamePlate.GetNamePlates()`
+
+Returns a new array of the nameplate frames now shown, in no set order.
+Each frame is the same Lua object every time, so fields an addon sets on
+it stay there.
+
+```lua
+for _, plate in ipairs(C_NamePlate.GetNamePlates()) do
+    plate:SetAlpha(0.8)
+end
+```
+
+### `C_NamePlate.GetNamePlateForUnit(unitToken [, includeForbidden])`
+
+Returns the nameplate frame of the unit `unitToken` names, or `nil` when
+that unit has no nameplate. Any unit token works: `"target"`,
+`"mouseover"`, `"nameplate3"`, `"party1target"`. A `unitToken` that is
+not a string raises an error. `includeForbidden` changes nothing.
+
+```lua
+local plate = C_NamePlate.GetNamePlateForUnit("target")
+if plate then plate:SetScale(1.2) end
+```
+
+### `nameplateN` unit tokens
+
+`"nameplate1"`, `"nameplate2"` and so on name the units that have a
+nameplate. A unit that gets a nameplate takes the lowest free number and
+keeps it until it loses the nameplate. Other nameplates keep their numbers
+when one goes away, and its number goes to the next unit that gets a
+nameplate.
+
+- A token names its unit from that unit's `NAME_PLATE_UNIT_ADDED` to the
+  end of its `NAME_PLATE_UNIT_REMOVED`. Between them, `UnitName`,
+  `UnitHealth`, `UnitGUID` and every other unit function take it, and so
+  do macro conditions such as `[@nameplate2]`.
+- Unit events fire for the token too: a unit with a nameplate fires
+  `UNIT_HEALTH`, `UNIT_AURA` and the rest once with `arg1 == "nameplateN"`,
+  as well as once for each other token that names it. `UNIT_*` events
+  registered with `Frame:RegisterUnitEvent(event, "nameplate3")` work.
+- The engine's trailing hops work: `"nameplate3target"`.
+- `UnitTokenFromGUID` and `GameTooltip:GetUnit` answer `"nameplateN"` for
+  a unit with a nameplate, unless the unit is you, your vehicle, your pet,
+  or a party or raid member or pet.
+
+```lua
+UnitName("nameplate1")                 -- the name of the unit nameplate 1 shows
+UnitTokenFromGUID(UnitGUID("target"))  -- "nameplate4" for a mob with a nameplate
+```
+
+### `NAME_PLATE_CREATED` / `NAME_PLATE_UNIT_ADDED` / `NAME_PLATE_UNIT_REMOVED` events
+
+| event | payload | fires |
+|---|---|---|
+| `NAME_PLATE_CREATED` | `namePlateFrame` | the first time a nameplate frame is shown. Build your additions to the frame here; the frame is shown again for other units later |
+| `NAME_PLATE_UNIT_ADDED` | `unitToken` | when a unit gets a nameplate. `unitToken` is its `"nameplateN"` token, which names the unit from now on |
+| `NAME_PLATE_UNIT_REMOVED` | `unitToken` | when a unit loses its nameplate: it goes out of range, dies, or nameplates are turned off. The token and `GetNamePlateForUnit` still answer for the unit during the event, and not after |
+
+A frame's `NAME_PLATE_CREATED` comes before its first
+`NAME_PLATE_UNIT_ADDED`. When a unit moves to another nameplate frame, its
+`NAME_PLATE_UNIT_REMOVED` for the old token comes before its
+`NAME_PLATE_UNIT_ADDED` for the new one. After `/reload`, every frame
+shown fires `NAME_PLATE_CREATED` again, then `NAME_PLATE_UNIT_ADDED`.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterEvent("NAME_PLATE_CREATED")
+f:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+f:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
+f:SetScript("OnEvent", function(self, event, arg)
+    if event == "NAME_PLATE_CREATED" then
+        arg.myText = arg:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        arg.myText:SetPoint("BOTTOM", arg, "TOP")
+    elseif event == "NAME_PLATE_UNIT_ADDED" then
+        local plate = C_NamePlate.GetNamePlateForUnit(arg)
+        plate.myText:SetText(UnitLevel(arg))
+    else
+        C_NamePlate.GetNamePlateForUnit(arg).myText:SetText("")
+    end
+end)
+```
 
 ---
 

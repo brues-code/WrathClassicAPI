@@ -89,6 +89,7 @@ using luaL_error_t = int(__cdecl *)(void *L, const char *fmt, ...);
 using luaL_argerror_t = int(__cdecl *)(void *L, int narg, const char *extramsg);
 using lua_pcall_t = int(__cdecl *)(void *L, int nargs, int nresults, int errfunc);
 using lua_rawseti_t = void(__cdecl *)(void *L, int idx, int n);
+using lua_rawgeti_t = void(__cdecl *)(void *L, int idx, int n);
 using lua_next_t = int(__cdecl *)(void *L, int idx);
 using lua_checkstack_t = int(__cdecl *)(void *L, int size);
 using lua_gettable_t = void(__cdecl *)(void *L, int idx);
@@ -168,6 +169,9 @@ extern const luaL_error_t Error;
 extern const luaL_argerror_t ArgError;
 extern const lua_pcall_t PCall;
 extern const lua_rawseti_t RawSetI;
+// lua_rawgeti(L, idx, n): pushes t[n] for the table at `idx`, without
+// metamethods.
+extern const lua_rawgeti_t RawGetI;
 // lua_next(L, idx): pops a key from the stack, pushes the next key+value
 // pair from the table at `idx`, and returns non-zero — or pushes nothing
 // and returns 0 at the end of the table. The standard table-iteration
@@ -209,14 +213,6 @@ inline unsigned int StrLen(void *L, int idx) {
     unsigned int len = 0;
     ToLString(L, idx, &len);
     return len;
-}
-
-// Convenience: lua_rawgeti emulation via PushNumber + RawGet. Pushes
-// `T[i]` where T is at absolute stack index `idx`. Caller is
-// responsible for popping the result when done.
-inline void RawGetI(void *L, int idx, int i) {
-    PushNumber(L, static_cast<double>(i));
-    RawGet(L, idx);
 }
 
 // Pushes the error handler seterrorhandler set and returns its stack index,

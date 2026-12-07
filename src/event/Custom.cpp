@@ -26,7 +26,7 @@ namespace {
 // Reservations registered by `AutoReserve` at static-init time, before
 // any engine code runs. `RegisterReservedEvents` (called from the
 // GameUI post-hook) walks this list to build the extended name array.
-constexpr int MAX_RESERVED = 32;
+constexpr int MAX_RESERVED = 128;
 struct ReservedName {
     const char *name;
     int slot;  // -1 until RegisterReservedEvents has run

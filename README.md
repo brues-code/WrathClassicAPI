@@ -54,6 +54,7 @@ Per-function reference with shape, semantics, and edge cases is in
 | Macro     | `GetMacroIcons`, `GetMacroItemIcons`, `GetLooseMacroIcons`, `GetLooseMacroItemIcons` |
 | Mixins    | `Mixin`, `CreateFromMixins`, `CreateAndInitFromMixin` |
 | Model Scene | `ModelScene` frame type (actors, camera, light, fog), `ModelSceneActor` (spell visual kits; units, `TryOn`, `Undress` and sheathing; riders on mounts), `Enum.ItemTryOnReason`, the scene templates with the orbit camera, `C_ModelInfo`, `Vector3D`, Catmull-Rom splines, `GetCursorDelta`, `GetScaledCursorDelta`, `Enum.ModelBlendOperation`, `Enum.ModelLightType`, `Enum.ModelSceneType`, `Enum.UIModelSceneFlags` |
+| Nameplates | `C_NamePlate.GetNamePlates`, `C_NamePlate.GetNamePlateForUnit`, the `nameplateN` unit tokens (with unit events) |
 | Player Info | `C_PlayerInfo.CanUseItem`, `C_PlayerInfo.GetAlternateFormInfo`, `C_Glue.IsOnGlueScreen`, `GetSheathState`, `GetShapeshiftFormID` |
 | Quest Log | `C_QuestLog.GetQuestIDForLogIndex`, `C_QuestLog.ReadyForTurnIn`, `C_QuestLog.GetTitleForQuestID`, `C_QuestLog.RequestLoadQuestByID` |
 | Regions   | `SetShown` on frames, textures and font strings |
@@ -98,6 +99,8 @@ Per-function reference with shape, semantics, and edge cases is in
 | `UNIT_POWER_UPDATE` / `UNIT_POWER_FREQUENT` | `unitTarget, powerType` | When a unit's power of any type changes, once for each token that names the unit. `powerType` is a token such as `"MANA"` or `"RUNIC_POWER"` |
 | `UNIT_MAXPOWER` | `unitTarget, powerType` | When a unit's maximum power of any type changes, once for each token that names the unit |
 | `UNIT_AURA_DELTA` | `unitTarget, updateInfo` | At most once per frame when a unit's auras change, once for each token that names the unit. `updateInfo` lists the auras added, changed and removed |
+| `NAME_PLATE_CREATED` | `namePlateFrame` | The first time a nameplate frame is shown |
+| `NAME_PLATE_UNIT_ADDED` / `NAME_PLATE_UNIT_REMOVED` | `unitToken` | When a unit gets or loses a nameplate. `unitToken` is its `nameplateN` token |
 | `PLAYER_SOFT_ENEMY_CHANGED` / `PLAYER_SOFT_FRIEND_CHANGED` | *(none)* | When the `softenemy` / `softfriend` unit changes to a different unit, or to nothing |
 | `PLAYER_SOFT_INTERACT_CHANGED` | `oldTarget, newTarget` | When the `softinteract` object changes, and when you become able or unable to interact with it from where you stand (then both GUIDs are the same) |
 | `PLAYER_SOFT_TARGET_INTERACTION` | *(none)* | When `C_PlayerInteractionManager.InteractUnit` uses a `soft…` or `any…` token, for example from the Interact Key |

@@ -52,10 +52,11 @@ using ScriptRegister_t = void(__fastcall *)(void *this_, void *edx_unused,
 // it at most once per frame pointer (gated by `refKey <= 0`), so the
 // refcount tops out at one increment per pool slot.
 //
-// Defensive fallback: if the registry slot exists but isn't a table any
-// more (freed elsewhere), re-register to rebuild a fresh wrapper. This
-// shouldn't happen in practice — the engine only unrefs on frame
-// destruction.
+// If the registry slot no longer holds this frame's wrapper (a table whose
+// [0] is the frame), re-register to rebuild one. Engine frames that outlive
+// a Lua state — nameplates and chat bubbles survive /reload on the engine's
+// unused lists — can carry a ref from the old state, which the new state
+// may have given to anything.
 void Push(void *L, void *frame) {
     auto scriptRegister = reinterpret_cast<ScriptRegister_t>(
         static_cast<uintptr_t>(Offsets::FUN_FRAMESCRIPT_OBJECT_SCRIPT_REGISTER));
@@ -70,8 +71,13 @@ void Push(void *L, void *frame) {
     }
 
     Game::Lua::RawGetI(L, Game::Lua::REGISTRY_INDEX, refKey);
-    if (Game::Lua::Type(L, -1) == Game::Lua::TYPE_TABLE)
-        return;
+    if (Game::Lua::Type(L, -1) == Game::Lua::TYPE_TABLE) {
+        Game::Lua::RawGetI(L, -1, 0);
+        const bool wrapsFrame = Game::Lua::ToUserdata(L, -1) == frame;
+        Game::Lua::SetTop(L, -2);
+        if (wrapsFrame)
+            return;
+    }
     Game::Lua::SetTop(L, -2);
 
     // Slot got freed somewhere — re-register to rebuild a fresh wrapper

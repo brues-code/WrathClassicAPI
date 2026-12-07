@@ -44,8 +44,8 @@ namespace Event::Custom {
 //     memory: /reload goes through a different path that doesn't
 //     repopulate the event table.
 //
-// Same name reserved twice is deduped; more than 32 names silently
-// drops the overflow (matches ClassicAPI's MAX_RESERVED cap).
+// Same name reserved twice is deduped; more than 128 names silently
+// drops the overflow.
 struct AutoReserve {
     explicit AutoReserve(const char *name);
 };

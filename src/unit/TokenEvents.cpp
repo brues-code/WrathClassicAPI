@@ -12,34 +12,38 @@
 // WrathClassicAPI. If not, see <https://www.gnu.org/licenses/>.
 
 // Every unit event the engine fires (UNIT_HEALTH, UNIT_AURA, …) reaches
-// `softenemy`, `softfriend` and `softinteract` as it reaches `target`, in two
-// steps, the way the engine makes its own tokens:
+// `nameplateN`, `softenemy`, `softfriend` and `softinteract` as it reaches
+// `target`, in two steps, the way the engine makes its own tokens:
 //
 // Watching. A unit's field changes fire events only while its script
 // registration mask (CGUnit_C::m_scriptRegistration) is nonzero.
 // UpdateScriptRegistration rebuilds the mask from the engine's own reasons
 // (player, pet, party, raid, target, arena) on every target / group / pet
 // change, dropping any other bit; a post-hook puts UNIT_SCRIPT_REG_SOFT back
-// on a unit that holds a soft token, through the engine's RegisterScript,
-// which starts the field watch on 0 -> nonzero. The soft driver calls
-// Refresh when a soft unit changes.
+// on a unit that holds one of these tokens, through the engine's
+// RegisterScript, which starts the field watch on 0 -> nonzero. The soft and
+// nameplate drivers call Refresh when a unit gains or loses a token.
 //
 // Naming. Script_GetTokenIDsFromGUID is the engine's one GUID -> tokens map
 // for unit events (Script_SendUnitSignal fires each event once per token).
-// A post-hook returns the engine's tokens plus the soft ones, from buffers of
-// our own: the engine's holds eight, and other client mods that hook the
-// same function append into whatever array it returns. For a SoftTargetForce
-// target it drops `target` (Target::Reason::Hidden).
+// A post-hook returns the engine's tokens plus ours, from buffers of our own:
+// the engine's holds eight, and other client mods that hook the same function
+// append into whatever array it returns. `nameplateN` goes where 3.80.2 lists
+// it (after player, vehicle, pet, party and raid tokens), the soft tokens
+// last. For a SoftTargetForce target it drops `target`
+// (Target::Reason::Hidden).
 
 #include "unit/TokenEvents.h"
 
 #include "Game.h"
 #include "Offsets.h"
+#include "nameplate/Plates.h"
 #include "object/Object.h"
 #include "target/Reason.h"
 #include "target/SoftInteract.h"
 #include "target/SoftUnit.h"
 
+#include <cstdio>
 #include <cstring>
 
 namespace Unit::TokenEvents {
@@ -53,10 +57,10 @@ using TokenIds_t = char **(__cdecl *)(const uint64_t *guid, int *count);
 constexpr int kSlots = 16;
 constexpr size_t kTokenSize = 32;
 
-bool HasSoftToken(uint64_t guid) {
+bool HasToken(uint64_t guid) {
     using Target::SoftUnit::Side;
     return guid != 0 && (guid == Target::SoftUnit::Get(Side::Enemy) || guid == Target::SoftUnit::Get(Side::Friend) ||
-                         guid == Target::SoftInteract::Get());
+                         guid == Target::SoftInteract::Get() || NamePlate::TokenIndex(guid) != 0);
 }
 
 // --- watching ----------------------------------------------------------------
@@ -65,7 +69,7 @@ Update_t g_updateOriginal = nullptr;
 
 void __fastcall Update_h(void *unit, void * /*edx*/) {
     g_updateOriginal(unit);
-    if (unit != nullptr && HasSoftToken(Object::Guid(unit)))
+    if (unit != nullptr && HasToken(Object::Guid(unit)))
         reinterpret_cast<ScriptBits_t>(static_cast<uintptr_t>(Offsets::FUN_UNIT_REGISTER_SCRIPT))(
             unit, Offsets::UNIT_SCRIPT_REG_SOFT);
 }
@@ -86,25 +90,39 @@ void Append(int &n, uint64_t guid, uint64_t soft, const char *token) {
         strncpy_s(g_tokens[n++], kTokenSize, token, _TRUNCATE);
 }
 
+void AppendNamePlate(int &n, int index) {
+    if (n < kSlots)
+        std::snprintf(g_tokens[n++], kTokenSize, "nameplate%d", index);
+}
+
 char **__cdecl TokenIds_h(const uint64_t *guid, int *count) {
     char **engine = g_tokenIdsOriginal(guid, count);
     if (engine == nullptr || guid == nullptr)
         return engine;
     // A SoftTargetForce target is no one's `target`.
     const bool hidden = Target::Reason::Hidden() && *guid == Target::Reason::Selection();
-    if (!hidden && !HasSoftToken(*guid))
+    if (!hidden && !HasToken(*guid))
         return engine;
     const int total = *count < kSlots ? *count : kSlots;
     for (int i = 0; i < kSlots; ++i)
         g_tokens[i] = g_buffers[i];
     int n = 0;
-    for (int i = 0; i < total; ++i) {
+    int nameplate = NamePlate::TokenIndex(*guid);
+    for (int i = 0; i < total && n < kSlots; ++i) {
         if (hidden && _stricmp(engine[i], "target") == 0)
             continue;
+        if (nameplate != 0 && !NamePlate::RanksAheadOfToken(engine[i])) {
+            AppendNamePlate(n, nameplate);
+            nameplate = 0;
+            if (n >= kSlots)
+                break;
+        }
         if (engine[i] != g_tokens[n])
             strncpy_s(g_tokens[n], kTokenSize, engine[i], _TRUNCATE);
         ++n;
     }
+    if (nameplate != 0)
+        AppendNamePlate(n, nameplate);
     using Target::SoftUnit::Side;
     Append(n, *guid, Target::SoftUnit::Get(Side::Enemy), "softenemy");
     Append(n, *guid, Target::SoftUnit::Get(Side::Friend), "softfriend");

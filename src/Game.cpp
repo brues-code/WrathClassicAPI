@@ -51,6 +51,7 @@ namespace Lua {
     F(ArgError,    luaL_argerror,   LUAL_ARG_ERROR)   \
     F(PCall,       lua_pcall,       LUA_PCALL)        \
     F(RawSetI,     lua_rawseti,     LUA_RAW_SETI)     \
+    F(RawGetI,     lua_rawgeti,     LUA_RAW_GETI)     \
     F(Next,        lua_next,        LUA_NEXT)         \
     F(CheckStack,  lua_checkstack,  LUA_CHECK_STACK)  \
     F(GetTable,    lua_gettable,    LUA_GET_TABLE)    \

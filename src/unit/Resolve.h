@@ -73,9 +73,9 @@ inline const char *GuidToToken(const uint32_t guid[2]) {
 // All unit-token keywords currently naming `guid`, written into a shared static
 // buffer; sets *outCount and returns the token array (or nullptr if the local
 // player isn't in world). This is the engine's authoritative list — the same one
-// it walks to name a unit when firing UNIT_* events — so custom tokens other
-// loaded mods hook in (e.g. awesome_wotlk's "nameplateN") appear here too. Copy
-// any entry (push to Lua) before the next engine call.
+// it walks to name a unit when firing UNIT_* events — so the tokens
+// Unit::TokenEvents adds there ("nameplateN", the soft tokens) appear here too.
+// Copy any entry (push to Lua) before the next engine call.
 inline const char *const *GuidToTokens(const uint32_t guid[2], int *outCount) {
     using Fn = const char *const *(__cdecl *)(const uint32_t *guidPair, int *count);
     return reinterpret_cast<Fn>(Offsets::FUN_GUID_TO_UNIT_KEYWORDS)(guid, outCount);

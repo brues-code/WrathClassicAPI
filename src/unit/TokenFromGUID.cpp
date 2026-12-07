@@ -19,9 +19,9 @@
 // resolves it through the engine's authoritative keyword list (Unit::GuidToTokens
 // — the chokepoint the engine itself walks to name a unit for UNIT_* events),
 // falling back to the single-token resolver only for "mouseover" (which the
-// keyword list omits). Going through that chokepoint means custom tokens other
-// loaded mods register there — e.g. awesome_wotlk's "nameplateN" — resolve here
-// too, so the token returned is exactly what the game would call the unit.
+// keyword list omits). Going through that chokepoint means the tokens
+// WrathClassicAPI adds there ("nameplateN", the soft tokens) resolve here too,
+// so the token returned is exactly what the game would call the unit.
 
 #include "Game.h"
 #include "Guid.h"
