@@ -4765,4 +4765,31 @@ enum Offsets {
     // (the commentator view excepted).
     FUN_CGCAMERA_CONSTRUCTOR = 0x00606B30,
     OFF_CAMERA_FIELD_OF_VIEW = 0x40,
+
+    // ---- Camera indirect visibility (src/camera/IndirectVisibility.cpp) ---
+    //
+    // CGCamera::CollideCameraWithWorld — `uint __thiscall(camera, const
+    // C3Vector *target, float *distance, float *height, const C3Vector
+    // *offset, float liquid, float *extent)` ret 0x18: the follow camera's
+    // collision. It raises the eye `height` above `target` (shortened by a
+    // ceiling: CAMERA_STATE_HEIGHT_COLLISION), sweeps from there back along
+    // the camera's forward row to the wanted distance (the larger of
+    // OFF_CAMERA_DISTANCE and its smoothing target) and shortens `distance`
+    // to a hit (CAMERA_STATE_DISTANCE_COLLISION), then caps it at
+    // OFF_CAMERA_DISTANCE. CGCamera::GetCameraPosition — `C3Vector
+    // *__thiscall(camera, C3Vector *out, const C3Vector *target, float
+    // distance, const C3Vector *offset)` ret 0x10: the eye `distance` back
+    // from `target` plus `offset`. CGCamera::GetCollisionQueryFlags — `uint
+    // __cdecl()`: the World::Intersect mask the camera sweeps with. The
+    // camera's rows come from its vtable, `C3Vector *__thiscall(camera,
+    // C3Vector *out)`: VTBL_CAMERA_LEFT (the second row) and VTBL_CAMERA_UP.
+    FUN_CAMERA_COLLIDE_WITH_WORLD = 0x00605D60,
+    FUN_CAMERA_GET_POSITION = 0x00601D60,
+    FUN_CAMERA_GET_COLLISION_FLAGS = 0x005FEC50,
+    VTBL_CAMERA_UP = 0x0C,
+    OFF_CAMERA_DISTANCE = 0x118,
+    OFF_CAMERA_TARGET_GUID = 0x88,
+    CAMERA_STATE_DISTANCE_COLLISION = 0x10000,
+    CAMERA_STATE_HEIGHT_COLLISION = 0x20000,
+    OFF_OBJECT_FIELD_SCALE_X = 0x10, // in the object fields at OFF_OBJECT_DESCRIPTORS
 };
