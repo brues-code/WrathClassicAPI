@@ -4682,4 +4682,12 @@ enum Offsets {
     // Spell_C::GetSpellRange — `void __cdecl(CGUnit_C *caster, int spellID,
     // float *min, float *max, CGObject_C *target)`.
     FUN_SPELL_GET_RANGE = 0x00802C30,
+
+    // CGPlayer_C::GetLanguageSkill — `int __thiscall(player, uint language,
+    // uint *skill)`: the active player's skill in a Languages.dbc language
+    // (0 when it is not known). CGChat::TranslateMessage shows a message as
+    // sent for language 0 or skill LANGUAGE_SKILL_FULL and up, and garbles it
+    // otherwise.
+    FUN_PLAYER_GET_LANGUAGE_SKILL = 0x006E0640,
+    LANGUAGE_SKILL_FULL = 300,
 };

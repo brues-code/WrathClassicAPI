@@ -50,7 +50,9 @@ using Callback = bool(__cdecl *)(Handle cvar, const char *prev, const char *valu
 // Registers a game cvar the way the engine registers its own, or returns the
 // one already registered (the value Config.wtf or this session set stays).
 // `name`, `help` and `value` must outlive the process (string literals).
+// `flags` are the engine's: where it is saved (Offsets::CVAR_FLAG_ACCOUNT or
+// CVAR_FLAG_CHARACTER; neither saves to Config.wtf) and CVAR_FLAG_HIDDEN.
 Handle Register(const char *name, const char *help, const char *value,
-                Callback callback = nullptr);
+                Callback callback = nullptr, uint32_t flags = 0);
 
 } // namespace CVar

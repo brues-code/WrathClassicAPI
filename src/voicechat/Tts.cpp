@@ -40,6 +40,8 @@
 // notify callback is a window message that thread pumps every frame, so the
 // events fire on the main thread.
 
+#include "voicechat/Tts.h"
+
 #include "Game.h"
 #include "event/Custom.h"
 
@@ -431,5 +433,12 @@ void RegisterLuaFunctions() {
 const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};
 
 } // namespace
+
+std::vector<Voice> InstalledVoices() {
+    std::vector<Voice> voices;
+    for (const VoiceEntry &entry : EnumerateVoices())
+        voices.push_back({entry.voiceID, WideToUtf8(entry.name.c_str())});
+    return voices;
+}
 
 } // namespace VoiceChat::Tts
