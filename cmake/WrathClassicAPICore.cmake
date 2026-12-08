@@ -78,6 +78,9 @@ function(wrathclassicapi_add_core target)
     target_compile_definitions(${target} PRIVATE
         WRATHCLASSICAPI_VERSION_VALUE=${WRATHCLASSICAPI_VERSION_VALUE})
 
+    # COM, for the text-to-speech engine (voicechat/Tts.cpp).
+    target_link_libraries(${target} PRIVATE ole32)
+
     # Compile every source file as its own parallel job (MSBuild's
     # MultiToolTask; other generators ignore it). Offsets.h and Game.h reach
     # nearly every file, so an edit to either rebuilds the whole target, and

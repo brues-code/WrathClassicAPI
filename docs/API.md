@@ -300,6 +300,10 @@ Conventions:
   - [Aura instance IDs](#aura-instance-ids)
   - [`UNIT_AURA_DELTA`](#unit_aura_delta)
   - [`AuraData` table shape](#auradata-table-shape)
+- [Voice Chat](#voice-chat)
+  - [`C_VoiceChat.GetTtsVoices()` / `GetRemoteTtsVoices()`](#c_voicechatgetttsvoices--getremotettsvoices)
+  - [`C_VoiceChat.SpeakText(voiceID, text, rate, volume [, overlap])`](#c_voicechatspeaktextvoiceid-text-rate-volume--overlap)
+  - [`C_VoiceChat.StopSpeakingText()`](#c_voicechatstopspeakingtext)
 - [XML Templates](#xml-templates)
   - [`mixin="Name, ..."`](#mixinname-)
   - [`<KeyValues>`](#keyvalues)
@@ -5789,6 +5793,60 @@ f:SetScript("OnEvent", function(_, _, unit, info)
         buffs[id] = nil
     end
 end)
+```
+
+---
+
+## Voice Chat
+
+Text to speech, spoken with the voices installed on the computer.
+
+### `C_VoiceChat.GetTtsVoices()` / `GetRemoteTtsVoices()`
+
+Returns an array of the installed text-to-speech voices. Each entry is
+`{ voiceID = number, name = string }`. The first voice has `voiceID` `0`.
+The array is empty when the computer has no speech engine. Both functions
+return the same voices, because all speech plays on this computer.
+
+When the installed voices change, a call fires
+`VOICE_CHAT_TTS_VOICES_UPDATE`.
+
+### `C_VoiceChat.SpeakText(voiceID, text, rate, volume [, overlap])`
+
+Speaks `text` with the voice `voiceID`.
+
+- `rate` is from `-10` (slowest) to `10` (fastest); `0` is normal.
+  `volume` is from `0` to `100`. Values outside these ranges are clamped.
+  `Constants.TTSConstants` holds the limits and the defaults.
+- Without `overlap`, the text replaces the speech that is playing. With
+  `overlap` `true`, the text plays at the same time as other speech.
+- `text` can contain SAPI XML tags, for example
+  `<bookmark mark="name"/>`, `<silence msec="500"/>` or
+  `<rate absspeed="5">`.
+- Empty text speaks nothing and fires no event.
+
+Each call gets a new utterance ID. The events give the ID of the speech
+they are about:
+
+| Event | Payload | When |
+|---|---|---|
+| `VOICE_CHAT_TTS_SPEAK_TEXT_UPDATE` | `status, utteranceID` | at once, with `status` `Enum.VoiceTtsStatusCode.InputTextEnqueued` |
+| `VOICE_CHAT_TTS_PLAYBACK_STARTED` | `utteranceID` | the speech starts to play |
+| `VOICE_CHAT_TTS_PLAYBACK_BOOKMARK` | `utteranceID, bookmarkName` | the speech reaches a `<bookmark>` tag |
+| `VOICE_CHAT_TTS_PLAYBACK_FINISHED` | `utteranceID` | the speech has played to its end |
+| `VOICE_CHAT_TTS_PLAYBACK_FAILED` | `utteranceID, status` | the speech cannot play: `status` is `EngineAllocationFailed` (no speech engine), `InvalidArgument` (no voice with that ID) or `InternalError` |
+
+Speech that is replaced or stopped fires no more events.
+
+### `C_VoiceChat.StopSpeakingText()`
+
+Stops all speech that is playing.
+
+```lua
+local voices = C_VoiceChat.GetTtsVoices()
+if voices[1] then
+    C_VoiceChat.SpeakText(voices[1].voiceID, "Pull in five seconds", 0, 100)
+end
 ```
 
 ---
