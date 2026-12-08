@@ -17,6 +17,37 @@
 
 namespace Game::Lua::Boxed {
 
+namespace {
+
+void SetFunction(void *L, const char *name, CFunction fn) {
+    PushCClosure(L, fn, 0);
+    SetField(L, -2, name);
+}
+
+} // namespace
+
+void CreateMetatable(void *L, const char *key, const Method *methods, std::size_t count, CFunction gc,
+                     CFunction tostring, CFunction eq) {
+    PushMetatable(L, key);
+    const bool exists = Type(L, -1) == TYPE_TABLE;
+    SetTop(L, -2);
+    if (exists)
+        return;
+    PushString(L, key);
+    NewTable(L);
+    NewTable(L);
+    for (std::size_t i = 0; i < count; ++i)
+        SetFunction(L, methods[i].name, methods[i].fn);
+    SetField(L, -2, "__index");
+    SetFunction(L, "__gc", gc);
+    SetFunction(L, "__tostring", tostring);
+    if (eq != nullptr)
+        SetFunction(L, "__eq", eq);
+    PushBool(L, false);
+    SetField(L, -2, "__metatable");
+    RawSet(L, REGISTRY_INDEX);
+}
+
 void PushMetatable(void *L, const char *key) {
     PushString(L, key);
     RawGet(L, REGISTRY_INDEX);

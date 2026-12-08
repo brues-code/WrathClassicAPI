@@ -86,6 +86,7 @@ using lua_toboolean_t = int(__cdecl *)(void *L, int idx);
 // luaL_error is variadic — the typedef stops at the format string;
 // callers supply additional args at the call site (cdecl pushes them).
 using luaL_error_t = int(__cdecl *)(void *L, const char *fmt, ...);
+using lua_error_t = int(__cdecl *)(void *L);
 using luaL_argerror_t = int(__cdecl *)(void *L, int narg, const char *extramsg);
 using lua_pcall_t = int(__cdecl *)(void *L, int nargs, int nresults, int errfunc);
 using lua_rawseti_t = void(__cdecl *)(void *L, int idx, int n);
@@ -163,6 +164,8 @@ extern const luaL_checklstring_t CheckLString;
 extern const lua_touserdata_t ToUserdata;
 extern const lua_toboolean_t ToBoolean;
 extern const luaL_error_t Error;
+// lua_error: raises the value on top, with no position in front.
+extern const lua_error_t RawError;
 // luaL_argerror: raises "bad argument #narg to 'func' (extramsg)". The modern
 // client raises a C_ function's "Usage: ..." string this way when an argument
 // is missing or invalid.

@@ -21,13 +21,13 @@
 // function ourselves.
 //
 // Each returned row is `{ baseTag = "FOO_COLOR", color = ColorMixin }`, as
-// 3.80 builds it (0x140E122B0): `color` carries r, g, b, a and ColorMixin's
-// methods, once ColorMixin exists (the addon's Color.lua defines it before it
-// calls this).
+// 3.80 builds it (0x140E122B0): `color` carries r, g, b, a (each byte / 255 in
+// float, lua/MixinTable) and ColorMixin's methods, once ColorMixin exists (the
+// addon's Color.lua defines it before it calls this).
 
 #include "ColorData.h"
 #include "Game.h"
-#include "baselib/Mixin.h"
+#include "lua/MixinTable.h"
 
 #include <cstdint>
 
@@ -35,48 +35,19 @@ namespace UI::Color {
 
 namespace {
 
-struct RGBA {
-    double r, g, b, a;
-};
-
-RGBA Decode(int32_t argb) {
-    const uint32_t v = static_cast<uint32_t>(argb);
-    return {
-        static_cast<double>((v >> 16) & 0xFF) / 255.0,
-        static_cast<double>((v >> 8) & 0xFF) / 255.0,
-        static_cast<double>(v & 0xFF) / 255.0,
-        static_cast<double>((v >> 24) & 0xFF) / 255.0,
-    };
-}
-
-// Pushes a `{r=, g=, b=, a=}` table carrying ColorMixin's methods.
-void PushColor(void *L, const RGBA &c) {
-    Game::Lua::NewTable(L);
-    const int color = Game::Lua::GetTop(L);
-    Game::Lua::GetGlobal(L, "ColorMixin");
-    if (Game::Lua::Type(L, -1) == Game::Lua::TYPE_TABLE)
-        BaseLib::Mixin::Into(L, color, color + 1);
-    Game::Lua::SetTop(L, color);
-    Game::Lua::SetFieldNumber(L, "r", c.r);
-    Game::Lua::SetFieldNumber(L, "g", c.g);
-    Game::Lua::SetFieldNumber(L, "b", c.b);
-    Game::Lua::SetFieldNumber(L, "a", c.a);
-}
-
 int __cdecl Script_GetColors(void *L) {
     Game::Lua::SetTop(L, 0);
     Game::Lua::NewTable(L); // outer array at stack index 1
 
     for (int i = 0; i < ColorData::kColorCount; ++i) {
         const auto &entry = ColorData::kColors[i];
-        const RGBA c = Decode(entry.argb);
 
         // Build the inner row table on top of the outer.
         Game::Lua::NewTable(L); // stack: [outer, inner]
 
         Game::Lua::SetFieldString(L, "baseTag", entry.baseTag);
 
-        PushColor(L, c);             // stack: [outer, inner, color]
+        Game::Lua::MixinTable::PushColor(L, static_cast<uint32_t>(entry.argb)); // stack: [outer, inner, color]
         Game::Lua::SetField(L, -2, "color"); // inner.color = color; pops color.
 
         // outer[i+1] = inner. lua_rawseti would be ideal but we don't

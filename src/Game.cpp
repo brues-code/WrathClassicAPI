@@ -48,6 +48,7 @@ namespace Lua {
     F(ToUserdata,  lua_touserdata,  LUA_TO_USERDATA)  \
     F(ToBoolean,   lua_toboolean,   LUA_TO_BOOLEAN)   \
     F(Error,       luaL_error,      LUAL_ERROR)       \
+    F(RawError,    lua_error,       LUA_ERROR)        \
     F(ArgError,    luaL_argerror,   LUAL_ARG_ERROR)   \
     F(PCall,       lua_pcall,       LUA_PCALL)        \
     F(RawSetI,     lua_rawseti,     LUA_RAW_SETI)     \

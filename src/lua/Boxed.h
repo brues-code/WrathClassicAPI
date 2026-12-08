@@ -13,11 +13,31 @@
 
 #pragma once
 
+#include "Game.h"
+
+#include <cstddef>
+
 // A userdata class: each value is a full userdata holding one C++ pointer, and
 // the class's metatable is kept in the registry under a string key. The
 // metatable's identity is what marks a value as the class's, as luaL_checkudata
 // does.
 namespace Game::Lua::Boxed {
+
+struct Method {
+    const char *name;
+    CFunction fn;
+};
+
+// Builds the class's metatable in this Lua state unless it exists: `__index`
+// with the methods, `__gc`, `__tostring`, `__eq` when one is given, and
+// `__metatable` false so scripts cannot reach it.
+void CreateMetatable(void *L, const char *key, const Method *methods, std::size_t count, CFunction gc,
+                     CFunction tostring, CFunction eq);
+template <std::size_t N>
+void CreateMetatable(void *L, const char *key, const Method (&methods)[N], CFunction gc, CFunction tostring,
+                     CFunction eq = nullptr) {
+    CreateMetatable(L, key, methods, N, gc, tostring, eq);
+}
 
 // Pushes the class's metatable (nil when it was not made in this Lua state).
 void PushMetatable(void *L, const char *key);

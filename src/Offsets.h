@@ -1052,6 +1052,10 @@ enum Offsets {
     LUA_SET_FIELD     = 0x0084E900, // void lua_setfield(L, idx, name) — atomic pushstring+insert+settable
     LUA_RAW_SET       = 0x0084E970, // void lua_rawset(L, idx)
     LUAL_ERROR        = 0x0084F280, // int  luaL_error(L, fmt, ...) (cdecl, varargs)
+    // lua_error: raises the value on top as it is, with no "file:line:" in
+    // front (luaL_error 0x0084F280 ends by calling it; it calls luaG_errormsg
+    // 0x00850830).
+    LUA_ERROR         = 0x0084EF30, // int  lua_error(L)
     LUAL_ARG_ERROR    = 0x0084F8B0, // int  luaL_argerror(L, narg, extramsg) — "bad argument #n to 'f' (msg)"
     LUAL_CHECK_LSTRING = 0x0084F9F0, // const char *luaL_checklstring(L, narg, len*) — "string expected, got x"
     LUA_TO_USERDATA   = 0x0084E1C0, // void *lua_touserdata(L, idx) — returns NULL for non-userdata
