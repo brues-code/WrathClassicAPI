@@ -54,7 +54,7 @@ Per-function reference with shape, semantics, and edge cases is in
 | Macro     | `GetMacroIcons`, `GetMacroItemIcons`, `GetLooseMacroIcons`, `GetLooseMacroItemIcons` |
 | Mixins    | `Mixin`, `CreateFromMixins`, `CreateAndInitFromMixin` |
 | Model Scene | `ModelScene` frame type (actors, camera, light, fog), `ModelSceneActor` (spell visual kits; units, `TryOn`, `Undress` and sheathing; riders on mounts), `Enum.ItemTryOnReason`, the scene templates with the orbit camera, `C_ModelInfo`, `Vector3D`, Catmull-Rom splines, `GetCursorDelta`, `GetScaledCursorDelta`, `Enum.ModelBlendOperation`, `Enum.ModelLightType`, `Enum.ModelSceneType`, `Enum.UIModelSceneFlags` |
-| Nameplates | `C_NamePlate.GetNamePlates`, `C_NamePlate.GetNamePlateForUnit`, the `nameplateN` unit tokens (with unit events) |
+| Nameplates | `C_NamePlate.GetNamePlates`, `C_NamePlate.GetNamePlateForUnit`, `C_NamePlate.GetNamePlateSize`, `C_NamePlate.SetNamePlateSize`, `C_NamePlateManager.GetNamePlateHitTestInsets`, `C_NamePlateManager.SetNamePlateHitTestInsets`, the `nameplateN` unit tokens (with unit events), the `nameplateMaxDistance` cvar |
 | Player Info | `C_PlayerInfo.CanUseItem`, `C_PlayerInfo.GetAlternateFormInfo`, `C_Glue.IsOnGlueScreen`, `GetSheathState`, `GetShapeshiftFormID` |
 | Quest Log | `C_QuestLog.GetQuestIDForLogIndex`, `C_QuestLog.ReadyForTurnIn`, `C_QuestLog.GetTitleForQuestID`, `C_QuestLog.RequestLoadQuestByID` |
 | Regions   | `SetShown` on frames, textures and font strings |

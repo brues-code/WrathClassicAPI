@@ -51,11 +51,10 @@
 #include "Game.h"
 #include "Offsets.h"
 #include "object/Object.h"
+#include "patch/Patch.h"
 #include "target/Reason.h"
 #include "target/SoftUnit.h"
 #include "unit/Player.h"
-
-#include <windows.h>
 
 #include <cstdint>
 
@@ -126,23 +125,10 @@ const Game::HookAutoRegister _autoCombatHook{Offsets::FUN_PLAYER_AUTO_COMBAT_STE
                                              reinterpret_cast<void *>(&AutoCombatStep_h),
                                              reinterpret_cast<void **>(&g_autoCombatOriginal)};
 
-// Points the 4-byte absolute operand at `operand` to `to`, when it still
-// holds `from`.
-void RedirectOperand(uintptr_t operand, uint32_t from, const void *to) {
-    auto *site = reinterpret_cast<uint32_t *>(operand);
-    DWORD protect = 0;
-    if (!VirtualProtect(site, sizeof(*site), PAGE_EXECUTE_READWRITE, &protect))
-        return;
-    if (*site == from)
-        *site = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(to));
-    VirtualProtect(site, sizeof(*site), protect, &protect);
-    FlushInstructionCache(GetCurrentProcess(), site, sizeof(*site));
-}
-
 void RedirectAutoRanged() {
     const auto *unit = reinterpret_cast<const uint8_t *>(&g_autoRangedUnit);
-    RedirectOperand(Offsets::OPERAND_AUTO_COMBAT_TARGET_LO, Offsets::VAR_TARGET_GUID, unit);
-    RedirectOperand(Offsets::OPERAND_AUTO_COMBAT_TARGET_HI, Offsets::VAR_TARGET_GUID + 4, unit + 4);
+    Patch::RedirectOperand(Offsets::OPERAND_AUTO_COMBAT_TARGET_LO, Offsets::VAR_TARGET_GUID, unit);
+    Patch::RedirectOperand(Offsets::OPERAND_AUTO_COMBAT_TARGET_HI, Offsets::VAR_TARGET_GUID + 4, unit + 4);
 }
 
 const Game::ModuleAutoRegister _autoreg{&RedirectAutoRanged};

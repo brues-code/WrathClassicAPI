@@ -155,6 +155,9 @@ Conventions:
   - [`C_NamePlate.GetNamePlates()`](#c_nameplategetnameplates)
   - [`C_NamePlate.GetNamePlateForUnit(unitToken [, includeForbidden])`](#c_nameplategetnameplateforunitunittoken--includeforbidden)
   - [`nameplateN` unit tokens](#nameplaten-unit-tokens)
+  - [Nameplate distance (`nameplateMaxDistance`)](#nameplate-distance-nameplatemaxdistance)
+  - [`C_NamePlate.SetNamePlateSize(width, height)` / `GetNamePlateSize()`](#c_nameplatesetnameplatesizewidth-height--getnameplatesize)
+  - [`C_NamePlateManager.SetNamePlateHitTestInsets(type, left, right, top, bottom)` / `GetNamePlateHitTestInsets(type)`](#c_nameplatemanagersetnameplatehittestinsetstype-left-right-top-bottom--getnameplatehittestinsetstype)
   - [`NAME_PLATE_CREATED` / `NAME_PLATE_UNIT_ADDED` / `NAME_PLATE_UNIT_REMOVED` events](#name_plate_created--name_plate_unit_added--name_plate_unit_removed-events)
 - [Player Info](#player-info)
   - [`C_PlayerInfo.CanUseItem(item)`](#c_playerinfocanuseitemitem)
@@ -2853,6 +2856,61 @@ f:SetScript("OnEvent", function(self, event, arg)
         C_NamePlate.GetNamePlateForUnit(arg).myText:SetText("")
     end
 end)
+```
+
+### Nameplate distance (`nameplateMaxDistance`)
+
+The `nameplateMaxDistance` CVar is the farthest, in yards, that a unit
+shows a nameplate. It is `41` by default and takes `0` to `1000`; a
+value outside that range counts as the nearest end. It is saved with your
+settings and takes effect at once. In arenas, nameplates show at any
+distance.
+
+Units the game has not loaded around you have no nameplate, however large
+the value.
+
+```lua
+SetCVar("nameplateMaxDistance", "60")
+```
+
+### `C_NamePlate.SetNamePlateSize(width, height)` / `GetNamePlateSize()`
+
+`SetNamePlateSize` sets the size of every nameplate, in the units
+`Frame:SetSize` takes. It resizes the nameplates now shown, and every
+nameplate takes the size when it is shown for a unit. The size is the
+area the cursor finds a nameplate in, for hover and clicks. The
+nameplate's health bar, cast bar and level grow and shrink with it; the
+name text keeps its size. The size lasts until you exit the game,
+`/reload` included.
+
+`GetNamePlateSize` returns `width, height`: the size set last, or the
+game's own nameplate size before any.
+
+A missing or non-number argument raises an error.
+
+```lua
+C_NamePlate.SetNamePlateSize(140, 40)   -- a larger area to click
+print(C_NamePlate.GetNamePlateSize())   -- 140 40
+```
+
+### `C_NamePlateManager.SetNamePlateHitTestInsets(type, left, right, top, bottom)` / `GetNamePlateHitTestInsets(type)`
+
+`SetNamePlateHitTestInsets` sets how far in from each edge the nameplates
+of a type stop taking the cursor. `type` is `0` for friendly nameplates
+and `1` for enemy nameplates: a nameplate is an enemy nameplate when you
+can attack its unit. Any other `type` means `0`. The insets are in the
+units `Frame:SetSize` takes, times the nameplate's scale. A positive
+inset makes the area smaller; a negative one cannot make it larger than
+the nameplate. The insets are `0` again after `/reload`.
+
+`GetNamePlateHitTestInsets(type)` returns `left, right, top, bottom`.
+
+A missing or non-number argument raises an error.
+
+```lua
+-- enemy nameplates take the cursor only on their lower half
+local _, height = C_NamePlate.GetNamePlateSize()
+C_NamePlateManager.SetNamePlateHitTestInsets(1, 0, 0, height / 2, 0)
 ```
 
 ---

@@ -4565,4 +4565,32 @@ enum Offsets {
     // a unit stops showing its plate. NamePlateClearAll and the unit's
     // destructor release plates inline instead.
     FUN_UNIT_DESTROY_NAMEPLATE = 0x00725840,
+    // The square of the farthest a unit's plate shows from the camera's
+    // target, in yards: 1681 (41 yards). A plain .data float that only
+    // ShouldShowNamePlate (FUN_UNIT_SHOULD_SHOW_NAMEPLATE, at 0x0072B331)
+    // reads; it skips the test on arena maps.
+    VAR_NAMEPLATE_MAX_DISTANCE_SQ = 0x00ADAA7C,
+    // CGNamePlateFrame::Initialize — `void __thiscall(plate, CGUnit_C *)`,
+    // ret 4: binds a plate to its unit each time the unit acquires it
+    // (NamePlateAddOrUpdate 0x007256C0). It sizes the plate from two .data
+    // floats in layout units, width 0.1 and height 0.025, read by nothing
+    // else, and lays the engine's own regions out from them; it empties the
+    // cast bar, which the acquire then fills again with
+    // CGUnit_C::UpdateSpellCastBars `void __thiscall(unit, uint32_t timeMs)`
+    // (OsGetAsyncTimeMs's clock).
+    FUN_NAMEPLATE_INITIALIZE = 0x0098F390,
+    VAR_NAMEPLATE_WIDTH = 0x00B2DA74,
+    VAR_NAMEPLATE_HEIGHT = 0x00B2DA70,
+    FUN_UNIT_UPDATE_SPELL_CAST_BARS = 0x00720E50,
+    // CGUnit_C::SetNamePlateFocus (0x007271D0) picks the plate under the
+    // cursor for the world frame's hover and clicks: the nearest plate, not
+    // the locked target's, whose layout's CLayoutFrame::PtInFrameRect
+    // `int __thiscall(layout, const C2Vector *ddc)` holds the point. That
+    // test is the direct call at SITE_NAMEPLATE_FOCUS_HIT_TEST (an E8 rel32
+    // at the address, so the operand is the next 4 bytes). The plate is the
+    // layout - OFF_FRAME_LAYOUT.
+    SITE_NAMEPLATE_FOCUS_HIT_TEST = 0x0072722D,
+    FUN_LAYOUT_PT_IN_FRAME_RECT = 0x00489270,
+    // FrameScript event index of DISPLAY_SIZE_CHANGED.
+    EVENT_DISPLAY_SIZE_CHANGED = 0x1C1,
 };
