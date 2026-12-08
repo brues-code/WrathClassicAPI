@@ -4755,4 +4755,14 @@ enum Offsets {
     FUN_ACTIONBAR_GET_SPELL = 0x005A8C30,
     NUM_ACTION_SLOTS = 144,
     FUN_SPELL_GET_COOLDOWN = 0x00809000,
+
+    // ---- Camera field of view (src/camera/Fov.cpp) --------------------------
+    //
+    // CGCamera::CGCamera — `CGCamera *__thiscall(CGCamera *)`: the world
+    // camera, made by CGWorldFrame's constructor only. Its CSimpleCamera
+    // base takes HALF_PI as the field of view (radians, at
+    // OFF_CAMERA_FIELD_OF_VIEW), which nothing else in the world changes
+    // (the commentator view excepted).
+    FUN_CGCAMERA_CONSTRUCTOR = 0x00606B30,
+    OFF_CAMERA_FIELD_OF_VIEW = 0x40,
 };

@@ -25,6 +25,8 @@ Conventions:
   - [`C_AddOns.GetAddOnLocalTable(name)`](#c_addonsgetaddonlocaltablename)
   - [`C_AddOns.IsAddOnLoaded(name)`](#c_addonsisaddonloadedname)
   - [`C_AddOns.GetAddOnOptionalDependencies(name)`](#c_addonsgetaddonoptionaldependenciesname)
+- [Camera](#camera)
+  - [Field of view (`cameraFov`)](#field-of-view-camerafov)
 - [Chat Bubbles](#chat-bubbles)
   - [`C_ChatBubbles.GetAllChatBubbles([includeForbidden])`](#c_chatbubblesgetallchatbubblesincludeforbidden)
 - [Client](#client)
@@ -406,6 +408,21 @@ local deps = { C_AddOns.GetAddOnOptionalDependencies("MyAddon") }
 Returns nothing for an addon without optional dependencies or one that
 isn't installed. The required list (`## Dependencies`) comes from the
 stock `GetAddOnDependencies`.
+
+---
+
+## Camera
+
+### Field of view (`cameraFov`)
+
+The CVar `cameraFov` sets the camera's field of view in degrees, from `50`
+to `90` (default `90`). A value below `50` is set to `50`, and a value
+above `90` is set to `90`. A change shows at once. The value is saved with
+your settings.
+
+```lua
+SetCVar("cameraFov", 75)
+```
 
 ---
 
