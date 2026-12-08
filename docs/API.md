@@ -156,6 +156,7 @@ Conventions:
   - [`C_NamePlate.GetNamePlateForUnit(unitToken [, includeForbidden])`](#c_nameplategetnameplateforunitunittoken--includeforbidden)
   - [`nameplateN` unit tokens](#nameplaten-unit-tokens)
   - [Nameplate distance (`nameplateMaxDistance`)](#nameplate-distance-nameplatemaxdistance)
+  - [Which units have nameplates](#which-units-have-nameplates)
   - [`C_NamePlate.SetNamePlateSize(width, height)` / `GetNamePlateSize()`](#c_nameplatesetnameplatesizewidth-height--getnameplatesize)
   - [`C_NamePlateManager.SetNamePlateHitTestInsets(type, left, right, top, bottom)` / `GetNamePlateHitTestInsets(type)`](#c_nameplatemanagersetnameplatehittestinsetstype-left-right-top-bottom--getnameplatehittestinsetstype)
   - [`NAME_PLATE_CREATED` / `NAME_PLATE_UNIT_ADDED` / `NAME_PLATE_UNIT_REMOVED` events](#name_plate_created--name_plate_unit_added--name_plate_unit_removed-events)
@@ -2873,6 +2874,38 @@ the value.
 SetCVar("nameplateMaxDistance", "60")
 ```
 
+### Which units have nameplates
+
+The friendly and enemy nameplate switches (`nameplateShowFriends`,
+`nameplateShowEnemies`, set by the nameplate key bindings and options)
+decide whether each side has nameplates at all. These CVars then choose by
+kind. All are `1` by default, so they hide nameplates only when turned off,
+and all are saved with your settings.
+
+| CVar | `0` hides the nameplates of |
+|---|---|
+| `nameplateShowFriendlyPlayers` | friendly players, and the pets, guardians and totems of friendly players |
+| `nameplateShowFriendlyNpcs` | other friendly units |
+| `nameplateShowFriendlyPlayerPets` | the pets of friendly players |
+| `nameplateShowFriendlyPlayerGuardians` | the guardians of friendly players |
+| `nameplateShowFriendlyPlayerTotems` | the totems of friendly players |
+| `nameplateShowEnemyPets` | the pets of enemy players |
+| `nameplateShowEnemyGuardians` | the guardians of enemy players |
+| `nameplateShowEnemyTotems` | the totems of enemy players |
+
+The pet, guardian and totem CVars apply to units that a player controls
+or created. Units of non-players are never chosen by kind.
+
+Setting `nameplateShowEnemyMinions` sets `nameplateShowEnemyPets`,
+`nameplateShowEnemyGuardians` and `nameplateShowEnemyTotems` to the same
+value. `nameplateShowFriendlyPlayerMinions` does the same for the three
+friendly-player kinds.
+
+```lua
+SetCVar("nameplateShowFriendlyNpcs", "0")  -- friendly nameplates for players only
+SetCVar("nameplateShowEnemyMinions", "0")  -- no nameplates for enemy pets, guardians and totems
+```
+
 ### `C_NamePlate.SetNamePlateSize(width, height)` / `GetNamePlateSize()`
 
 `SetNamePlateSize` sets the size of every nameplate, in the units
@@ -3630,10 +3663,13 @@ follows its own `SoftTargetEnemy`, `SoftTargetFriend` or
   the unit is also your target, it has only the target's circle. The
   circle's texture is `Textures\UnitSelectTexture-Full`, which
   `texture:SetTexture` can also load.
-- **Nameplate.** With friendly nameplates off, the `"softfriend"` unit
-  keeps its nameplate while `SoftTargetNameplateFriend` is `1`, and the
-  `"softinteract"` unit while `SoftTargetNameplateInteract` is `1`. The
-  other nameplate settings, for example for pets and totems, still apply.
+- **Nameplate.** With friendly nameplates off, or with
+  `nameplateShowFriendlyPlayers` or `nameplateShowFriendlyNpcs` off for
+  its kind, the `"softfriend"` unit keeps its nameplate while
+  `SoftTargetNameplateFriend` is `1`, and the `"softinteract"` unit while
+  `SoftTargetNameplateInteract` is `1`. The other nameplate settings, for
+  example for pets and totems, still apply (see
+  [Which units have nameplates](#which-units-have-nameplates)).
 - **Icon.** An icon shows the cursor that the mouse would show over the
   object, for example a mouth for a vendor or a hand for a chest. When the
   object is too far away, the icon is the gray form of that cursor. Each

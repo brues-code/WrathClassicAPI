@@ -4593,4 +4593,22 @@ enum Offsets {
     FUN_LAYOUT_PT_IN_FRAME_RECT = 0x00489270,
     // FrameScript event index of DISPLAY_SIZE_CHANGED.
     EVENT_DISPLAY_SIZE_CHANGED = 0x1C1,
+    // The per-kind cvars ShouldShowNamePlate reads (int at OFF_CVAR_INT_VALUE)
+    // for a unit a player owns (its charmer, else its creator, is a player):
+    // a totem (creature type 11), else a guardian (a creator and no
+    // summoner), else a pet, each for its side. CGGameUI::RegisterGameCVars
+    // (0x0051D9B0) points these globals at nameplateShowEnemyPets /
+    // Guardians / Totems and nameplateShowFriendlyPets / Guardians / Totems on
+    // every UI load, before UIBindings::Initialize.
+    VAR_CVAR_NAMEPLATE_SHOW_ENEMY_PETS = 0x00BD09BC,
+    VAR_CVAR_NAMEPLATE_SHOW_ENEMY_GUARDIANS = 0x00BD09C0,
+    VAR_CVAR_NAMEPLATE_SHOW_ENEMY_TOTEMS = 0x00BD09C4,
+    VAR_CVAR_NAMEPLATE_SHOW_FRIENDLY_PETS = 0x00BD09CC,
+    VAR_CVAR_NAMEPLATE_SHOW_FRIENDLY_GUARDIANS = 0x00BD09D0,
+    VAR_CVAR_NAMEPLATE_SHOW_FRIENDLY_TOTEMS = 0x00BD09D4,
+    // CGUnit_C::CanCooperate — `bool __thiscall(unit, CGUnit_C *other)`.
+    // ShouldShowNamePlate takes a player as friendly when the active player
+    // can cooperate with it, any other unit when the active player cannot
+    // attack it (FUN_UNIT_CAN_ATTACK).
+    FUN_UNIT_CAN_COOPERATE = 0x00729B30,
 };
