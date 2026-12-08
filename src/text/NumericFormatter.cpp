@@ -41,13 +41,17 @@
 //     rounding 0, components {}, a component's div/mod/step 0), min and max
 //     only when set.
 //
-// Field assignment on the object (retail keeps `f.foo = 1`) is not ported: a
-// formatter here has its methods and nothing else.
+// Each formatter is a full userdata object (lua/FullUserdata): it keeps
+// fields (`f.foo = 1`, which Copy does not copy), its method names are
+// read-only, and two values of one formatter are equal. Argument and method
+// errors are raised as the generated readers raise them (lua/Arg).
 
 #include "text/NumericFormatter.h"
 
 #include "Game.h"
 #include "Offsets.h"
+#include "lua/Arg.h"
+#include "lua/FullUserdata.h"
 
 #include <algorithm>
 #include <cmath>
@@ -85,31 +89,25 @@ struct Breakpoint {
     std::vector<Component> components;
 };
 
-struct Formatter {
-    int refs = 0;
+struct Formatter : Game::Lua::FullUserdata::Object {
     std::vector<Breakpoint> breakpoints; // largest threshold first
 };
 
-void Retain(Formatter *f) { ++f->refs; }
+void Retain(Formatter *f) { Game::Lua::FullUserdata::Retain(f); }
 
-void Release(Formatter *f) {
-    if (f != nullptr && --f->refs == 0)
-        delete f;
-}
+void Release(Formatter *f) { Game::Lua::FullUserdata::Release(f); }
 
 namespace {
 
-// The metatable every formatter object shares, one per Lua state.
-constexpr const char *kMetatableKey = "WrathClassicAPI.NumericRuleFormatter";
+namespace Arg = Game::Lua::Arg;
+namespace FU = Game::Lua::FullUserdata;
+
+// The class's metatable, one per Lua state.
+constexpr const char *kKey = "WrathClassicAPI.NumericRuleFormatter";
 // str_format's closure, made once per Lua state: FormatNumber runs from addon
 // timers and the countdown every frame, and lua_pushcclosure allocates a new
 // closure on each push.
 constexpr const char *kFormatKey = "WrathClassicAPI.NumericRuleFormatter.format";
-
-void PushMetatable(void *L) {
-    Lua::PushString(L, kMetatableKey);
-    Lua::RawGet(L, Lua::REGISTRY_INDEX);
-}
 
 void PushFormat(void *L) {
     Lua::PushString(L, kFormatKey);
@@ -152,7 +150,6 @@ double Apply(const Component &c, double v) {
     return Snap(v, c.step, c.rounding);
 }
 
-int AbsIndex(void *L, int idx) { return idx > 0 ? idx : Lua::GetTop(L) + idx + 1; }
 
 // ---- reading breakpoints ------------------------------------------------------
 
@@ -297,17 +294,10 @@ bool ReplaceFrom(void *L, Formatter &f, int t, ReadError &e) {
     return true;
 }
 
-// Raised by the caller after the reader's locals are gone (lua_error does not
+// Raised by the caller after the reader's locals are gone (the raise does not
 // unwind C++ frames).
 void RaiseReadError(void *L, int arg, const ReadError &e, const char *usage) {
-    const int n = arg + e.depth;
-    if (e.field == nullptr)
-        Lua::Error(L, "bad argument #%d to '?' (Usage: %s)", n, usage);
-    else if (e.notFinite)
-        Lua::Error(L, "bad argument #%d to '?' (Current Field: [%s], must be a finite number - Usage: %s)", n,
-                   e.field, usage);
-    else
-        Lua::Error(L, "bad argument #%d to '?' (Current Field: [%s], Usage: %s)", n, e.field, usage);
+    Arg::Fail(L, arg + e.depth, e.notFinite ? "must be a finite number" : nullptr, usage, nullptr, e.field);
 }
 
 // ---- the methods ----------------------------------------------------------------
@@ -315,12 +305,12 @@ void RaiseReadError(void *L, int arg, const ReadError &e, const char *usage) {
 Formatter *Self(void *L, const char *usage) {
     Formatter *f = ToFormatter(L, 1);
     if (f == nullptr)
-        Lua::Error(L, "bad argument #1 to '?' (Usage: %s)", usage);
+        Arg::Usage(L, 1, usage);
     return f;
 }
 
 int __cdecl Script_AddBreakpoint(void *L) {
-    constexpr const char *kUsage = "self:AddBreakpoint(breakpoint)";
+    constexpr const char *kUsage = "Usage: self:AddBreakpoint(breakpoint)";
     Formatter *f = Self(L, kUsage);
     if (f == nullptr)
         return 0;
@@ -331,12 +321,12 @@ int __cdecl Script_AddBreakpoint(void *L) {
 }
 
 int __cdecl Script_SetBreakpoints(void *L) {
-    constexpr const char *kUsage = "self:SetBreakpoints(breakpoints)";
+    constexpr const char *kUsage = "Usage: self:SetBreakpoints(breakpoints)";
     Formatter *f = Self(L, kUsage);
     if (f == nullptr)
         return 0;
     if (Lua::Type(L, 2) != Lua::TYPE_TABLE) {
-        Lua::Error(L, "bad argument #2 to '?' (Usage: %s)", kUsage);
+        Arg::Usage(L, 2, kUsage);
         return 0;
     }
     ReadError e;
@@ -346,14 +336,14 @@ int __cdecl Script_SetBreakpoints(void *L) {
 }
 
 int __cdecl Script_ClearBreakpoints(void *L) {
-    Formatter *f = Self(L, "self:ClearBreakpoints()");
+    Formatter *f = Self(L, "Usage: self:ClearBreakpoints()");
     if (f != nullptr)
         f->breakpoints.clear();
     return 0;
 }
 
 int __cdecl Script_GetBreakpoints(void *L) {
-    Formatter *f = Self(L, "local breakpoints = self:GetBreakpoints()");
+    Formatter *f = Self(L, "Usage: local breakpoints = self:GetBreakpoints()");
     if (f == nullptr)
         return 0;
     Lua::NewTable(L);
@@ -390,48 +380,30 @@ int __cdecl Script_GetBreakpoints(void *L) {
 }
 
 int __cdecl Script_Copy(void *L) {
-    Formatter *f = Self(L, "local copy = self:Copy()");
+    Formatter *f = Self(L, "Usage: local copy = self:Copy()");
     if (f == nullptr)
         return 0;
-    Push(L, new Formatter{0, f->breakpoints});
+    auto *copy = new Formatter;
+    copy->breakpoints = f->breakpoints;
+    Push(L, copy);
     return 1;
 }
 
 int __cdecl Script_FormatNumber(void *L) {
-    constexpr const char *kUsage = "local formatted = self:FormatNumber(number)";
+    constexpr const char *kUsage = "Usage: local formatted = self:FormatNumber(number)";
     Formatter *f = Self(L, kUsage);
     if (f == nullptr)
         return 0;
-    if (Lua::Type(L, 2) <= Lua::TYPE_NIL) {
-        Lua::Error(L, "bad argument #2 to '?' (Usage: %s)", kUsage);
+    double v = 0.0;
+    if (!Arg::FiniteNumber(L, 2, kUsage, v))
         return 0;
-    }
-    const double v = Lua::IsNumber(L, 2) ? Lua::ToNumber(L, 2) : NAN;
-    if (!std::isfinite(v)) {
-        Lua::Error(L, "bad argument #2 to '?' (must be a finite number - Usage: %s)", kUsage);
-        return 0;
-    }
     // `self` at index 1 holds a reference for the call.
     if (Format(L, f, v) == nullptr) {
         const char *msg = Lua::ToString(L, -1);
-        Lua::Error(L, "NumericFormatter:FormatNumber(): %s", msg != nullptr ? msg : "?");
+        char text[Arg::kErrorCap + 1];
+        std::snprintf(text, sizeof text, "NumericFormatter:FormatNumber(): %s", msg != nullptr ? msg : "?");
+        Arg::RaiseMessage(L, text);
     }
-    return 1;
-}
-
-int __cdecl Meta_gc(void *L) {
-    auto **block = static_cast<Formatter **>(Lua::ToUserdata(L, 1));
-    if (block != nullptr) {
-        Release(*block);
-        *block = nullptr;
-    }
-    return 0;
-}
-
-int __cdecl Meta_tostring(void *L) {
-    char text[48];
-    std::snprintf(text, sizeof(text), "NumericRuleFormatter: %p", static_cast<void *>(ToFormatter(L, 1)));
-    Lua::PushString(L, text);
     return 1;
 }
 
@@ -440,43 +412,15 @@ int __cdecl Script_CreateNumericRuleFormatter(void *L) {
     return 1;
 }
 
-struct Method {
-    const char *name;
-    Lua::CFunction fn;
-};
-const Method kMethods[] = {
+const Lua::Boxed::Method kMethods[] = {
     {"AddBreakpoint", &Script_AddBreakpoint},   {"SetBreakpoints", &Script_SetBreakpoints},
     {"GetBreakpoints", &Script_GetBreakpoints}, {"ClearBreakpoints", &Script_ClearBreakpoints},
     {"Copy", &Script_Copy},                     {"FormatNumber", &Script_FormatNumber},
 };
 
-void SetFunction(void *L, const char *key, Lua::CFunction fn) {
-    Lua::PushString(L, key);
-    Lua::PushCClosure(L, fn, 0);
-    Lua::RawSet(L, -3);
-}
-
-// registry[kMetatableKey] = {__index = methods, __gc, __tostring, __metatable = false},
-// and registry[kFormatKey] = str_format.
-void CreateMetatable(void *L) {
-    PushMetatable(L);
-    const bool exists = Lua::Type(L, -1) == Lua::TYPE_TABLE;
-    Lua::SetTop(L, -2);
-    if (exists)
-        return;
-    Lua::PushString(L, kMetatableKey);
-    Lua::NewTable(L);
-    Lua::PushString(L, "__index");
-    Lua::NewTable(L);
-    for (const Method &m : kMethods)
-        SetFunction(L, m.name, m.fn);
-    Lua::RawSet(L, -3);
-    SetFunction(L, "__gc", &Meta_gc);
-    SetFunction(L, "__tostring", &Meta_tostring);
-    Lua::PushString(L, "__metatable");
-    Lua::PushBool(L, false);
-    Lua::RawSet(L, -3);
-    Lua::RawSet(L, Lua::REGISTRY_INDEX);
+// The class, and registry[kFormatKey] = str_format.
+void CreateClass(void *L) {
+    FU::CreateClass(L, kKey, "NumericRuleFormatter", kMethods);
     Lua::PushString(L, kFormatKey);
     Lua::PushCClosure(L, reinterpret_cast<Lua::CFunction>(Offsets::FUN_LUA_STR_FORMAT), 0);
     Lua::RawSet(L, Lua::REGISTRY_INDEX);
@@ -489,7 +433,7 @@ const Lua::EnumIntegerEntry kRounding[] = {
 };
 
 void RegisterLuaFunctions() {
-    CreateMetatable(Lua::State());
+    CreateClass(Lua::State());
     Lua::RegisterTableFunction("C_StringUtil", "CreateNumericRuleFormatter", &Script_CreateNumericRuleFormatter);
     Lua::RegisterIntegerEnum("Enum", "NumericRuleFormatRounding", kRounding,
                              static_cast<int>(sizeof(kRounding) / sizeof(kRounding[0])));
@@ -501,26 +445,9 @@ const Game::GlueModuleAutoRegister _autoregGlue{&RegisterLuaFunctions};
 
 } // namespace
 
-Formatter *ToFormatter(void *L, int idx) {
-    if (Lua::Type(L, idx) != Lua::TYPE_USERDATA)
-        return nullptr;
-    idx = AbsIndex(L, idx);
-    if (!Lua::GetMetatable(L, idx))
-        return nullptr;
-    PushMetatable(L);
-    const bool ours = Lua::ToPointer(L, -1) == Lua::ToPointer(L, -2);
-    Lua::SetTop(L, -3);
-    return ours ? *static_cast<Formatter **>(Lua::ToUserdata(L, idx)) : nullptr;
-}
+Formatter *ToFormatter(void *L, int idx) { return static_cast<Formatter *>(FU::To(L, idx, kKey)); }
 
-// The reference is taken before the allocation, which can run a collection.
-void Push(void *L, Formatter *f) {
-    Retain(f);
-    auto **block = static_cast<Formatter **>(Lua::NewUserdata(L, sizeof(Formatter *)));
-    *block = f;
-    PushMetatable(L);
-    Lua::SetMetatable(L, -2);
-}
+void Push(void *L, Formatter *f) { FU::Push(L, kKey, f); }
 
 // Lua 5.1's newproxy lets addon code run from a collection's finalizers, and
 // any push here can collect; that code could change `f`'s breakpoints. So the

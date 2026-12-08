@@ -41,10 +41,17 @@
 // the Evaluate* methods (retail curve objects) and SetClock /
 // C_DurationUtil.CreateManualClock. There are no secret values, so
 // HasSecretValues is always false.
+//
+// Each object is a full userdata object (lua/FullUserdata): it keeps fields
+// (`d.name = 1`), its method names are read-only, and two values of one span
+// are equal. Argument and method errors are raised as the generated readers
+// raise them (lua/Arg).
 
 #include "duration/Object.h"
 
 #include "Game.h"
+#include "lua/Arg.h"
+#include "lua/FullUserdata.h"
 #include "text/NumericFormatter.h"
 #include "time/Clock.h"
 
@@ -54,21 +61,18 @@
 namespace Duration::Object {
 
 namespace Lua = Game::Lua;
+namespace FU = Game::Lua::FullUserdata;
 
-struct Span {
-    int refs = 0;
+struct Span : FU::Object {
     double start = 0.0;
     double total = 0.0;
     double modRate = 1.0;
     bool fromEnd = false; // SetTimeFromEnd: base time keeps the end
 };
 
-void Retain(Span *s) { ++s->refs; }
+void Retain(Span *s) { FU::Retain(s); }
 
-void Release(Span *s) {
-    if (s != nullptr && --s->refs == 0)
-        delete s;
-}
+void Release(Span *s) { FU::Release(s); }
 
 namespace {
 
@@ -78,14 +82,7 @@ enum Modifier : int {
     MODIFIER_BASE_TIME = 1,
 };
 
-constexpr const char *kMetatableKey = "WrathClassicAPI.LuaDurationObject";
-
-void PushMetatable(void *L) {
-    Lua::PushString(L, kMetatableKey);
-    Lua::RawGet(L, Lua::REGISTRY_INDEX);
-}
-
-int AbsIndex(void *L, int idx) { return idx > 0 ? idx : Lua::GetTop(L) + idx + 1; }
+constexpr const char *kKey = "WrathClassicAPI.LuaDurationObject";
 
 double Total(const Span &s, int m) { return m == MODIFIER_BASE_TIME ? s.total / s.modRate : s.total; }
 
@@ -120,8 +117,8 @@ void Set(Span &s, double start, double total, double modRate, bool fromEnd = fal
 
 // ---- arguments ------------------------------------------------------------------
 
-// luaL_error does not unwind C++ frames, so every caller returns right after.
-void Usage(void *L, int arg, const char *usage) { Lua::Error(L, "bad argument #%d to '?' (Usage: %s)", arg, usage); }
+// The raise does not unwind C++ frames, so every caller returns right after.
+void Usage(void *L, int arg, const char *usage) { Lua::Arg::Usage(L, arg, usage); }
 
 Span *Self(void *L, const char *usage) {
     Span *s = ToSpan(L, 1);
@@ -175,52 +172,52 @@ template <typename Answer> int Query(void *L, const char *usage, Answer answer) 
 }
 
 int __cdecl Script_GetStartTime(void *L) {
-    return Query(L, "local startTime = self:GetStartTime([modifier])",
+    return Query(L, "Usage: local startTime = self:GetStartTime([modifier])",
                  [L](const Span &s, int m, double) { Lua::PushNumber(L, Start(s, m)); });
 }
 
 int __cdecl Script_GetEndTime(void *L) {
-    return Query(L, "local endTime = self:GetEndTime([modifier])",
+    return Query(L, "Usage: local endTime = self:GetEndTime([modifier])",
                  [L](const Span &s, int m, double) { Lua::PushNumber(L, End(s, m)); });
 }
 
 int __cdecl Script_GetTotalDuration(void *L) {
-    return Query(L, "local totalDuration = self:GetTotalDuration([modifier])",
+    return Query(L, "Usage: local totalDuration = self:GetTotalDuration([modifier])",
                  [L](const Span &s, int m, double) { Lua::PushNumber(L, Total(s, m)); });
 }
 
 int __cdecl Script_GetElapsedDuration(void *L) {
-    return Query(L, "local elapsedDuration = self:GetElapsedDuration([modifier])",
+    return Query(L, "Usage: local elapsedDuration = self:GetElapsedDuration([modifier])",
                  [L](const Span &s, int m, double now) { Lua::PushNumber(L, Elapsed(s, m, now)); });
 }
 
 int __cdecl Script_GetRemainingDuration(void *L) {
-    return Query(L, "local remainingDuration = self:GetRemainingDuration([modifier])",
+    return Query(L, "Usage: local remainingDuration = self:GetRemainingDuration([modifier])",
                  [L](const Span &s, int m, double now) { Lua::PushNumber(L, Total(s, m) - Elapsed(s, m, now)); });
 }
 
 int __cdecl Script_GetElapsedPercent(void *L) {
-    return Query(L, "local elapsedPercent = self:GetElapsedPercent([modifier])",
+    return Query(L, "Usage: local elapsedPercent = self:GetElapsedPercent([modifier])",
                  [L](const Span &s, int m, double now) { Lua::PushNumber(L, ElapsedPct(s, m, now)); });
 }
 
 int __cdecl Script_GetRemainingPercent(void *L) {
-    return Query(L, "local remainingPercent = self:GetRemainingPercent([modifier])",
+    return Query(L, "Usage: local remainingPercent = self:GetRemainingPercent([modifier])",
                  [L](const Span &s, int m, double now) { Lua::PushNumber(L, RemainingPct(s, m, now)); });
 }
 
 int __cdecl Script_HasStarted(void *L) {
-    return Query(L, "local hasStarted = self:HasStarted([modifier])",
+    return Query(L, "Usage: local hasStarted = self:HasStarted([modifier])",
                  [L](const Span &s, int m, double now) { Lua::PushBool(L, now >= Start(s, m)); });
 }
 
 int __cdecl Script_HasExpired(void *L) {
-    return Query(L, "local hasExpired = self:HasExpired([modifier])",
+    return Query(L, "Usage: local hasExpired = self:HasExpired([modifier])",
                  [L](const Span &s, int m, double now) { Lua::PushBool(L, now >= End(s, m)); });
 }
 
 int __cdecl Script_IsActive(void *L) {
-    return Query(L, "local isActive = self:IsActive([modifier])", [L](const Span &s, int m, double now) {
+    return Query(L, "Usage: local isActive = self:IsActive([modifier])", [L](const Span &s, int m, double now) {
         Lua::PushBool(L, now >= Start(s, m) && now < End(s, m));
     });
 }
@@ -252,28 +249,30 @@ int Format(void *L, const char *usage, const char *method, Property property) {
                                                           : Total(*s, m);
     if (Text::NumericFormatter::Format(L, f, value) == nullptr) {
         const char *msg = Lua::ToString(L, -1);
-        Lua::Error(L, "LuaDurationObject:%s(): %s", method, msg != nullptr ? msg : "?");
+        char text[Lua::Arg::kErrorCap + 1];
+        std::snprintf(text, sizeof text, "LuaDurationObject:%s(): %s", method, msg != nullptr ? msg : "?");
+        Lua::Arg::RaiseMessage(L, text);
     }
     return 1;
 }
 
 int __cdecl Script_FormatElapsedDuration(void *L) {
-    return Format(L, "local formatted = self:FormatElapsedDuration(formatter [, modifier])",
+    return Format(L, "Usage: local formatted = self:FormatElapsedDuration(formatter [, modifier])",
                   "FormatElapsedDuration", PROPERTY_ELAPSED);
 }
 
 int __cdecl Script_FormatRemainingDuration(void *L) {
-    return Format(L, "local formatted = self:FormatRemainingDuration(formatter [, modifier])",
+    return Format(L, "Usage: local formatted = self:FormatRemainingDuration(formatter [, modifier])",
                   "FormatRemainingDuration", PROPERTY_REMAINING);
 }
 
 int __cdecl Script_FormatTotalDuration(void *L) {
-    return Format(L, "local formatted = self:FormatTotalDuration(formatter [, modifier])", "FormatTotalDuration",
+    return Format(L, "Usage: local formatted = self:FormatTotalDuration(formatter [, modifier])", "FormatTotalDuration",
                   PROPERTY_TOTAL);
 }
 
 int __cdecl Script_IsZero(void *L) {
-    Span *s = Self(L, "local isZero = self:IsZero()");
+    Span *s = Self(L, "Usage: local isZero = self:IsZero()");
     if (s == nullptr)
         return 0;
     Lua::PushBool(L, s->total == 0.0);
@@ -281,7 +280,7 @@ int __cdecl Script_IsZero(void *L) {
 }
 
 int __cdecl Script_GetModRate(void *L) {
-    Span *s = Self(L, "local modRate = self:GetModRate()");
+    Span *s = Self(L, "Usage: local modRate = self:GetModRate()");
     if (s == nullptr)
         return 0;
     Lua::PushNumber(L, s->modRate);
@@ -290,28 +289,28 @@ int __cdecl Script_GetModRate(void *L) {
 
 // Nil: the default clock, GetTime().
 int __cdecl Script_GetClock(void *L) {
-    if (Self(L, "local clock = self:GetClock()") == nullptr)
+    if (Self(L, "Usage: local clock = self:GetClock()") == nullptr)
         return 0;
     Lua::PushNil(L);
     return 1;
 }
 
 int __cdecl Script_GetClockTime(void *L) {
-    if (Self(L, "local clockTime = self:GetClockTime()") == nullptr)
+    if (Self(L, "Usage: local clockTime = self:GetClockTime()") == nullptr)
         return 0;
     Lua::PushNumber(L, Time::Clock::NowSeconds());
     return 1;
 }
 
 int __cdecl Script_HasSecretValues(void *L) {
-    if (Self(L, "local hasSecretValues = self:HasSecretValues()") == nullptr)
+    if (Self(L, "Usage: local hasSecretValues = self:HasSecretValues()") == nullptr)
         return 0;
     Lua::PushBool(L, false);
     return 1;
 }
 
 int __cdecl Script_SetTimeFromStart(void *L) {
-    constexpr const char *kUsage = "self:SetTimeFromStart(startTime, duration [, modRate])";
+    constexpr const char *kUsage = "Usage: self:SetTimeFromStart(startTime, duration [, modRate])";
     Span *s = Self(L, kUsage);
     double start, duration, modRate;
     if (s == nullptr || !Number(L, 2, kUsage, start) || !Number(L, 3, kUsage, duration) ||
@@ -322,7 +321,7 @@ int __cdecl Script_SetTimeFromStart(void *L) {
 }
 
 int __cdecl Script_SetTimeFromEnd(void *L) {
-    constexpr const char *kUsage = "self:SetTimeFromEnd(endTime, duration [, modRate])";
+    constexpr const char *kUsage = "Usage: self:SetTimeFromEnd(endTime, duration [, modRate])";
     Span *s = Self(L, kUsage);
     double end, duration, modRate;
     if (s == nullptr || !Number(L, 2, kUsage, end) || !Number(L, 3, kUsage, duration) ||
@@ -336,7 +335,7 @@ int __cdecl Script_SetTimeFromEnd(void *L) {
 
 // Takes no mod rate, so the span has none.
 int __cdecl Script_SetTimeSpan(void *L) {
-    constexpr const char *kUsage = "self:SetTimeSpan(startTime, endTime)";
+    constexpr const char *kUsage = "Usage: self:SetTimeSpan(startTime, endTime)";
     Span *s = Self(L, kUsage);
     double start, end;
     if (s == nullptr || !Number(L, 2, kUsage, start) || !Number(L, 3, kUsage, end))
@@ -346,20 +345,20 @@ int __cdecl Script_SetTimeSpan(void *L) {
 }
 
 int __cdecl Script_Reset(void *L) {
-    if (Span *s = Self(L, "self:Reset()"))
+    if (Span *s = Self(L, "Usage: self:Reset()"))
         Set(*s, 0.0, 0.0, 1.0);
     return 0;
 }
 
 // Reset plus retail's secret flag and clock, neither of which exists here.
 int __cdecl Script_SetToDefaults(void *L) {
-    if (Span *s = Self(L, "self:SetToDefaults()"))
+    if (Span *s = Self(L, "Usage: self:SetToDefaults()"))
         Set(*s, 0.0, 0.0, 1.0);
     return 0;
 }
 
 int __cdecl Script_Assign(void *L) {
-    constexpr const char *kUsage = "self:Assign(other)";
+    constexpr const char *kUsage = "Usage: self:Assign(other)";
     Span *s = Self(L, kUsage);
     if (s == nullptr)
         return 0;
@@ -373,7 +372,7 @@ int __cdecl Script_Assign(void *L) {
 }
 
 int __cdecl Script_Copy(void *L) {
-    Span *s = Self(L, "local copy = self:Copy()");
+    Span *s = Self(L, "Usage: local copy = self:Copy()");
     if (s == nullptr)
         return 0;
     Span *copy = new Span;
@@ -382,32 +381,12 @@ int __cdecl Script_Copy(void *L) {
     return 1;
 }
 
-int __cdecl Meta_gc(void *L) {
-    auto **block = static_cast<Span **>(Lua::ToUserdata(L, 1));
-    if (block != nullptr) {
-        Release(*block);
-        *block = nullptr;
-    }
-    return 0;
-}
-
-int __cdecl Meta_tostring(void *L) {
-    char text[48];
-    std::snprintf(text, sizeof(text), "LuaDurationObject: %p", static_cast<void *>(ToSpan(L, 1)));
-    Lua::PushString(L, text);
-    return 1;
-}
-
 int __cdecl Script_CreateDuration(void *L) {
     Push(L, new Span);
     return 1;
 }
 
-struct Method {
-    const char *name;
-    Lua::CFunction fn;
-};
-const Method kMethods[] = {
+const Lua::Boxed::Method kMethods[] = {
     {"Assign", &Script_Assign},
     {"Copy", &Script_Copy},
     {"FormatElapsedDuration", &Script_FormatElapsedDuration},
@@ -435,41 +414,13 @@ const Method kMethods[] = {
     {"SetToDefaults", &Script_SetToDefaults},
 };
 
-void SetFunction(void *L, const char *key, Lua::CFunction fn) {
-    Lua::PushString(L, key);
-    Lua::PushCClosure(L, fn, 0);
-    Lua::RawSet(L, -3);
-}
-
-// registry[kMetatableKey] = {__index = methods, __gc, __tostring, __metatable = false}
-void CreateMetatable(void *L) {
-    PushMetatable(L);
-    const bool exists = Lua::Type(L, -1) == Lua::TYPE_TABLE;
-    Lua::SetTop(L, -2);
-    if (exists)
-        return;
-    Lua::PushString(L, kMetatableKey);
-    Lua::NewTable(L);
-    Lua::PushString(L, "__index");
-    Lua::NewTable(L);
-    for (const Method &m : kMethods)
-        SetFunction(L, m.name, m.fn);
-    Lua::RawSet(L, -3);
-    SetFunction(L, "__gc", &Meta_gc);
-    SetFunction(L, "__tostring", &Meta_tostring);
-    Lua::PushString(L, "__metatable");
-    Lua::PushBool(L, false);
-    Lua::RawSet(L, -3);
-    Lua::RawSet(L, Lua::REGISTRY_INDEX);
-}
-
 const Lua::EnumIntegerEntry kModifiers[] = {
     {"RealTime", MODIFIER_REAL_TIME},
     {"BaseTime", MODIFIER_BASE_TIME},
 };
 
 void RegisterLuaFunctions() {
-    CreateMetatable(Lua::State());
+    FU::CreateClass(Lua::State(), kKey, "LuaDurationObject", kMethods);
     Lua::RegisterTableFunction("C_DurationUtil", "CreateDuration", &Script_CreateDuration);
     Lua::RegisterIntegerEnum("Enum", "DurationTimeModifier", kModifiers,
                              static_cast<int>(sizeof(kModifiers) / sizeof(kModifiers[0])));
@@ -481,26 +432,9 @@ const Game::GlueModuleAutoRegister _autoregGlue{&RegisterLuaFunctions};
 
 } // namespace
 
-Span *ToSpan(void *L, int idx) {
-    if (Lua::Type(L, idx) != Lua::TYPE_USERDATA)
-        return nullptr;
-    idx = AbsIndex(L, idx);
-    if (!Lua::GetMetatable(L, idx))
-        return nullptr;
-    PushMetatable(L);
-    const bool ours = Lua::ToPointer(L, -1) == Lua::ToPointer(L, -2);
-    Lua::SetTop(L, -3);
-    return ours ? *static_cast<Span **>(Lua::ToUserdata(L, idx)) : nullptr;
-}
+Span *ToSpan(void *L, int idx) { return static_cast<Span *>(FU::To(L, idx, kKey)); }
 
-// The reference is taken before the allocation, which can run a collection.
-void Push(void *L, Span *s) {
-    Retain(s);
-    auto **block = static_cast<Span **>(Lua::NewUserdata(L, sizeof(Span *)));
-    *block = s;
-    PushMetatable(L);
-    Lua::SetMetatable(L, -2);
-}
+void Push(void *L, Span *s) { FU::Push(L, kKey, s); }
 
 void PushFromMs(void *L, uint32_t startMs, uint32_t endMs) {
     Span *s = new Span;

@@ -1225,6 +1225,9 @@ end, and its base time start moves later.
 A wrong argument raises an error that shows the method's usage. A mod
 rate that is not more than `0` counts as `1`. `tostring(duration)` gives
 `"LuaDurationObject: <address>"`, and `getmetatable(duration)` is `false`.
+You can store your own values on a duration object (`d.name = "cast"`),
+except under its method names, which are read-only. `Copy` does not copy
+them. Two values of the same duration object are equal (`==`).
 
 `StatusBar:SetTimerDuration` takes a duration object; see
 [`StatusBar` timer](#statusbar-timer).
@@ -4796,7 +4799,11 @@ A wrong breakpoint field raises an error that names the field. A format
 that asks for more arguments than there are raises an error that starts
 `NumericFormatter:FormatNumber(): `. `tostring(formatter)` gives
 `"NumericRuleFormatter: <address>"`, and `getmetatable(formatter)` is
-`false`. `Cooldown:SetCountdownFormatter` takes a formatter; see
+`false`. You can store your own values on a formatter, except under its
+method names, which are read-only. `Copy` does not copy them. Two values of
+the same formatter are equal (`==`), so the formatter that
+`Cooldown:GetCountdownFormatter` returns is equal to the one you set.
+`Cooldown:SetCountdownFormatter` takes a formatter; see
 [Countdown numbers](#countdown-numbers).
 
 ---
