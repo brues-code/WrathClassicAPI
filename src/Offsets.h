@@ -4631,4 +4631,55 @@ enum Offsets {
     OFF_FRAME_LAYOUT_DEPTH = 0x80, // CLayoutFrame::m_layoutDepth (layout +0x60)
     FUN_LAYOUT_RESIZE_PENDING = 0x004898B0,
     VAR_CVAR_NAMEPLATE_ALLOW_OVERLAP = 0x00BD09D8,
+
+    // ---- The "cursor" cast target (src/spell/CursorTarget.cpp) ------------
+    //
+    // The script functions that take a unit token at argument 2 and read it
+    // with Script_GetGUIDFromToken, which refuses "cursor": CastSpellByName,
+    // CastSpellByID, UseItemByName, UseInventoryItem (`int __cdecl(lua_State
+    // *)`).
+    FUN_SCRIPT_CAST_SPELL_BY_NAME = 0x00540310,
+    FUN_SCRIPT_CAST_SPELL_BY_ID = 0x0053E060,
+    FUN_SCRIPT_USE_ITEM_BY_NAME = 0x0051CD00,
+    FUN_SCRIPT_USE_INVENTORY_ITEM = 0x005EA630,
+    // The spell waiting for a target (PendingSpellCast *, its spell ID at
+    // OFF_PENDING_CAST_SPELL_ID) and the targets it still needs
+    // (TARGET_FLAG_*: 0x20 source location, 0x40 dest location are ground).
+    VAR_SPELL_TARGETING_CAST = 0x00D3F4E4,
+    VAR_SPELL_NEED_TARGETS = 0x00D3F4E0,
+    OFF_PENDING_CAST_SPELL_ID = 0x20,
+    SPELL_NEED_TARGETS_GROUND = 0x60,
+    // Spell_C_HandleTerrainClick — `bool __cdecl(const CTerrainClickEvent *)`
+    // (AL): binds the event's point {WOWGUID transport, C3Vector point, int
+    // button} to the first ground target the spell needs, and sends the cast
+    // when it needs nothing more. Spell_C_StopTargeting — `void __cdecl()`:
+    // cancels the spell waiting for a target, unreported. Spell_C_CancelSpell
+    // — `void __cdecl(PendingSpellCast *, bool stopRecast, bool notifyServer,
+    // int reason)`: reports `reason` (SPELL_FAILED_NOT_HERE "You can't do that
+    // here") unless it is SPELL_FAILED_DONT_REPORT.
+    FUN_SPELL_HANDLE_TERRAIN_CLICK = 0x0080C340,
+    FUN_SPELL_STOP_TARGETING = 0x00809A60,
+    FUN_SPELL_CANCEL_SPELL = 0x00806200,
+    SPELL_FAILED_NOT_HERE = 60,
+    // CGWorldFrame::SetupDefaultAction — `int __thiscall(worldFrame)`: the
+    // pick a click would use, at the mouse: HIT_NONE 0, HIT_GROUND 1,
+    // HIT_OBJECT 2, HIT_WORLD_OBJECT 3, into the world frame's
+    // HITTESTRESULT at OFF_WORLD_FRAME_HIT {WOWGUID, C3Vector point, float
+    // distance, C3Segment ray}. While a spell waits for a ground target only
+    // the ground is picked. It picks nothing while the cursor is hidden:
+    // CGInputControl (pointer at VAR_INPUT_CONTROL) mouse-mode bit
+    // INPUT_MOUSE_MODE_CURSOR_ON at OFF_INPUT_CONTROL_MOUSE_MODE.
+    FUN_WORLDFRAME_SETUP_DEFAULT_ACTION = 0x004FA570,
+    OFF_WORLD_FRAME_HIT = 0x2E0,
+    OFF_HIT_POINT = 0x08,
+    OFF_HIT_RAY_START = 0x18,
+    HIT_NONE = 0,
+    HIT_GROUND = 1,
+    HIT_WORLD_OBJECT = 3,
+    VAR_INPUT_CONTROL = 0x00C24954,
+    OFF_INPUT_CONTROL_MOUSE_MODE = 0x58,
+    INPUT_MOUSE_MODE_CURSOR_ON = 0x1,
+    // Spell_C::GetSpellRange — `void __cdecl(CGUnit_C *caster, int spellID,
+    // float *min, float *max, CGObject_C *target)`.
+    FUN_SPELL_GET_RANGE = 0x00802C30,
 };

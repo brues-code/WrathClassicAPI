@@ -220,6 +220,7 @@ Conventions:
   - [`C_Spell.IsSelfBuff(spellID)`](#c_spellisselfbuffspellid)
   - [`CanDualWield()`](#candualwield)
   - [`GetSpellBaseCooldown(spell)`](#getspellbasecooldownspell)
+  - [The `"cursor"` target](#the-cursor-target)
 - [Status Bar](#status-bar)
   - [`StatusBar` fill methods](#statusbar-fill-methods)
   - [`StatusBar` easing](#statusbar-easing)
@@ -4302,6 +4303,34 @@ exist.
 GetSpellBaseCooldown(1953)   -- 15000, 1500   (Blink)
 GetSpellBaseCooldown(871)    -- 300000, 0     (Shield Wall)
 GetSpellBaseCooldown(133)    -- 0, 1500       (Fireball)
+```
+
+### The `"cursor"` target
+
+`CastSpellByName`, `CastSpellByID`, `UseItemByName` and `UseInventoryItem`
+accept `"cursor"` (any case) as their target. A spell or item that needs a
+place on the ground goes there at once: the place is the ground under the
+mouse cursor, so you do not click to place the circle. Any other spell or
+item is cast or used with no target, as when you give no target.
+
+- The place is the ground under the cursor, also when the cursor is
+  hidden while you turn the camera with the mouse. Units and interface
+  frames under the cursor do not change it.
+- When there is no ground under the cursor, the cast stops with
+  "You can't do that here".
+- A spell that needs a unit or an item, not a place, is cancelled.
+- When `spellClampingEnable` is `1` (the default), a place beyond the
+  spell's maximum range moves back onto the ground within range. A place
+  nearer than the spell's minimum range moves out to it, but only when the
+  place is at least `spellClampingMinRange` yards away (1.75 yards when the
+  CVar is `0`, the default).
+
+Macros and secure buttons get the same result with the `@cursor` target,
+because they call these functions:
+
+```lua
+/cast [@cursor] Blizzard
+/use [@cursor] Saronite Bomb
 ```
 
 ---
