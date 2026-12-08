@@ -4690,4 +4690,33 @@ enum Offsets {
     // otherwise.
     FUN_PLAYER_GET_LANGUAGE_SKILL = 0x006E0640,
     LANGUAGE_SKILL_FULL = 300,
+
+    // ---- Loss of control (src/lossofcontrol/Info.cpp) ----------------------
+    //
+    // Spell.dbc, in the record copy Spell::Lookup::CopyRecord fills: the
+    // spell's mechanic, each effect's mechanic (int[3]) and the school mask.
+    OFF_SPELL_MECHANIC = 0x0C,
+    OFF_SPELL_EFFECT_MECHANIC = 0x14C,
+    OFF_SPELL_SCHOOL_MASK = 0x284,
+    SPELL_EFFECT_COUNT = 3,
+    // The aura types that take control away.
+    SPELL_AURA_MOD_POSSESS = 2,
+    SPELL_AURA_MOD_CONFUSE = 5,
+    SPELL_AURA_MOD_CHARM = 6,
+    SPELL_AURA_MOD_FEAR = 7,
+    SPELL_AURA_MOD_STUN = 12,
+    SPELL_AURA_MOD_PACIFY = 25,
+    SPELL_AURA_MOD_ROOT = 26,
+    SPELL_AURA_MOD_SILENCE = 27,
+    SPELL_AURA_MOD_PACIFY_SILENCE = 60,
+    SPELL_AURA_MOD_DISARM = 67,
+    SPELL_AURA_MOD_DISARM_OFFHAND = 254,
+    SPELL_AURA_MOD_DISARM_RANGED = 278,
+    // Packet_SMSG_SPELL_COOLDOWN — `int __cdecl(void *param, int msgId,
+    // uint time, CDataStore *msg)`: WOWGUID (8 bytes, not packed), uint8
+    // flags, then {uint32 spellID, uint32 cooldownMs} to the end. An
+    // interrupt's school lockout arrives as one of these for the player with
+    // every spell of the locked schools and one duration
+    // (Player::ProhibitSpellSchool on the server).
+    FUN_PACKET_SPELL_COOLDOWN = 0x00806DD0,
 };

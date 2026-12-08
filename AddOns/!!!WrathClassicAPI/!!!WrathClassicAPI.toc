@@ -34,6 +34,7 @@ Util\InputUtil.lua
 Util\FrameUtil.lua
 Util\Vector3D.lua
 Util\Spline.lua
+Locales\Locales.xml
 FrameXML\ModelScene\CameraRegistry.lua
 FrameXML\ModelScene\CameraBaseMixin.lua
 FrameXML\ModelScene\OrbitCameraMixin.lua

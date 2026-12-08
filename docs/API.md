@@ -140,6 +140,11 @@ Conventions:
   - [`C_Item.GetItemSpell(item)`](#c_itemgetitemspellitem)
   - [`GetInventoryItemRepairCost(invSlot)`](#getinventoryitemrepaircostinvslot)
   - [`ContinuableContainer`](#continuablecontainer)
+- [Loss of Control](#loss-of-control)
+  - [`C_LossOfControl.GetActiveLossOfControlDataCount()` / `GetActiveLossOfControlDataCountByUnit(unitToken)`](#c_lossofcontrolgetactivelossofcontroldatacount--getactivelossofcontroldatacountbyunitunittoken)
+  - [`C_LossOfControl.GetActiveLossOfControlData(index)` / `GetActiveLossOfControlDataByUnit(unitToken, index)`](#c_lossofcontrolgetactivelossofcontroldataindex--getactivelossofcontroldatabyunitunittoken-index)
+  - [`C_LossOfControl.GetActiveLossOfControlDuration(unitToken, index)`](#c_lossofcontrolgetactivelossofcontroldurationunittoken-index)
+  - [`LOSS_OF_CONTROL_ADDED` / `LOSS_OF_CONTROL_UPDATE`](#loss_of_control_added--loss_of_control_update)
 - [Macro](#macro)
   - [`GetMacroIcons` / `GetMacroItemIcons` / `GetLooseMacroIcons` / `GetLooseMacroItemIcons`](#getmacroicons--getmacroitemicons--getloosemacroicons--getloosemacroitemicons)
 - [Mixins](#mixins)
@@ -2473,6 +2478,71 @@ end)
 
 If the server has no such item for one of the added items, the callback
 never runs.
+
+---
+
+## Loss of Control
+
+The effects that take control away from the player: stuns, fears,
+silences, roots, disarms, school lockouts after an interrupt, and the
+like. Only the player has a list; for any other unit the list is empty.
+
+### `C_LossOfControl.GetActiveLossOfControlDataCount()` / `GetActiveLossOfControlDataCountByUnit(unitToken)`
+
+Returns the number of effects on the player. The `ByUnit` form returns `0`
+for a unit that is not the player.
+
+### `C_LossOfControl.GetActiveLossOfControlData(index)` / `GetActiveLossOfControlDataByUnit(unitToken, index)`
+
+Returns a `LossOfControlData` table for the effect at `index`, or `nil`
+when there is no effect at that index. Index `1`
+(`Constants.LossOfControlConsts.LOSS_OF_CONTROL_ACTIVE_INDEX`) is the
+effect to show first.
+
+| Field | Value |
+|---|---|
+| `locType` | `"POSSESS"`, `"CONFUSE"`, `"CHARM"`, `"FEAR"`, `"STUN"`, `"PACIFY"`, `"ROOT"`, `"SILENCE"`, `"PACIFYSILENCE"`, `"DISARM"` or `"SCHOOL_INTERRUPT"` |
+| `spellID` | the spell of the effect; `0` for a school lockout |
+| `displayText` | the text to show, for example `"Stunned"` or `"Polymorphed"` |
+| `iconTexture` | the spell's icon path; `""` for a school lockout |
+| `startTime`, `duration`, `timeRemaining` | in seconds, on the `GetTime()` clock; `nil` for an effect with no timer. `timeRemaining` is `0` when the timer has ended but the effect has not |
+| `lockoutSchool` | the locked spell schools of a school lockout, as a school mask; `0` for other effects |
+| `priority` | `5` for the effects that take full control, then `4` (`PACIFYSILENCE`), `3` (`PACIFY`, `SILENCE`, `DISARM`), `2` (`SCHOOL_INTERRUPT`) and `1` (`ROOT`) |
+| `displayType` | `2` to show on the full screen (`POSSESS`, `CONFUSE`, `CHARM`, `FEAR`, `STUN`), `1` to show as an alert, `0` not to show (`ROOT`) |
+| `auraInstanceID` | the aura of the effect; `nil` for a school lockout |
+
+The list order: an effect with display type `2` goes before every effect
+with a lower priority, every effect that does not take full control, and
+every effect of the same priority that ends sooner. Other effects go at the
+end.
+
+A school lockout is known when the server locks more than one spell of the
+school.
+
+### `C_LossOfControl.GetActiveLossOfControlDuration(unitToken, index)`
+
+Returns a duration object for the timer of the effect at `index`, or `nil`
+when there is no effect at that index.
+
+### `LOSS_OF_CONTROL_ADDED` / `LOSS_OF_CONTROL_UPDATE`
+
+`LOSS_OF_CONTROL_ADDED(unitTarget, effectIndex)` fires when an effect
+starts, and when an effect's timer is extended. `effectIndex` is the
+effect's index for `GetActiveLossOfControlData`.
+
+`LOSS_OF_CONTROL_UPDATE(unitTarget)` fires once in each frame in which an
+effect started, changed or ended.
+
+`unitTarget` is `"player"`. Both events fire to `RegisterUnitEvent` too.
+
+```lua
+local frame = CreateFrame("Frame")
+frame:RegisterEvent("LOSS_OF_CONTROL_ADDED")
+frame:SetScript("OnEvent", function(_, _, unit, index)
+    local data = C_LossOfControl.GetActiveLossOfControlData(index)
+    print(data.displayText, data.duration)
+end)
+```
 
 ---
 
