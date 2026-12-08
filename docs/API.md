@@ -157,6 +157,7 @@ Conventions:
   - [`nameplateN` unit tokens](#nameplaten-unit-tokens)
   - [Nameplate distance (`nameplateMaxDistance`)](#nameplate-distance-nameplatemaxdistance)
   - [Which units have nameplates](#which-units-have-nameplates)
+  - [Nameplate stacking (`nameplateStackingTypes`)](#nameplate-stacking-nameplatestackingtypes)
   - [`C_NamePlate.SetNamePlateSize(width, height)` / `GetNamePlateSize()`](#c_nameplatesetnameplatesizewidth-height--getnameplatesize)
   - [`C_NamePlateManager.SetNamePlateHitTestInsets(type, left, right, top, bottom)` / `GetNamePlateHitTestInsets(type)`](#c_nameplatemanagersetnameplatehittestinsetstype-left-right-top-bottom--getnameplatehittestinsetstype)
   - [`NAME_PLATE_CREATED` / `NAME_PLATE_UNIT_ADDED` / `NAME_PLATE_UNIT_REMOVED` events](#name_plate_created--name_plate_unit_added--name_plate_unit_removed-events)
@@ -2904,6 +2905,41 @@ friendly-player kinds.
 ```lua
 SetCVar("nameplateShowFriendlyNpcs", "0")  -- friendly nameplates for players only
 SetCVar("nameplateShowEnemyMinions", "0")  -- no nameplates for enemy pets, guardians and totems
+```
+
+### Nameplate stacking (`nameplateStackingTypes`)
+
+`nameplateStackingTypes` is a bitfield CVar that selects which nameplates
+stack. A nameplate that stacks moves up when it overlaps another nameplate,
+so the two do not cover each other. Read and set the bits with
+`C_CVar.GetCVarBitfield` and `C_CVar.SetCVarBitfield`, by
+`Enum.NamePlateStackType`:
+
+| Bit | Nameplates that stack |
+|---|---|
+| `1` (`Enemy`) | units the player can attack |
+| `2` (`Friendly`) | all other units |
+
+No bit is set by default. The value is saved with your settings.
+
+- Nameplates are placed in order of their `nameplateN` number. A nameplate
+  with a higher number moves up and sits on top of each lower one that it
+  overlaps.
+- Two nameplates overlap when their boxes touch. A box is the nameplate's
+  width times `nameplateOverlapH` (default `0.8`) and its height times
+  `nameplateOverlapV` (default `1.1`), centred on the nameplate. A lower
+  `nameplateOverlapH` lets nameplates that are side by side come closer
+  before one moves. A higher `nameplateOverlapV` puts more space between
+  stacked nameplates.
+- In a stack of 6 or more nameplates, each nameplate moves only 0.7 of
+  that distance, so tall stacks are closer together.
+- A nameplate glides to its new position and back down when it no longer
+  overlaps. A nameplate that moved up stays below 92% of the screen height.
+- While a bit is set, `nameplateAllowOverlap` has no effect.
+
+```lua
+C_CVar.SetCVarBitfield("nameplateStackingTypes", Enum.NamePlateStackType.Enemy, true)
+SetCVar("nameplateOverlapV", "0.8")  -- stacked nameplates sit closer together
 ```
 
 ### `C_NamePlate.SetNamePlateSize(width, height)` / `GetNamePlateSize()`

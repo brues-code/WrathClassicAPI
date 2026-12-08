@@ -27,6 +27,8 @@
 // b / 6 + 1, which needs a terminator after it), which caps the index at
 // kMaxIndex.
 
+#include "cvar/Bitfield.h"
+
 #include "Game.h"
 #include "Offsets.h"
 #include "cvar/CVar.h"
@@ -58,6 +60,15 @@ ArrayWrapper Wrap(CVar::Handle cvar) {
     return wrapper;
 }
 
+} // namespace
+
+bool Get(CVar::Handle cvar, uint32_t bit) {
+    const ArrayWrapper wrapper = Wrap(cvar);
+    return reinterpret_cast<ArrayGet_t>(Offsets::FUN_CVAR_ARRAY_GET)(&wrapper, bit);
+}
+
+namespace {
+
 // The cvar named by arg 1 and the 1-based index at arg 2, raising `usage`
 // when either is missing or the index is below 1. nullptr for a cvar that
 // doesn't exist or is hidden.
@@ -80,13 +91,7 @@ int __cdecl Script_GetCVarBitfield(void *L) {
         Game::Lua::PushNil(L);
         return 1;
     }
-    bool bit = false;
-    if (index <= kMaxIndex) {
-        const ArrayWrapper wrapper = Wrap(cvar);
-        bit = reinterpret_cast<ArrayGet_t>(Offsets::FUN_CVAR_ARRAY_GET)(
-            &wrapper, static_cast<uint32_t>(index - 1));
-    }
-    Game::Lua::PushBool(L, bit);
+    Game::Lua::PushBool(L, index <= kMaxIndex && Get(cvar, static_cast<uint32_t>(index - 1)));
     return 1;
 }
 

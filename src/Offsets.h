@@ -4611,4 +4611,24 @@ enum Offsets {
     // can cooperate with it, any other unit when the active player cannot
     // attack it (FUN_UNIT_CAN_ATTACK).
     FUN_UNIT_CAN_COOPERATE = 0x00729B30,
+    // CGUnit_C::UnitNameplatesReposition — `void __cdecl(CGWorldFrame *)`:
+    // CGWorldFrame's render calls it while the reposition flag (bit 0 of
+    // OFF_WORLD_FRAME_NAMEPLATE_FLAGS, set by SetNamePlateUpdate `__thiscall
+    // (worldFrame)` whenever a plate's point moves) is set, and clears the
+    // flag after. Each shown plate's TOP goes to its point at
+    // OFF_NAMEPLATE_POSITION (C3Vector: layout x, y from the world frame's
+    // BOTTOMLEFT, then depth) with FUN_LAYOUT_SET_POINT(plate layout, TOP,
+    // world frame layout, BOTTOMLEFT, x, y, 1) and CSimpleFrame::SetFrameDepth
+    // `__thiscall(frame, float depth, int force)` ret 8 (depth = z - the world
+    // frame layout's depth at OFF_FRAME_LAYOUT_DEPTH); nameplateAllowOverlap
+    // 0 (cvar at VAR_CVAR_NAMEPLATE_ALLOW_OVERLAP) uses the never-overlapping
+    // grid instead. Then CLayoutFrame::ResizePending `void __cdecl()`.
+    FUN_UNIT_NAMEPLATES_REPOSITION = 0x00725890,
+    FUN_WORLDFRAME_SET_NAMEPLATE_UPDATE = 0x004F5D80,
+    OFF_WORLD_FRAME_NAMEPLATE_FLAGS = 0xB10,
+    OFF_NAMEPLATE_POSITION = 0x2E0,
+    FUN_FRAME_SET_FRAME_DEPTH = 0x0048F5D0,
+    OFF_FRAME_LAYOUT_DEPTH = 0x80, // CLayoutFrame::m_layoutDepth (layout +0x60)
+    FUN_LAYOUT_RESIZE_PENDING = 0x004898B0,
+    VAR_CVAR_NAMEPLATE_ALLOW_OVERLAP = 0x00BD09D8,
 };
