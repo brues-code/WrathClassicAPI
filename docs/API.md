@@ -145,6 +145,7 @@ Conventions:
   - [`C_LossOfControl.GetActiveLossOfControlData(index)` / `GetActiveLossOfControlDataByUnit(unitToken, index)`](#c_lossofcontrolgetactivelossofcontroldataindex--getactivelossofcontroldatabyunitunittoken-index)
   - [`C_LossOfControl.GetActiveLossOfControlDuration(unitToken, index)`](#c_lossofcontrolgetactivelossofcontroldurationunittoken-index)
   - [`LOSS_OF_CONTROL_ADDED` / `LOSS_OF_CONTROL_UPDATE`](#loss_of_control_added--loss_of_control_update)
+  - [Loss of control on a spell or action](#loss-of-control-on-a-spell-or-action)
 - [Macro](#macro)
   - [`GetMacroIcons` / `GetMacroItemIcons` / `GetLooseMacroIcons` / `GetLooseMacroItemIcons`](#getmacroicons--getmacroitemicons--getloosemacroicons--getloosemacroitemicons)
 - [Mixins](#mixins)
@@ -2542,6 +2543,58 @@ frame:SetScript("OnEvent", function(_, _, unit, index)
     local data = C_LossOfControl.GetActiveLossOfControlData(index)
     print(data.displayText, data.duration)
 end)
+```
+
+### Loss of control on a spell or action
+
+These functions give the effect that stops the player from casting a
+spell, in the shape of a cooldown. An action button can show it as a
+cooldown swipe.
+
+| Function | Returns |
+|---|---|
+| `C_Spell.GetSpellLossOfControlCooldownInfo(spellIdentifier)` | a `SpellLossOfControlInfo` table; `nil` for a spell that does not exist |
+| `C_Spell.GetSpellLossOfControlCooldownDuration(spellIdentifier)` | a duration object; a zero duration when no effect with a timer stops the spell; nothing for a spell that does not exist |
+| `C_ActionBar.GetActionLossOfControlCooldownInfo(actionID)` | the `SpellLossOfControlInfo` of the spell the action casts; nothing for an action slot outside `1` to `144` |
+| `C_ActionBar.GetActionLossOfControlCooldownDuration(actionID)` | the duration object of the spell the action casts |
+| `GetSpellLossOfControlCooldown(spell)` | `startTime, duration`; `spell` is a spell ID, a spellbook slot and its book type, or a spell name; nothing when it names no spell |
+| `C_Spell.GetSpellLossOfControlCooldown(spellIdentifier)`, `C_ActionBar.GetActionLossOfControlCooldown(actionID)`, `GetActionLossOfControlCooldown(actionID)` | `startTime, duration` of the info |
+
+`SpellLossOfControlInfo`:
+
+| Field | Value |
+|---|---|
+| `startTime` | when the effect started, in `GetTime()` seconds; `0` when no effect stops the spell |
+| `duration` | the effect's duration in seconds; `0` when no effect stops the spell |
+| `modRate` | always `1` |
+| `isActive` | `true` when an effect with a timer stops the spell |
+| `shouldReplaceNormalCooldown` | `true` when the effect ends after the spell's own cooldown, or the spell has no cooldown. Then show the loss-of-control cooldown in place of the normal one |
+
+When more than one effect stops the spell, the one that ends last counts.
+An effect with no timer gives a start of now and a duration of `0`.
+
+Which effects stop which spells:
+
+| Effect | Stops |
+|---|---|
+| `STUN`, `FEAR`, `CONFUSE` | every spell, except spells that can be cast in that state |
+| `CHARM`, `POSSESS` | every spell |
+| `SILENCE` | spells that a silence stops |
+| `PACIFY` | spells that a pacify stops |
+| `PACIFYSILENCE` | spells that a silence or a pacify stops |
+| `SCHOOL_INTERRUPT` | spells of a locked school |
+| `ROOT`, `DISARM` | no spell |
+
+An effect does not stop a spell that removes the effect, for example a
+shapeshift that removes a polymorph.
+
+A pet spell on an action button never shows an effect.
+
+```lua
+local info = C_ActionBar.GetActionLossOfControlCooldownInfo(1)
+if info.isActive then
+    button.lossOfControlCooldown:SetCooldown(info.startTime, info.duration)
+end
 ```
 
 ---

@@ -37,6 +37,8 @@
 // LOSS_OF_CONTROL_ADDED / _UPDATE as 3.80.2 does at each insert; the getters
 // read that list.
 
+#include "lossofcontrol/Lockout.h"
+
 #include "Game.h"
 #include "Offsets.h"
 #include "aura/Data.h"
@@ -470,6 +472,56 @@ int __cdecl Script_GetActiveLossOfControlDuration(void *L) {
     return 1;
 }
 
+// ---- Which spells an effect blocks ------------------------------------------
+
+template <typename T>
+T Field(const uint8_t *record, uintptr_t offset) {
+    return *reinterpret_cast<const T *>(record + offset);
+}
+
+// Whether the spell would end the effect (Spell_C_Cancels*).
+bool Cancels(uintptr_t check, void *player, const uint8_t *record) {
+    using Cancels_t = bool(__cdecl *)(const void *unit, const void *spell, int *reason);
+    return reinterpret_cast<Cancels_t>(check)(player, record, nullptr);
+}
+
+// A stun, fear or confuse lets a spell with its allow bit through.
+bool AllowedWhile(const uint8_t *record, uint32_t ex5Bit) {
+    return (Field<uint32_t>(record, Offsets::OFF_SPELL_ATTRIBUTES_EX5) & ex5Bit) != 0 ||
+           (Field<uint32_t>(record, Offsets::OFF_SPELL_ATTRIBUTES_EX7) &
+            Offsets::SPELL_ATTR7_NO_CLIENT_FAIL_WHILE_CONTROLLED) != 0;
+}
+
+bool Blocks(const Entry &e, const uint8_t *record, void *player) {
+    const int prevention = Field<int>(record, Offsets::OFF_SPELL_PREVENTION_TYPE);
+    switch (e.type) {
+    case TYPE_SCHOOL_INTERRUPT:
+        return (e.lockoutSchool & Field<int>(record, Offsets::OFF_SPELL_SCHOOL_MASK)) != 0;
+    case TYPE_STUN:
+        return !AllowedWhile(record, Offsets::SPELL_ATTR5_ALLOW_WHILE_STUNNED) &&
+               !Cancels(Offsets::FUN_SPELL_CANCELS_STUN, player, record);
+    case TYPE_FEAR:
+        return !AllowedWhile(record, Offsets::SPELL_ATTR5_ALLOW_WHILE_FLEEING) &&
+               !Cancels(Offsets::FUN_SPELL_CANCELS_FEAR, player, record);
+    case TYPE_CONFUSE:
+        return !AllowedWhile(record, Offsets::SPELL_ATTR5_ALLOW_WHILE_CONFUSED) &&
+               !Cancels(Offsets::FUN_SPELL_CANCELS_CONFUSE, player, record);
+    case TYPE_CHARM:
+    case TYPE_POSSESS:
+        return !Cancels(Offsets::FUN_SPELL_CANCELS_CHARM, player, record);
+    case TYPE_SILENCE:
+    case TYPE_PACIFY:
+    case TYPE_PACIFYSILENCE:
+        if (e.type != TYPE_PACIFY && prevention == Offsets::SPELL_PREVENTION_TYPE_SILENCE)
+            return !Cancels(Offsets::FUN_SPELL_CANCELS_SILENCE, player, record);
+        if (e.type != TYPE_SILENCE && prevention == Offsets::SPELL_PREVENTION_TYPE_PACIFY)
+            return !Cancels(Offsets::FUN_SPELL_CANCELS_PACIFY, player, record);
+        return false;
+    default:
+        return false;
+    }
+}
+
 // Constants.LossOfControlConsts (3.80.2: FUN_140d215f0).
 const Game::Lua::EnumIntegerEntry kConsts[] = {{"LOSS_OF_CONTROL_ACTIVE_INDEX", 1}};
 
@@ -490,5 +542,31 @@ void RegisterLuaFunctions() {
 const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};
 
 } // namespace
+
+bool LockoutForSpell(int spellID, uint32_t *startMs, uint32_t *endMs) {
+    uint8_t record[Offsets::SPELL_DBC_RECORD_SIZE];
+    void *player = Unit::LocalPlayer();
+    if (spellID <= 0 || player == nullptr || !Spell::Lookup::CopyRecord(static_cast<uint32_t>(spellID), record))
+        return false;
+    const uint32_t now = NowMs();
+    bool found = false;
+    for (const Entry &e : g_list) {
+        if (e.endMs != 0 && Reached(now, e.endMs))
+            continue;
+        if (!Blocks(e, record, player))
+            continue;
+        if (e.endMs == 0) {
+            *startMs = now;
+            *endMs = now;
+            return true;
+        }
+        if (!found || !Reached(*endMs, e.endMs)) {
+            *startMs = e.endMs - e.durationMs;
+            *endMs = e.endMs;
+            found = true;
+        }
+    }
+    return found;
+}
 
 } // namespace LossOfControl

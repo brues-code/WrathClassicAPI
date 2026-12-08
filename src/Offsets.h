@@ -4719,4 +4719,40 @@ enum Offsets {
     // every spell of the locked schools and one duration
     // (Player::ProhibitSpellSchool on the server).
     FUN_PACKET_SPELL_COOLDOWN = 0x00806DD0,
+
+    // ---- Which spells an effect blocks (src/lossofcontrol/Info.cpp) --------
+    //
+    // CGUnit_C's cast check (Unit_C.cpp 15911..15970): a stun, fear or
+    // confuse fails every spell without its AttributesEx5 allow bit or
+    // AttributesEx7 NO_CLIENT_FAIL_WHILE_STUNNED_FLEEING_CONFUSED; a silence
+    // or pacify the spells of that PreventionType; a charm every spell; each
+    // unless the spell would end the effect: Spell_C_Cancels* `bool
+    // __cdecl(const CGUnit_C *, const SpellRec *, int *reason)` (AL).
+    OFF_SPELL_ATTRIBUTES_EX5 = 0x24,
+    OFF_SPELL_ATTRIBUTES_EX7 = 0x2C,
+    OFF_SPELL_PREVENTION_TYPE = 0x258,
+    SPELL_ATTR5_ALLOW_WHILE_STUNNED = 0x8,
+    SPELL_ATTR5_ALLOW_WHILE_FLEEING = 0x20000,
+    SPELL_ATTR5_ALLOW_WHILE_CONFUSED = 0x40000,
+    SPELL_ATTR7_NO_CLIENT_FAIL_WHILE_CONTROLLED = 0x100000,
+    SPELL_PREVENTION_TYPE_SILENCE = 1,
+    SPELL_PREVENTION_TYPE_PACIFY = 2,
+    FUN_SPELL_CANCELS_STUN = 0x00804590,
+    FUN_SPELL_CANCELS_SILENCE = 0x008045C0,
+    FUN_SPELL_CANCELS_PACIFY = 0x00804610,
+    FUN_SPELL_CANCELS_FEAR = 0x00804660,
+    FUN_SPELL_CANCELS_CONFUSE = 0x00804690,
+    FUN_SPELL_CANCELS_CHARM = 0x008046C0,
+
+    // ---- The per-spell view (src/lossofcontrol/SpellCooldown.cpp) ---------
+    //
+    // CGActionBar::GetSpell — `int __cdecl(uint slot, int *petSpell)`: the
+    // spell an action slot (0-based, under NUM_ACTION_SLOTS) casts: its
+    // spell, its macro's spell, its item's spell or its pet action, 0 for
+    // anything else. Spell_C_GetSpellCooldown — `bool __cdecl(int spellID,
+    // int petSpell, uint *duration, uint *start, uint *enable)` (AL), ms on
+    // the GetTime() clock.
+    FUN_ACTIONBAR_GET_SPELL = 0x005A8C30,
+    NUM_ACTION_SLOTS = 144,
+    FUN_SPELL_GET_COOLDOWN = 0x00809000,
 };
