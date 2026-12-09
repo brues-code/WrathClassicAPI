@@ -37,9 +37,10 @@
 // Times are GetTime() seconds on GetTime()'s clock (time/Clock), so a span
 // straddling the 2^32 ms wrap of that clock jumps exactly as GetTime() does.
 //
-// The Format* methods hand the value to a Text::NumericFormatter. Not ported:
-// the Evaluate* methods (retail curve objects) and SetClock /
-// C_DurationUtil.CreateManualClock. There are no secret values, so
+// The Format* methods hand the value to a Text::NumericFormatter. The
+// Evaluate* methods (3.80.2's 0x140D2C690 and siblings) hand it, as a float,
+// to a curve of either kind, which pushes its value there: a number, or a
+// ColorMixin. Not ported: SetClock / C_DurationUtil.CreateManualClock. There are no secret values, so
 // HasSecretValues is always false.
 //
 // Each object is a full userdata object (lua/FullUserdata): it keeps fields
@@ -50,6 +51,7 @@
 #include "duration/Object.h"
 
 #include "Game.h"
+#include "curve/Curve.h"
 #include "lua/Arg.h"
 #include "lua/FullUserdata.h"
 #include "text/NumericFormatter.h"
@@ -271,6 +273,50 @@ int __cdecl Script_FormatTotalDuration(void *L) {
                   PROPERTY_TOTAL);
 }
 
+// `self:Evaluate...(curve [, modifier])`: the value through a required curve
+// of either kind, read in that order. The curve stays on the stack, so it
+// lives through the push.
+int Evaluate(void *L, const char *usage, double (*value)(const Span &, int, double)) {
+    Span *s = Self(L, usage);
+    if (s == nullptr)
+        return 0;
+    const Curve::Base *curve = Curve::ToAny(L, 2);
+    if (curve == nullptr) {
+        Usage(L, 2, usage);
+        return 0;
+    }
+    int m;
+    if (!ModifierArg(L, 3, usage, m))
+        return 0;
+    curve->PushEvaluated(L, static_cast<float>(value(*s, m, Time::Clock::NowSeconds())));
+    return 1;
+}
+
+int __cdecl Script_EvaluateElapsedDuration(void *L) {
+    return Evaluate(L, "Usage: local result = self:EvaluateElapsedDuration(curve [, modifier])",
+                    [](const Span &s, int m, double now) { return Elapsed(s, m, now); });
+}
+
+int __cdecl Script_EvaluateRemainingDuration(void *L) {
+    return Evaluate(L, "Usage: local result = self:EvaluateRemainingDuration(curve [, modifier])",
+                    [](const Span &s, int m, double now) { return Total(s, m) - Elapsed(s, m, now); });
+}
+
+int __cdecl Script_EvaluateTotalDuration(void *L) {
+    return Evaluate(L, "Usage: local result = self:EvaluateTotalDuration(curve [, modifier])",
+                    [](const Span &s, int m, double) { return Total(s, m); });
+}
+
+int __cdecl Script_EvaluateElapsedPercent(void *L) {
+    return Evaluate(L, "Usage: local result = self:EvaluateElapsedPercent(curve [, modifier])",
+                    [](const Span &s, int m, double now) { return ElapsedPct(s, m, now); });
+}
+
+int __cdecl Script_EvaluateRemainingPercent(void *L) {
+    return Evaluate(L, "Usage: local result = self:EvaluateRemainingPercent(curve [, modifier])",
+                    [](const Span &s, int m, double now) { return RemainingPct(s, m, now); });
+}
+
 int __cdecl Script_IsZero(void *L) {
     Span *s = Self(L, "Usage: local isZero = self:IsZero()");
     if (s == nullptr)
@@ -389,6 +435,11 @@ int __cdecl Script_CreateDuration(void *L) {
 const Lua::Boxed::Method kMethods[] = {
     {"Assign", &Script_Assign},
     {"Copy", &Script_Copy},
+    {"EvaluateElapsedDuration", &Script_EvaluateElapsedDuration},
+    {"EvaluateElapsedPercent", &Script_EvaluateElapsedPercent},
+    {"EvaluateRemainingDuration", &Script_EvaluateRemainingDuration},
+    {"EvaluateRemainingPercent", &Script_EvaluateRemainingPercent},
+    {"EvaluateTotalDuration", &Script_EvaluateTotalDuration},
     {"FormatElapsedDuration", &Script_FormatElapsedDuration},
     {"FormatRemainingDuration", &Script_FormatRemainingDuration},
     {"FormatTotalDuration", &Script_FormatTotalDuration},

@@ -38,6 +38,9 @@ constexpr std::size_t kMaxPoints = 256;
 
 struct Base : Game::Lua::FullUserdata::Object {
     uint8_t type = TYPE_LINEAR;
+    // Pushes the curve's value at x: a number, or a ColorMixin for a colour
+    // curve (the virtual 0x140D339B0 calls: 0x141BA3390 / 0x141BA22C0).
+    virtual void PushEvaluated(void *L, float x) const = 0;
 };
 
 struct ScalarPoint {
@@ -56,12 +59,18 @@ struct Scalar : Base {
     std::vector<ScalarPoint> points;
     // 0x141BA33E0, in float arithmetic.
     float Evaluate(float x) const;
+    void PushEvaluated(void *L, float x) const override;
 };
 
 struct Color : Base {
     std::vector<ColorPoint> points;
     // 0x141BA24A0: the packed colour.
     uint32_t Evaluate(float x) const;
+    void PushEvaluated(void *L, float x) const override;
 };
+
+// The curve at `idx` when the value is a curve of either kind (the base's
+// reader 0x140D28350), else null.
+Base *ToAny(void *L, int idx);
 
 } // namespace Curve

@@ -910,6 +910,8 @@ Attributes: `reverse`, `drawEdge`, `drawSwipe`, `drawBling`,
 
 A curve has a list of points and gives a value for each `x`. A
 `LuaCurveObject` gives numbers, and a `LuaColorCurveObject` gives colors.
+The `Evaluate*` methods of a [duration object](#c_durationutilcreateduration)
+take a curve of either kind, for example to color a bar by the time left.
 
 ### `C_CurveUtil.CreateCurve()`
 
@@ -1210,6 +1212,7 @@ d:GetElapsedPercent()      -- 0 to 1
 | `IsZero()` | Returns `true` when the length is `0`. |
 | `GetModRate()` | Returns the mod rate. |
 | `FormatElapsedDuration(formatter [, modifier])` / `FormatRemainingDuration(...)` / `FormatTotalDuration(...)` | Returns the time gone, the time left or the length as text, made by a `NumericRuleFormatter` (see [`C_StringUtil.CreateNumericRuleFormatter`](#c_stringutilcreatenumericruleformatter)). |
+| `EvaluateElapsedDuration(curve [, modifier])` / `EvaluateRemainingDuration(...)` / `EvaluateTotalDuration(...)` / `EvaluateElapsedPercent(...)` / `EvaluateRemainingPercent(...)` | Returns the value of `curve` (from [`C_CurveUtil`](#curve)) at the time gone, the time left, the length, or the part gone or left (`0` to `1`). A curve of numbers gives a number, and a curve of colors gives a new `ColorMixin`. The curve is necessary. |
 | `GetClock()` | Returns `nil`: the span runs on `GetTime()`. |
 | `GetClockTime()` | Returns `GetTime()`. |
 | `HasSecretValues()` | Returns `false`. |

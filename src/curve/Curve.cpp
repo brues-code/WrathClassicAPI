@@ -202,6 +202,10 @@ uint32_t Color::Evaluate(float x) const {
     return Pack(bytes[0], bytes[1], bytes[2], bytes[3]);
 }
 
+void Scalar::PushEvaluated(void *L, float x) const { Game::Lua::PushNumber(L, Evaluate(x)); }
+
+void Color::PushEvaluated(void *L, float x) const { Game::Lua::MixinTable::PushColor(L, Evaluate(x)); }
+
 namespace {
 
 // ---- Lua values -------------------------------------------------------------------
@@ -283,12 +287,10 @@ template <typename C> C *Self(void *L, const char *usage, Arg::Error &e) {
 
 // Either class (the base's self reader 0x140D28350).
 Base *AnySelf(void *L, const char *usage, Arg::Error &e) {
-    if (auto *s = FU::To(L, 1, kScalarKey))
-        return static_cast<Scalar *>(s);
-    if (auto *c = FU::To(L, 1, kColorKey))
-        return static_cast<Color *>(c);
-    Arg::Usage(L, 1, usage, &e);
-    return nullptr;
+    Base *c = ToAny(L, 1);
+    if (c == nullptr)
+        Arg::Usage(L, 1, usage, &e);
+    return c;
 }
 
 // AddPoint's arguments after self.
@@ -653,5 +655,13 @@ const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};
 const Game::GlueModuleAutoRegister _autoregGlue{&RegisterLuaFunctions};
 
 } // namespace
+
+Base *ToAny(void *L, int idx) {
+    if (auto *s = FU::To(L, idx, kScalarKey))
+        return static_cast<Scalar *>(s);
+    if (auto *c = FU::To(L, idx, kColorKey))
+        return static_cast<Color *>(c);
+    return nullptr;
+}
 
 } // namespace Curve
