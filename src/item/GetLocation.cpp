@@ -32,7 +32,7 @@
 
 #include "Game.h"
 #include "Offsets.h"
-#include "baselib/Mixin.h"
+#include "lua/MixinTable.h"
 #include "item/Location.h"
 
 #include <cstdint>
@@ -41,15 +41,9 @@ namespace Item::GetLocation {
 
 namespace {
 
-// Pushes a new table carrying ItemLocationMixin's methods.
-void PushItemLocation(void *L) {
-    Game::Lua::NewTable(L);
-    const int obj = Game::Lua::GetTop(L);
-    Game::Lua::GetGlobal(L, "ItemLocationMixin");
-    if (Game::Lua::Type(L, -1) == Game::Lua::TYPE_TABLE)
-        BaseLib::Mixin::Into(L, obj, obj + 1);
-    Game::Lua::SetTop(L, obj);
-}
+// Pushes a new table carrying ItemLocationMixin's methods, with room for the
+// two fields of a bag slot.
+void PushItemLocation(void *L) { Game::Lua::MixinTable::Push(L, "ItemLocationMixin", 2); }
 
 void PushEquipmentSlot(void *L, int slot1Based) {
     PushItemLocation(L);

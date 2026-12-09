@@ -1086,6 +1086,15 @@ enum Offsets {
     LUA_GET_METATABLE = 0x0084E730, // int  lua_getmetatable(L, idx)
     LUA_SET_METATABLE = 0x0084EA90, // int  lua_setmetatable(L, idx)
     LUA_TO_POINTER    = 0x0084E210, // const void *lua_topointer(L, idx)
+
+    // Lua 5.1 `Table` fields in this client. Every field after `marked` sits 4
+    // bytes later than stock 5.1 (and than wowdecomp's lobject.h): luaH_getnum
+    // 0x0085C3A0 reads `sizearray` at +0x20 and `array` at +0x10, and
+    // luaH_getstr 0x0085C430 indexes `node` (+0x14) with
+    // `(1 << byte[+0x0B]) - 1`, so `lsizenode` is the byte at +0x0B. The
+    // Table* of a table value is what lua_topointer returns.
+    OFF_LUA_TABLE_LSIZENODE = 0x0B, // uint8: log2 of the hash part's size
+    OFF_LUA_TABLE_SIZEARRAY = 0x20, // int: the array part's size
     // str_format (lstrlib.c) — string.format's C function, called directly
     // so a replaced string.format cannot change what it writes.
     FUN_LUA_STR_FORMAT = 0x00853C50,

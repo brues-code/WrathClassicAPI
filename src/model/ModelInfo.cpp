@@ -21,14 +21,14 @@
 //   ClearActiveModelSceneActor: do nothing, as in retail's public clients
 //
 // The rows are model/SceneData.h's, shaped as retail returns them. An unknown
-// ID returns nothing. The vector3 fields are Vector3DMixin objects, made as
-// CreateVector3D makes them: the mixin's fields, then x, y and z. The actor
+// ID returns nothing. The vector3 fields are Vector3DMixin objects
+// (lua/MixinTable): the mixin's fields, then x, y and z. The actor
 // flags split into the three useCenterForOrigin booleans; a normalized scale
 // of 0 is a nil normalizeScaleAggressiveness, and a display ID of 0 a nil
 // modelActorDisplayID.
 
 #include "Game.h"
-#include "baselib/Mixin.h"
+#include "lua/MixinTable.h"
 #include "model/SceneData.h"
 
 #include <cstddef>
@@ -73,12 +73,7 @@ bool IdArg(void *L, const char *usage, uint32_t &id) {
 
 // t[key] = a Vector3DMixin object, on the table at the top of the stack.
 void SetFieldVector3D(void *L, const char *key, const Vec3 &v) {
-    Game::Lua::NewTable(L); // [t, vector]
-    const int vector = Game::Lua::GetTop(L);
-    Game::Lua::GetGlobal(L, "Vector3DMixin");
-    if (Game::Lua::Type(L, -1) == Game::Lua::TYPE_TABLE)
-        BaseLib::Mixin::Into(L, vector, vector + 1);
-    Game::Lua::SetTop(L, vector);
+    Game::Lua::MixinTable::Push(L, "Vector3DMixin", 3); // [t, vector]
     Game::Lua::SetFieldNumber(L, "x", v.x);
     Game::Lua::SetFieldNumber(L, "y", v.y);
     Game::Lua::SetFieldNumber(L, "z", v.z);

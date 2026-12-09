@@ -15,16 +15,18 @@
 
 #include <cstdint>
 
-// Return values that are mixin objects (a Vector2DMixin point, a ColorMixin),
-// built as 3.80.2's generated API code builds them (FindMixin 0x140A61520 and
-// the per-mixin stubs): a new table with every key of the mixin copied in,
-// then the data fields set. No metatable, no OnLoad / Init, and a mixin
-// changed later does not change tables already built.
+// Return values that are mixin objects (a Vector2DMixin point, a ColorMixin,
+// an ItemLocationMixin, a Vector3DMixin), built as 3.80.2's generated API code
+// builds them (FindMixin 0x140A61520 and the per-mixin stubs): the mixin read
+// raw, a new table sized for the mixin's keys plus the data fields
+// (lua_createtable(sizearray, (1 << lsizenode) + nFields)), every key of the
+// mixin copied in, then the data fields set. No metatable, no OnLoad / Init,
+// and a mixin changed later does not change tables already built.
 //
 // 3.80.2 reads the mixin from the calling function's environment and raises
 // "unable to find mixin or metatable" when it is missing. Here it is the
-// global, and a missing one gives a plain table: this client's FrameXML has
-// no Vector2DMixin, and ColorMixin comes from the addon.
+// global, and a missing one gives a plain table: the mixins come from the
+// addon, which may be disabled, and the glue state has none of them.
 namespace Game::Lua::MixinTable {
 
 // Pushes a new table holding every key of the global mixin `name`, with room
