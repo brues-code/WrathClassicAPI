@@ -188,6 +188,17 @@ void RegisterLuaFunctions() {
 
 const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};
 
+// `/reload` and `/logout` tear down the in-game table; leaving the world
+// builds the 41-event glue table in its place, so every slot past it is gone
+// until the next in-game load appends the reservations again. Until then
+// Lookup gives -1 and Fire does nothing.
+void PrepareForReload() {
+    for (int i = 0; i < g_reservedCount; ++i)
+        g_reserved[i].slot = -1;
+}
+
+const Game::ReloadAutoRegister _reload{&PrepareForReload};
+
 } // namespace
 
 } // namespace Event::Custom
