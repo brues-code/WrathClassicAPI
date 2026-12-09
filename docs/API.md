@@ -165,7 +165,7 @@ Conventions:
   - [`ModelSceneActor` methods](#modelsceneactor-methods)
   - [Scene templates](#scene-templates)
   - [`C_ModelInfo`](#c_modelinfo)
-  - [Vectors, splines and cursor helpers](#vectors-splines-and-cursor-helpers)
+  - [Vectors, rectangles, splines and cursor helpers](#vectors-rectangles-splines-and-cursor-helpers)
 - [Nameplates](#nameplates)
   - [`C_NamePlate.GetNamePlates()`](#c_nameplategetnameplates)
   - [`C_NamePlate.GetNamePlateForUnit(unitToken [, includeForbidden])`](#c_nameplategetnameplateforunitunittoken--includeforbidden)
@@ -929,7 +929,7 @@ curve:Evaluate(20)   -- 100
 |---|---|
 | `AddPoint(x, y)` | Adds a point. If points with the same `x` exist, the new point goes before them. |
 | `SetPoints(points)` | Replaces all points with a list of `{ x = number, y = number }` tables. The curve sorts the points by `x`. If one table is not correct, the points do not change. |
-| `GetPoint(index)` | Returns point `index` as an `{ x, y }` table, with the methods of `Vector2DMixin` when `Vector2DMixin` is defined. Point `1` has the smallest `x`. If there is no point `index`, the result is `nil`. |
+| `GetPoint(index)` | Returns point `index` as a new `Vector2DMixin` table (see [`CreateVector2D`](#vectors-rectangles-splines-and-cursor-helpers)). Point `1` has the smallest `x`. If there is no point `index`, the result is `nil`. |
 | `GetPoints()` | Returns a new list of all points, sorted by `x`. |
 | `GetPointCount()` | Returns the number of points. |
 | `RemovePoint(index)` | Removes point `index`. If there is no point `index`, the method raises an error. |
@@ -3064,7 +3064,7 @@ are `Vector3D` objects.
 - `Enum.UIModelSceneFlags`, the scene `flags`: `SheatheWeapon` (1),
   `HideWeapon` (2), `Autodress` (4), `NoCameraSpin` (8).
 
-### Vectors, splines and cursor helpers
+### Vectors, rectangles, splines and cursor helpers
 
 The Lua library that the scene templates use. Addons can use it too.
 
@@ -3072,6 +3072,9 @@ The Lua library that the scene templates use. Addons can use it too.
 |---|---|
 | `CreateVector3D(x, y, z)` | A `Vector3DMixin` object, with `GetXYZ`, `SetXYZ`, `ScaleBy`, `DivideBy`, `Add`, `Subtract`, `Cross`, `Dot`, `GetLength`, `GetLengthSquared`, `Normalize`, `IsEqualTo` and `Clone`. |
 | `Vector3D_Add`, `Vector3D_Subtract`, `Vector3D_Cross`, `Vector3D_Dot`, `Vector3D_Normalize` and the other `Vector3D_*` functions | The same operations on plain numbers. |
+| `CreateVector2D(x, y)` | A `Vector2DMixin` object, with `GetXY`, `SetXY`, `ScaleBy`, `DivideBy`, `Add`, `Subtract`, `Cross`, `Dot`, `IsZero`, `GetLength`, `GetLengthSquared`, `Normalize`, `RotateDirection`, `IsEqualTo` and `Clone`. `AreVector2DEqual(left, right)` compares two of them, or `nil`s. |
+| `Vector2D_Add`, `Vector2D_Subtract`, `Vector2D_Cross`, `Vector2D_Dot`, `Vector2D_Normalize`, `Vector2D_RotateDirection`, `Vector2D_CalculateAngleBetween` and the other `Vector2D_*` functions | The same operations on plain numbers. |
+| `CreateRectangle(left, right, top, bottom)` | A `RectangleMixin` object, with `GetLeft`, `GetRight`, `GetTop`, `GetBottom`, `GetWidth`, `GetHeight`, `GetCenter`, `SetSides`, `SetSize`, `SetCenter`, `Move`, `Stretch`, `Lerp`, `EnclosesPoint`, `EnclosesRect`, `IntersectsRect`, `IsEmpty`, `IsInsideOut` and `Reset`. |
 | `CreateCatmullRomSpline(numDimensions)` | A Catmull-Rom spline of 1 to 4 dimensions: `AddPoint`, `GetPoint`, `GetNumPoints`, `ClearPoints`, `CalculatePointOnGlobalCurve(t)`. |
 | `GetCursorDelta()` | How far the cursor moved since the last frame, in `GetCursorPosition` units. Every handler in a frame gets the same value. |
 | `InputUtil.GetCursorPosition(parent)` / `InputUtil.GetCursorDelta(parent)` | The same, divided by `parent`'s effective scale. |

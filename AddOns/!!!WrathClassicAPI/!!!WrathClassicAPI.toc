@@ -32,7 +32,9 @@ Util\TextureUtil.lua
 Util\IconDataProvider.lua
 Util\InputUtil.lua
 Util\FrameUtil.lua
+Util\Vector2D.lua
 Util\Vector3D.lua
+Util\Rectangle.lua
 Util\Spline.lua
 Locales\Locales.xml
 FrameXML\ModelScene\CameraRegistry.lua
