@@ -92,6 +92,8 @@ struct Member {
     // `Raid`, the roster record. Field layouts differ per source, so the caller
     // reads the stat it wants off `data` using the offsets matching `source`.
     const uint8_t *data = nullptr;
+    // For `Object`, the CGUnit itself (for the engine's own stat getters).
+    const void *object = nullptr;
 };
 
 // Resolve a token to its stats source, walking the same fallthrough the engine's
@@ -103,8 +105,9 @@ struct Member {
 inline Member ResolveMember(const char *token) {
     if (token == nullptr)
         return {};
-    if (const uint8_t *desc = Descriptor(ResolveToken(token)))
-        return {MemberSource::Object, desc};
+    void *object = ResolveToken(token);
+    if (const uint8_t *desc = Descriptor(object))
+        return {MemberSource::Object, desc, object};
 
     const uint64_t guid = GuidForToken(token);
 

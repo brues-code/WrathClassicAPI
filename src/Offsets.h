@@ -725,6 +725,16 @@ enum Offsets {
     OFF_UNIT_FIELD_POWER_BASE = 0x4C,    // POWER[t]    = base + t*4
     OFF_UNIT_FIELD_MAXPOWER_BASE = 0x6C, // MAXPOWER[t] = base + t*4
 
+    // The getters UnitHealth / UnitPower read current values through: with the
+    // predictedHealth / predictedPower CVar on (its int value at +0x30 of the
+    // CVar object at 0x00BD0A04 / 0x00BD0A08) they return the client's
+    // predicted value (CGUnit_C::m_predictedHealth at unit+0xFB0,
+    // m_predictedPower[t] at unit+0xFB4 + t*4), else the descriptor field
+    // above. Health: __fastcall(unit). Power: __thiscall(unit, type), and type
+    // -2 reads health.
+    FUN_UNIT_GET_HEALTH = 0x0071C2C0,
+    FUN_UNIT_GET_POWER = 0x0071C2E0,
+
     // Power display-divisor table (uint32[], indexed by power type). Rage and
     // runic power are stored x10, so UnitPower divides the raw field by this
     // before returning. `FUN_007FDE00(t)` is just `t < 0 ? 1 : table[t]`.

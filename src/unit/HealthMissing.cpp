@@ -16,8 +16,8 @@
 // health" bars) that otherwise call both engine functions and subtract in Lua
 // every frame.
 //
-// Reads current + max health natively (no calls into Lua-exposed functions),
-// mirroring how the engine's own health accessors source the values:
+// Reads current + max health natively (unit/Vitals: no calls into Lua-exposed
+// functions), mirroring how the engine's own health accessors source the values:
 //   - in the client's object-sync range -> the unit descriptor's HEALTH /
 //     MAXHEALTH fields;
 //   - a party/raid member outside that range (no live object) -> the party then
@@ -30,43 +30,11 @@
 // for a valid-but-absent / unknown unit, matching UnitHealth's 0-for-missing.
 
 #include "Game.h"
-#include "Offsets.h"
-#include "unit/Resolve.h"
-
-#include <cstdint>
+#include "unit/Vitals.h"
 
 namespace Unit::HealthMissing {
 
 namespace {
-
-uint32_t Field32(const void *base, unsigned off) {
-    return *reinterpret_cast<const uint32_t *>(static_cast<const uint8_t *>(base) + off);
-}
-
-// Reads (current, max) health for `token` from whichever source the client has —
-// the live object's descriptor, or the party/raid roster cache for a group
-// member out of object range (via the shared Unit::ResolveMember fallthrough).
-// Returns false only when the unit is unknown.
-bool ReadHealth(const char *token, uint32_t *cur, uint32_t *max) {
-    const Unit::Member m = Unit::ResolveMember(token);
-    switch (m.source) {
-    case Unit::MemberSource::Object:
-        *cur = Field32(m.data, Offsets::OFF_UNIT_FIELD_HEALTH);
-        *max = Field32(m.data, Offsets::OFF_UNIT_FIELD_MAXHEALTH);
-        return true;
-    case Unit::MemberSource::Party:
-        *cur = Field32(m.data, Offsets::OFF_PARTY_MEMBER_HEALTH);
-        *max = Field32(m.data, Offsets::OFF_PARTY_MEMBER_MAXHEALTH);
-        return true;
-    case Unit::MemberSource::Raid:
-        *cur = Field32(m.data, Offsets::OFF_RAID_MEMBER_HEALTH);
-        *max = Field32(m.data, Offsets::OFF_RAID_MEMBER_MAXHEALTH);
-        return true;
-    case Unit::MemberSource::None:
-        break;
-    }
-    return false;
-}
 
 int __cdecl Script_UnitHealthMissing(void *L) {
     if (!Game::Lua::IsString(L, 1)) {
@@ -75,12 +43,12 @@ int __cdecl Script_UnitHealthMissing(void *L) {
     }
     const char *token = Game::Lua::ToString(L, 1);
 
-    uint32_t cur = 0, max = 0;
-    if (token == nullptr || !ReadHealth(token, &cur, &max)) {
+    Unit::Vitals::Reading r;
+    if (token == nullptr || !Unit::Vitals::Health(token, false, r)) {
         Game::Lua::PushNumber(L, 0.0);
         return 1;
     }
-    Game::Lua::PushNumber(L, static_cast<double>(max > cur ? max - cur : 0u));
+    Game::Lua::PushNumber(L, static_cast<double>(r.max > r.current ? r.max - r.current : 0u));
     return 1;
 }
 

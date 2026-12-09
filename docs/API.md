@@ -290,6 +290,8 @@ Conventions:
   - [`UnitDistanceSquared(unit)`](#unitdistancesquaredunit)
   - [`UnitHealthMissing(unit)`](#unithealthmissingunit)
   - [`UnitPowerMissing(unit[, powerType[, unmodified]])`](#unitpowermissingunit-powertype-unmodified)
+  - [`UnitHealthPercent(unit [, usePredicted, curve])`](#unithealthpercentunit--usepredicted-curve)
+  - [`UnitPowerPercent(unitToken [, powerType, unmodified, curve])`](#unitpowerpercentunittoken--powertype-unmodified-curve)
   - [`UnitTokenFromGUID(guid)`](#unittokenfromguidguid)
   - [`UnitNameFromGUID(guid)`](#unitnamefromguidguid)
   - [`UnitCreatedBySpell(unit)`](#unitcreatedbyspellunit)
@@ -910,8 +912,11 @@ Attributes: `reverse`, `drawEdge`, `drawSwipe`, `drawBling`,
 
 A curve has a list of points and gives a value for each `x`. A
 `LuaCurveObject` gives numbers, and a `LuaColorCurveObject` gives colors.
-The `Evaluate*` methods of a [duration object](#c_durationutilcreateduration)
-take a curve of either kind, for example to color a bar by the time left.
+The `Evaluate*` methods of a [duration object](#c_durationutilcreateduration),
+[`UnitHealthPercent`](#unithealthpercentunit--usepredicted-curve) and
+[`UnitPowerPercent`](#unitpowerpercentunittoken--powertype-unmodified-curve)
+take a curve of either kind, for example to color a bar by the time or the
+health left.
 
 ### `C_CurveUtil.CreateCurve()`
 
@@ -5561,6 +5566,57 @@ Works for party and raid members out of visible range (from the roster cache),
 like `UnitHealthMissing` — but the roster caches only the member's active power
 type, so requesting a different explicit type for an out-of-range member reads
 `0`. Accepts any standard unit token.
+
+### `UnitHealthPercent(unit [, usePredicted, curve])`
+
+Returns the unit's health as a part of its maximum health, from `0` to `1`.
+The result is a float, so `1/3` comes back as `0.3333333432674408`. A unit
+with no maximum health, or one that can't be read, gives `0`.
+
+```lua
+UnitHealthPercent("player")    -- e.g. 0.75 at three quarters health
+
+-- color a health bar: red when low, green when high
+local curve = C_CurveUtil.CreateColorCurve()
+curve:AddPoint(0, CreateColor(1, 0, 0, 1))
+curve:AddPoint(1, CreateColor(0, 1, 0, 1))
+local color = UnitHealthPercent("target", true, curve)
+bar:SetStatusBarColor(color:GetRGB())
+```
+
+- `usePredicted` (default `true`) reads the health as `UnitHealth` does,
+  which follows the `predictedHealth` CVar. `false` reads the health the
+  server last sent.
+- With a `curve` (from [`C_CurveUtil`](#curve)), returns the curve's value
+  at the percent instead: a number, or a new `ColorMixin` for a curve of
+  colors.
+
+Like `UnitHealthMissing`, it reads party and raid members who are not near
+you from the group roster. A wrong argument raises an error that shows the
+usage.
+
+### `UnitPowerPercent(unitToken [, powerType, unmodified, curve])`
+
+Returns the unit's power as a part of its maximum power, from `0` to `1`, as
+a float. It gives `0` when the maximum is `0`, and for a unit that can't be
+read.
+
+```lua
+UnitPowerPercent("player")             -- the active power bar
+UnitPowerPercent("player", 0)          -- mana, also in a druid form
+UnitPowerPercent("player", nil, false, curve)
+```
+
+- `powerType` is the same as for `UnitPowerMissing`. `nil` is the unit's
+  active power type. Numbers above `6` give `0`, and a number outside `0` to
+  `29` raises an error.
+- `unmodified` is the same as for `UnitPowerMissing`. For rage and runic
+  power, both sides are in displayed units unless `unmodified` is `true`, so
+  the percent can differ a little between the two.
+- `curve` works as for `UnitHealthPercent`.
+
+It reads power as `UnitPower` does, and reads party and raid members who are
+not near you from the group roster (their active power type only).
 
 ### `UnitTokenFromGUID(guid)`
 

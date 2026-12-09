@@ -31,83 +31,14 @@
 // would give.
 
 #include "Game.h"
-#include "Offsets.h"
-#include "unit/Resolve.h"
-
-#include <cstdint>
+#include "unit/Vitals.h"
 
 namespace Unit::PowerMissing {
 
 namespace {
 
-// Sentinel meaning "the unit's active power type" — the engine's own default
-// when UnitPower is called without an explicit type.
+// UnitPower's own "active power type" value.
 constexpr int kActivePowerType = 7;
-
-struct Power {
-    uint32_t cur;
-    uint32_t max;
-    int type; // resolved concrete type (0..6), for the divisor lookup
-};
-
-uint32_t U16(const uint8_t *p, unsigned off) {
-    return *reinterpret_cast<const uint16_t *>(p + off);
-}
-uint32_t U32(const uint8_t *p, unsigned off) {
-    return *reinterpret_cast<const uint32_t *>(p + off);
-}
-
-// The x10-style display divisor for `type` (1 for most, 10 for rage / runic).
-uint32_t Divisor(int type) {
-    if (type < 0 || type > 6)
-        return 1;
-    const uint32_t d = *reinterpret_cast<const uint32_t *>(
-        static_cast<uintptr_t>(Offsets::VAR_POWER_DISPLAY_DIVISOR_TABLE) +
-        static_cast<uintptr_t>(type) * 4u);
-    return d != 0 ? d : 1;
-}
-
-// Reads raw (current, max) power + the concrete power type for `token` and
-// `reqType` (kActivePowerType = use the unit's active type). Returns false when
-// no reading applies — unknown unit, or an explicit type an out-of-range roster
-// member doesn't cache.
-bool ReadPower(const char *token, int reqType, Power *out) {
-    const Unit::Member m = Unit::ResolveMember(token);
-    switch (m.source) {
-    case Unit::MemberSource::Object: {
-        int type = (reqType == kActivePowerType)
-                       ? *(m.data + Offsets::OFF_UNIT_DESCRIPTOR_POWER_TYPE)
-                       : reqType;
-        if (type < 0 || type > 6)
-            return false;
-        out->cur = U32(m.data, Offsets::OFF_UNIT_FIELD_POWER_BASE + type * 4);
-        out->max = U32(m.data, Offsets::OFF_UNIT_FIELD_MAXPOWER_BASE + type * 4);
-        out->type = type;
-        return true;
-    }
-    case Unit::MemberSource::Party: {
-        const int stored = *(m.data + Offsets::OFF_PARTY_MEMBER_POWER_TYPE);
-        if (reqType != kActivePowerType && reqType != stored)
-            return false;
-        out->cur = U16(m.data, Offsets::OFF_PARTY_MEMBER_POWER);
-        out->max = U16(m.data, Offsets::OFF_PARTY_MEMBER_MAXPOWER);
-        out->type = stored;
-        return true;
-    }
-    case Unit::MemberSource::Raid: {
-        const int stored = *(m.data + Offsets::OFF_RAID_MEMBER_POWER_TYPE);
-        if (reqType != kActivePowerType && reqType != stored)
-            return false;
-        out->cur = U16(m.data, Offsets::OFF_RAID_MEMBER_POWER);
-        out->max = U16(m.data, Offsets::OFF_RAID_MEMBER_MAXPOWER);
-        out->type = stored;
-        return true;
-    }
-    case Unit::MemberSource::None:
-        break;
-    }
-    return false;
-}
 
 int __cdecl Script_UnitPowerMissing(void *L) {
     if (!Game::Lua::IsString(L, 1)) {
@@ -125,18 +56,16 @@ int __cdecl Script_UnitPowerMissing(void *L) {
         }
     }
 
-    Power p;
-    if (token == nullptr || !ReadPower(token, reqType, &p)) {
+    // Each side divided like UnitPower does (integer, per side), so the result is
+    // exactly UnitPowerMax - UnitPower in display units.
+    Unit::Vitals::Reading r;
+    if (token == nullptr ||
+        !Unit::Vitals::Power(token, reqType == kActivePowerType ? Unit::Vitals::kActivePowerType : reqType,
+                             Game::Lua::ToBoolean(L, 3) != 0, false, r)) {
         Game::Lua::PushNumber(L, 0.0);
         return 1;
     }
-
-    // Divide each side like UnitPower does (integer, per-side) so the result is
-    // exactly UnitPowerMax - UnitPower in display units.
-    const uint32_t div = Game::Lua::ToBoolean(L, 3) ? 1u : Divisor(p.type);
-    const uint32_t cur = p.cur / div;
-    const uint32_t max = p.max / div;
-    Game::Lua::PushNumber(L, static_cast<double>(max > cur ? max - cur : 0u));
+    Game::Lua::PushNumber(L, static_cast<double>(r.max > r.current ? r.max - r.current : 0u));
     return 1;
 }
 
