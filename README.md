@@ -48,12 +48,12 @@ Per-function reference with shape, semantics, and edge cases is in
 | Events    | `C_EventUtils.IsEventValid`, `Frame:RegisterUnitEvent`, `Frame:IsEventRegistered` |
 | Expansion | `GetClassicExpansionLevel`, `ClassicExpansionAtLeast`, `ClassicExpansionAtMost` |
 | Font Strings | `FontString:GetUnboundedStringWidth`, `FontString:GetLineHeight`, `FontString:GetNumLines`, `FontString:GetWrappedWidth`, `FontString:IsTruncated`, `FontString:SetTextToFit`, `FontString:SetMaxLines`, `FontString:GetMaxLines` |
-| Frames    | `Frame:SetPropagateKeyboardInput`, `Frame:GetPropagateKeyboardInput`, `Frame:SetClipsChildren`, `Frame:DoesClipChildren`, `Frame:SetMouseClickEnabled`, `Frame:SetMouseMotionEnabled`, `Frame:EnableMouseMotion`, `Frame:IsMouseClickEnabled`, `Frame:IsMouseMotionEnabled`, `Frame:SetPropagateMouseClicks`, `Frame:CanPropagateMouseClicks`, `Frame:SetPassThroughButtons`, `Frame:SetPropagateMouseMotion`, `Frame:CanPropagateMouseMotion`, `Frame:IsMouseMotionFocus`, `GetMouseFoci`, the `propagateKeyboardInput`, `clipChildren`, `enableMouseClicks`, `enableMouseMotion`, `propagateMouseInput`, `propagateMouseInputMask` and `passThroughButtons` XML attributes |
+| Frames    | `Frame:SetPropagateKeyboardInput`, `Frame:GetPropagateKeyboardInput`, `Frame:SetClipsChildren`, `Frame:DoesClipChildren`, `Frame:SetMouseClickEnabled`, `Frame:SetMouseMotionEnabled`, `Frame:EnableMouseMotion`, `Frame:IsMouseClickEnabled`, `Frame:IsMouseMotionEnabled`, `Frame:SetPropagateMouseClicks`, `Frame:CanPropagateMouseClicks`, `Frame:SetPassThroughButtons`, `Frame:SetPropagateMouseMotion`, `Frame:CanPropagateMouseMotion`, `Frame:IsMouseMotionFocus`, `GetMouseFoci` |
 | Friend List | `C_FriendList.GetNumFriends`, `C_FriendList.GetNumOnlineFriends`, `C_FriendList.GetFriendInfo`, `C_FriendList.GetFriendInfoByIndex`, `C_FriendList.SetFriendNotes`, `C_FriendList.SetFriendNotesByIndex`, `C_FriendList.IsFriend`, `C_FriendList.IsIgnored`, `C_FriendList.IsIgnoredByGuid` |
 | Gossip    | `C_GossipInfo.GetText`, `C_GossipInfo.GetOptions`, `C_GossipInfo.GetAvailableQuests`, `C_GossipInfo.GetActiveQuests`, `C_GossipInfo.GetNumOptions`, `C_GossipInfo.GetNumAvailableQuests`, `C_GossipInfo.GetNumActiveQuests`, `C_GossipInfo.SelectOption`, `C_GossipInfo.SelectOptionByIndex`, `C_GossipInfo.SelectAvailableQuest`, `C_GossipInfo.SelectActiveQuest`, `C_GossipInfo.CloseGossip` |
 | Group     | `IsInGroup`, `IsInRaid` |
 | Item      | `C_Item.DoesItemExist`, `C_Item.DoesItemExistByID`, `C_Item.GetCurrentItemLevel`, `C_Item.GetDetailedItemLevelInfo`, `C_Item.GetItemIcon`, `C_Item.GetItemIconByID`, `C_Item.GetItemGUID`, `C_Item.GetItemID`, `C_Item.GetItemInfo`, `C_Item.GetItemInfoInstant`, `C_Item.GetItemInventoryType`, `C_Item.GetItemInventoryTypeByID`, `C_Item.GetItemLink`, `C_Item.GetItemLocation`, `C_Item.GetItemMaxStackSize`, `C_Item.GetItemMaxStackSizeByID`, `C_Item.GetItemName`, `C_Item.GetItemNameByID`, `C_Item.GetItemQuality`, `C_Item.GetItemQualityByID`, `C_Item.GetItemSpell`, `C_Item.IsBound`, `C_Item.IsItemDataCached`, `C_Item.IsItemDataCachedByID`, `C_Item.IsLocked`, `C_Item.RequestLoadItemData`, `C_Item.RequestLoadItemDataByID`, `GetInventoryItemRepairCost` |
-| Loss of Control | `C_LossOfControl.GetActiveLossOfControlData`, `C_LossOfControl.GetActiveLossOfControlDataByUnit`, `C_LossOfControl.GetActiveLossOfControlDataCount`, `C_LossOfControl.GetActiveLossOfControlDataCountByUnit`, `C_LossOfControl.GetActiveLossOfControlDuration`, `LOSS_OF_CONTROL_ADDED`, `LOSS_OF_CONTROL_UPDATE`, `Constants.LossOfControlConsts`, the `LOSS_OF_CONTROL_DISPLAY_*` strings, `C_Spell.GetSpellLossOfControlCooldownInfo`, `C_Spell.GetSpellLossOfControlCooldownDuration`, `C_Spell.GetSpellLossOfControlCooldown`, `C_ActionBar.GetActionLossOfControlCooldownInfo`, `C_ActionBar.GetActionLossOfControlCooldownDuration`, `C_ActionBar.GetActionLossOfControlCooldown`, `GetSpellLossOfControlCooldown`, `GetActionLossOfControlCooldown` |
+| Loss of Control | `C_LossOfControl.GetActiveLossOfControlData`, `C_LossOfControl.GetActiveLossOfControlDataByUnit`, `C_LossOfControl.GetActiveLossOfControlDataCount`, `C_LossOfControl.GetActiveLossOfControlDataCountByUnit`, `C_LossOfControl.GetActiveLossOfControlDuration`, `Constants.LossOfControlConsts`, the `LOSS_OF_CONTROL_DISPLAY_*` strings, `C_Spell.GetSpellLossOfControlCooldownInfo`, `C_Spell.GetSpellLossOfControlCooldownDuration`, `C_Spell.GetSpellLossOfControlCooldown`, `C_ActionBar.GetActionLossOfControlCooldownInfo`, `C_ActionBar.GetActionLossOfControlCooldownDuration`, `C_ActionBar.GetActionLossOfControlCooldown`, `GetSpellLossOfControlCooldown`, `GetActionLossOfControlCooldown` |
 | Macro     | `GetMacroIcons`, `GetMacroItemIcons`, `GetLooseMacroIcons`, `GetLooseMacroItemIcons` |
 | Mixins    | `Mixin`, `CreateFromMixins`, `CreateAndInitFromMixin` |
 | Model Scene | `ModelScene` frame type (actors, camera, light, fog), `ModelSceneActor` (spell visual kits; units, `TryOn`, `Undress` and sheathing; riders on mounts), `Enum.ItemTryOnReason`, the scene templates with the orbit camera, `C_ModelInfo`, `Vector2D`, `Vector3D`, `Rectangle`, Catmull-Rom splines, `GetCursorDelta`, `GetScaledCursorDelta`, `Enum.ModelBlendOperation`, `Enum.ModelLightType`, `Enum.ModelSceneType`, `Enum.UIModelSceneFlags` |
@@ -65,7 +65,7 @@ Per-function reference with shape, semantics, and edge cases is in
 | Soft Targeting | `C_PlayerInteractionManager.InteractUnit`, `IsTargetLoose`, `TargetToggle`, `TargetPriorityHighlightStart`, `TargetPriorityHighlightEnd`; the `softenemy`, `softfriend`, `softinteract`, `anyenemy`, `anyfriend`, `anyinteract`, `anyleftinteract` and `anytarget` unit tokens; the `SoftTarget*`, `TargetPriority*`, `TargetAutoLock`, `TargetAutoEnemy`, `TargetAutoFriend`, `TargetEnemyAttacker` and `TargetNearestUseNew` cvars; Tab targeting on the soft-target candidates; loose targets and `SoftTargetForce`; spells and attacks with no unit go to the soft units, pet actions and emotes to `anytarget`; the soft-target highlight, names, circles, icons and nameplates (`SoftTargetIcon*`, `SoftTargetNameplate*`, `SoftTargetWorldtext*`); the soft-target tooltip (`SoftTargetTooltip*`) |
 | Sound     | `PlaySound`, `C_Sound.PlaySound`, `C_Sound.PlaySoundWithOptions`, `C_Sound.IsPlaying`, `C_Sound.GetSoundScaledVolume`, `C_Sound.PlayItemSound`, `C_Sound.PlayVocalErrorSound`, `C_Sound.GetRecentSoundFiles`, `MuteSoundFile`, `UnmuteSoundFile`, `Enum.ItemSoundType`, `Enum.Vocalerrorsounds` |
 | Spell     | `IsPlayerSpell`, `CanDualWield`, `C_Spell.DoesSpellExist`, `C_Spell.CancelSpellByID`, `C_Spell.GetSpellInfo`, `C_Spell.GetSpellName`, `C_Spell.GetSpellSubtext`, `C_Spell.GetSpellDescription`, `C_Spell.GetSpellLink`, `C_Spell.GetSpellTexture`, `C_Spell.GetSpellPowerCost`, `C_Spell.IsSpellHarmful`, `C_Spell.IsSpellHelpful`, `C_Spell.IsSelfBuff`, `GetSpellBaseCooldown`, the `"cursor"` target (`[@cursor]`) for `CastSpellByName`, `CastSpellByID`, `UseItemByName` and `UseInventoryItem` |
-| Status Bar | `StatusBar:SetReverseFill` / `GetReverseFill`, `SetFillStyle` / `GetFillStyle`, `SetColorFill`, `SetStatusBarDesaturated` / `IsStatusBarDesaturated`, `SetStatusBarDesaturation` / `GetStatusBarDesaturation`, `Enum.StatusBarFillStyle`, the `reverseFill` and `fillStyle` XML attributes; `SetValue` / `SetMinMaxValues` with `interpolation`, `GetInterpolatedValue`, `IsInterpolating`, `SetToTargetValue`, `Enum.StatusBarInterpolation`; `SetTimerDuration` / `GetTimerDuration`, `Enum.StatusBarTimerDirection` |
+| Status Bar | `StatusBar:SetReverseFill` / `GetReverseFill`, `SetFillStyle` / `GetFillStyle`, `SetColorFill`, `SetStatusBarDesaturated` / `IsStatusBarDesaturated`, `SetStatusBarDesaturation` / `GetStatusBarDesaturation`, `Enum.StatusBarFillStyle`; `SetValue` / `SetMinMaxValues` with `interpolation`, `GetInterpolatedValue`, `IsInterpolating`, `SetToTargetValue`, `Enum.StatusBarInterpolation`; `SetTimerDuration` / `GetTimerDuration`, `Enum.StatusBarTimerDirection` |
 | String Util | `C_StringUtil.CreateNumericRuleFormatter`, `Enum.NumericRuleFormatRounding` |
 | Swing Timer | `C_SwingTimer.EnableRangeCheck`, `C_SwingTimer.IsTargetWithinSwingRange`, `Enum.PlayerSwingType` |
 | Talent    | `GetTalentSpellID`, `GetTalentIDByIndex` |
@@ -76,8 +76,9 @@ Per-function reference with shape, semantics, and edge cases is in
 | UI Color  | `C_UIColor.GetColors` |
 | Unit      | `UnitClassID`, `UnitRaceID`, `UnitRaceBase`, `UnitPosition`, `UnitDistanceSquared`, `UnitHealthMissing`, `UnitPowerMissing`, `UnitHealthPercent`, `UnitPowerPercent`, `UnitTokenFromGUID`, `UnitNameFromGUID`, `UnitCreatedBySpell`, `UnitSubName`, `UnitOwnerGUID`, `UnitCreatureID`, `UnitCreatureTypeID`, `UnitHasIncomingResurrection`, `UnitSpellTargetName`, `UnitSpellTargetClass`, `UnitShouldDisplaySpellTargetName`, `PlayerIsSpellTarget`, `UnitGUID("player")` during addon loading, `GetPlayerInfoByGUID` for players not seen yet |
 | Unit Auras | `C_UnitAuras.GetAuraDataByIndex`, `C_UnitAuras.GetBuffDataByIndex`, `C_UnitAuras.GetDebuffDataByIndex`, `C_UnitAuras.GetAuraSlots`, `C_UnitAuras.GetAuraDataBySlot`, `C_UnitAuras.UnitAuraBySlot`, `C_UnitAuras.GetUnitAuraBySpellID`, `C_UnitAuras.GetPlayerAuraBySpellID`, `C_UnitAuras.GetUnitAuras`, `C_UnitAuras.GetAuraDispelTypeColor`, `C_UnitAuras.GetAuraDataByAuraInstanceID`, `C_UnitAuras.GetUnitAuraInstanceIDs`, `C_UnitAuras.IsAuraFilteredOutByInstanceID`, `auraInstanceID` in `AuraData` |
-| Voice Chat | `C_VoiceChat.GetTtsVoices`, `C_VoiceChat.GetRemoteTtsVoices`, `C_VoiceChat.SpeakText`, `C_VoiceChat.StopSpeakingText`, the `VOICE_CHAT_TTS_*` events, `Enum.VoiceTtsStatusCode`, `Constants.TTSConstants`, `C_TTSSettings` (all 19 functions), `Enum.TtsBoolSetting`, `Enum.TtsVoiceType`, the `TTSUseCharacterSettings` cvar |
-| XML       | `mixin=`, `<KeyValues>` and `method=` script handlers on frames and actors; `DoesTemplateExist`, `C_XMLUtil.DoesTemplateExist`, `C_XMLUtil.GetTemplateInfo`, `C_XMLUtil.GetTemplates` |
+| Voice Chat | `C_VoiceChat.GetTtsVoices`, `C_VoiceChat.GetRemoteTtsVoices`, `C_VoiceChat.SpeakText`, `C_VoiceChat.StopSpeakingText`, `Enum.VoiceTtsStatusCode`, `Constants.TTSConstants`, `C_TTSSettings` (all 19 functions), `Enum.TtsBoolSetting`, `Enum.TtsVoiceType`, the `TTSUseCharacterSettings` cvar |
+| XML attributes | frames and actors: `mixin`, `<KeyValues>`, `method` on `<Scripts>` handlers; frames: `propagateKeyboardInput`, `clipChildren`, `enableMouseClicks`, `enableMouseMotion`, `propagateMouseInput`, `propagateMouseInputMask`, `passThroughButtons`; status bars: `reverseFill`, `fillStyle`; cooldowns: `drawSwipe`, `drawBling`, `hideCountdownNumbers`, `minimumCountdownDuration`, `rotation`, `<SwipeTexture>`, `<EdgeTexture>`, `<BlingTexture>`; model scenes: the `<ModelScene>` and `<Actor>` elements, `drawLayer`, `fogNear`, `fogFar`, `<FogColor>`, `<ViewInsets>` |
+| XML Util  | `DoesTemplateExist`, `C_XMLUtil.DoesTemplateExist`, `C_XMLUtil.GetTemplateInfo`, `C_XMLUtil.GetTemplates` |
 
 ### Events
 
@@ -108,6 +109,13 @@ Per-function reference with shape, semantics, and edge cases is in
 | `PLAYER_SOFT_ENEMY_CHANGED` / `PLAYER_SOFT_FRIEND_CHANGED` | *(none)* | When the `softenemy` / `softfriend` unit changes to a different unit, or to nothing |
 | `PLAYER_SOFT_INTERACT_CHANGED` | `oldTarget, newTarget` | When the `softinteract` object changes, and when you become able or unable to interact with it from where you stand (then both GUIDs are the same) |
 | `PLAYER_SOFT_TARGET_INTERACTION` | *(none)* | When `C_PlayerInteractionManager.InteractUnit` uses a `soft…` or `any…` token, for example from the Interact Key |
+| `LOSS_OF_CONTROL_ADDED` | `unitTarget, effectIndex` | When a loss-of-control effect on you starts, or its timer is extended. `effectIndex` is the effect's index for `C_LossOfControl.GetActiveLossOfControlData` |
+| `LOSS_OF_CONTROL_UPDATE` | `unitTarget` | Once in each frame in which a loss-of-control effect on you started, changed or ended |
+| `VOICE_CHAT_TTS_VOICES_UPDATE` | *(none)* | When the installed text-to-speech voices change |
+| `VOICE_CHAT_TTS_SPEAK_TEXT_UPDATE` | `status, utteranceID` | At once after `C_VoiceChat.SpeakText`, with `status` `Enum.VoiceTtsStatusCode.InputTextEnqueued` |
+| `VOICE_CHAT_TTS_PLAYBACK_STARTED` / `VOICE_CHAT_TTS_PLAYBACK_FINISHED` | `utteranceID` | When the speech starts to play, and when it has played to its end |
+| `VOICE_CHAT_TTS_PLAYBACK_BOOKMARK` | `utteranceID, bookmarkName` | When the speech reaches a `<bookmark>` tag |
+| `VOICE_CHAT_TTS_PLAYBACK_FAILED` | `utteranceID, status` | When the speech cannot play |
 
 ### Client extensions
 
@@ -140,12 +148,13 @@ never touched. `ExportDBCFiles` also captures DBCs the listfile doesn't index.
 
 ### Globals
 
-| Group | Constants |
-|-------|-----------|
+| Category | Constants |
+|----------|-----------|
 | Version | `WRATH_CLASSIC_API_VERSION` |
 | Expansion | `LE_EXPANSION_LEVEL_CURRENT`, `LE_EXPANSION_LEVEL_PREVIOUS`, `LE_EXPANSION_CLASSIC` … `LE_EXPANSION_MIDNIGHT` |
 | Group | `LE_PARTY_CATEGORY_HOME`, `LE_PARTY_CATEGORY_INSTANCE` |
-| Enum | `Enum.Base64Variant`, `Enum.CompressionMethod` |
+
+`Enum.*` and `Constants.*` tables are listed with the calls that use them.
 
 ## Building
 
