@@ -45,7 +45,6 @@ struct MinHookHost final : Game::IHookHost {
     bool Commit() { return MH_ApplyQueued() == MH_OK; }
 };
 MinHookHost g_host;
-bool g_mhInitialized = false; // MH_Initialize succeeded (gates detach teardown)
 } // namespace
 
 // ---------------------------------------------------------------------------
@@ -60,6 +59,10 @@ bool g_mhInitialized = false; // MH_Initialize succeeded (gates detach teardown)
 // outside the loader lock, in lichloader.txt order. That is before the engine,
 // FrameScript and the glue screens exist, so every lifecycle hook — including
 // the glue one inside CGlueMgr::Resume — is live before its first call.
+//
+// Nothing unloads this DLL, so the hooks stay until the process exits, and
+// DllMain does no teardown: at exit it would run under the loader lock and
+// freeze every thread only to restore code that is about to be unmapped.
 // ---------------------------------------------------------------------------
 
 // Returns 0 on success; LichCore reports any non-zero result to the user.
@@ -67,7 +70,6 @@ bool g_mhInitialized = false; // MH_Initialize succeeded (gates detach teardown)
 extern "C" DWORD __cdecl Load() {
     if (MH_Initialize() != MH_OK)
         return 1;
-    g_mhInitialized = true;
 
     // Core lifecycle hooks + the closure-pointer gate write (Bootstrap.cpp),
     // then the feature hooks declared via `Game::HookAutoRegister`. Create +
@@ -79,12 +81,8 @@ extern "C" DWORD __cdecl Load() {
     return g_host.Commit() ? 0 : 1;
 }
 
-BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID lpReserved) {
-    if (reason == DLL_PROCESS_ATTACH) {
+BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID) {
+    if (reason == DLL_PROCESS_ATTACH)
         DisableThreadLibraryCalls(hModule);
-    } else if (reason == DLL_PROCESS_DETACH) {
-        if (g_mhInitialized)
-            MH_Uninitialize();
-    }
     return TRUE;
 }

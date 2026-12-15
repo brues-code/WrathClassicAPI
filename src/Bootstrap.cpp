@@ -54,6 +54,10 @@ GlueInit_t GlueInit_o = nullptr;
 // our DLL-resident `Script_*` closures are well outside it, so the check would
 // otherwise raise ERROR #134.
 //
+// One write at install lasts for the process, however early it happens: the
+// globals are filled in lazily, by FUN_0086B510, which the check calls only
+// while one of them is still 0 — the only code that writes them.
+//
 // awesome_wotlk uses the same approach. Sharing this data write (instead of
 // detouring the check function) means our DLL coexists cleanly with theirs —
 // and with any WXL extension doing the same — because it's an idempotent write,
@@ -65,14 +69,6 @@ void DisableInvalidFunctionPtrCheck() {
 
 void __cdecl UIBindingsInit_h() {
     UIBindingsInit_o();
-    // Re-assert the closure-pointer gate here as well as at install time. A
-    // front-end may install before the engine has populated the range globals
-    // (WXL arms extensions very early in engine init), in which case the
-    // install-time write would be clobbered by the engine's own initialization.
-    // This point is in-game, after that initialization and before any addon can
-    // dispatch one of our closures, so the widened range is guaranteed live when
-    // it matters. Idempotent, so the redundant install-time write costs nothing.
-    DisableInvalidFunctionPtrCheck();
     // Engine has finished the in-game `GameUIInit` work up through FillEvents +
     // CVars + UIBindings init. Lua state is in-game, event table is populated,
     // FrameXML.toc has not yet loaded. Run the module chain so our globals are
@@ -99,9 +95,8 @@ void __cdecl GlueInit_h() {
 
 bool InstallCoreHooks(IHookHost &host) {
     // Disable the engine's "function pointer must live in Wow.exe's .text" gate
-    // before any of our Script_* closures are invoked. A plain data write (no
-    // thread-freeze); safe well before our closures are registered by the
-    // UIBindings hook.
+    // before any of our Script_* closures are invoked, glue ones included. A
+    // plain data write (no thread-freeze).
     DisableInvalidFunctionPtrCheck();
 
     // Bootstrap hook: fires the module chain once the in-game Lua state is ready
