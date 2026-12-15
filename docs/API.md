@@ -200,6 +200,10 @@ Conventions:
   - [`C_Reputation.GetLastStandingChange()`](#c_reputationgetlaststandingchange)
   - [`FACTION_STANDING_CHANGED` event](#faction_standing_changed-event)
   - [`FactionData` table shape](#factiondata-table-shape)
+- [Saved Accounts](#saved-accounts)
+  - [`C_SavedAccounts.GetAccounts()`](#c_savedaccountsgetaccounts)
+  - [`C_SavedAccounts.Login(name [, password])`](#c_savedaccountsloginname--password)
+  - [`C_SavedAccounts.Remove(name)`](#c_savedaccountsremovename)
 - [Soft Targeting](#soft-targeting)
   - [Soft interact (`softinteract` / `anyinteract`)](#soft-interact-softinteract--anyinteract)
   - [Soft enemy and soft friend (`softenemy` / `softfriend` / `anyenemy` / `anyfriend`)](#soft-enemy-and-soft-friend-softenemy--softfriend--anyenemy--anyfriend)
@@ -3665,6 +3669,68 @@ end)
 | `isChild` | boolean | A sub-faction under a header. |
 | `hasBonusRepGain` | boolean | Always `false`. |
 | `isAccountWide` | boolean | Always `false`. |
+
+---
+
+## Saved Accounts
+
+Saved logins for the login screen. For login-screen code (GlueXML); not
+available in the world.
+
+An account is saved when a login with `C_SavedAccounts.Login(name,
+password)` succeeds; a wrong password is never saved. The password itself
+is not kept: what is saved is the value the client derives from the
+account name and password to log in, encrypted by Windows in the Windows
+Credential Manager (Control Panel > Credential Manager > Windows
+Credentials, as `WrathClassicAPI/<realmlist>/<ACCOUNT>`). It logs in to
+that account on that server, so treat it like a password.
+
+Accounts are saved per `realmList`: the same account name on two servers
+is two entries. A successful login to an account that is already saved,
+by any login (including `DefaultServerLogin`), updates it, so a changed
+password replaces the old one and `lastLogin` is the last login.
+
+Accounts that log in with an email address (`name@example.com`) cannot be
+saved.
+
+### `C_SavedAccounts.GetAccounts()`
+
+```lua
+local accounts = C_SavedAccounts.GetAccounts()
+```
+
+The accounts saved for the current `realmList`, most recently used first.
+Each entry:
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string | The account name, upper-case. |
+| `lastLogin` | number | When the account last logged in (or was saved), in seconds since 1970-01-01 UTC. |
+
+### `C_SavedAccounts.Login(name [, password])`
+
+```lua
+local started = C_SavedAccounts.Login(name [, password])
+```
+
+- With `password`: logs in like `DefaultServerLogin(name, password)`, and
+  saves the account if the login succeeds.
+- Without `password`: logs in with the account's saved login.
+
+`started` is `true` when the login began. It is `false` when no login is
+saved for `name` on this `realmList`, when `name` is an email address, or
+when the login screen cannot log in yet (a login is already running, or
+the agreements are not accepted). A saved login the server refuses, for
+example after the password changed, fails with the usual login error.
+
+### `C_SavedAccounts.Remove(name)`
+
+```lua
+local removed = C_SavedAccounts.Remove(name)
+```
+
+Deletes the saved login of `name` for the current `realmList`. `removed` is
+`false` when there was none.
 
 ---
 

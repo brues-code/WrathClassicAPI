@@ -136,6 +136,39 @@ enum Offsets {
     // CGlueMgr::EnterWorld, right after it writes `lastCharacterIndex`.
     FUN_CLIENT_SERVICES_SET_CHARACTER_INFO = 0x006B1020,
 
+    // ---- Account login (login screen) ---------------------------------------
+    //
+    // CGlueMgr::LoginServerLogin — `void __cdecl(const char *account,
+    // char *password)`. What DefaultServerLogin calls (0x004DC260, its only
+    // caller). Returns without starting when the TOS/EULA/scan guards fail or a
+    // login is already running (m_idleState != IDLE_NONE), and with an error
+    // dialog when either string is empty. Otherwise copies the account into
+    // CGlueMgr::m_accountName (upper-cased), sets m_idleState to
+    // IDLE_LOGIN_SERVER_LOGIN, calls ClientServices::Logon and zero-fills
+    // `password`.
+    FUN_GLUE_LOGIN_SERVER_LOGIN = 0x004D8A30,
+    VAR_GLUE_IDLE_STATE = 0x00B6AA38, // CGlueMgr::m_idleState
+    GLUE_IDLE_NONE = 0,
+    GLUE_IDLE_LOGIN_SERVER_LOGIN = 1,
+
+    // SRP6_Client::BeginAuthentication — `int __thiscall(SRP6_Client *,
+    // const char *account, const char *password)`, RET 8. Called once per
+    // Grunt logon (Grunt::ClientLink::LogonNewSession, 0x008CD7E0) with the
+    // upper-cased, undecorated account and the upper-cased password. Stores
+    // SHA1(account ":" password) at OFF_SRP6_CLIENT_CREDENTIALS_HASH; nothing
+    // after it reads the password, only that hash (CalculateProof's x =
+    // SHA1(salt, hash)). Battle.net logons (an account with '@') never call it.
+    FUN_SRP6_CLIENT_BEGIN_AUTHENTICATION = 0x009A8300,
+    OFF_SRP6_CLIENT_CREDENTIALS_HASH = 0x70, // uint8[20]
+    SRP6_CREDENTIALS_HASH_SIZE = 20,
+
+    // SRP6_Client::VerifyServerProof — `int __thiscall(SRP6_Client *,
+    // const uint8 *proof, uint32 size)`, RET 8. 0 when the server's proof
+    // matches: the server accepted the client's proof and knows this
+    // account's verifier, so the credentials were right. Only caller:
+    // Grunt::ClientLink::CmdAuthLogonProof (0x008CC7A0), on a success result.
+    FUN_SRP6_CLIENT_VERIFY_SERVER_PROOF = 0x009A88C0,
+
     // The event-name → Event* output array maintained by
     // FrameScript_FillEvents. `vFireEvent` indexes by integer event
     // ID into this array. Reading [base + id*4] gives the Event*
