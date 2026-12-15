@@ -102,6 +102,40 @@ enum Offsets {
     // `RunGlueEntryCallbacks()`.
     FUN_CHARACTER_CREATION_INITIALIZE = 0x004E1C20,
 
+    // ---- Character list (character select) --------------------------------
+    //
+    // CCharacterSelection::UpdateCharacterList — `void __cdecl(void)`. Runs
+    // when a character list arrives: clears the roster, copies the
+    // connection's CHARACTER_INFO array into it in array order
+    // (ClientConnection::EnumerateCharacters, 0x006B1560), then selects
+    // `lastCharacterIndex` (clamped to 0) and fires CHARACTER_LIST_UPDATE.
+    // Only caller: 0x004DAB40 (the glue idle's character-list poll).
+    FUN_CHARACTER_SELECTION_UPDATE_LIST = 0x004E4610,
+
+    // ClientServices::Connection() — `ClientConnection * __cdecl(void)`.
+    FUN_CLIENT_SERVICES_CONNECTION = 0x006B0970,
+    // The connection's character list (TSGrowableArray<CHARACTER_INFO>), as
+    // EnumerateCharacters reads it.
+    OFF_CLIENT_CONNECTION_CHAR_COUNT = 0x2F10,
+    OFF_CLIENT_CONNECTION_CHARS = 0x2F14,
+
+    // CHARACTER_INFO: the SMSG_CHAR_ENUM record, plain data (no pointers).
+    CHARACTER_INFO_SIZE = 0x188,
+    OFF_CHARACTER_INFO_GUID = 0x0, // uint64
+
+    // CCharacterSelection::s_characterList, the roster the glue Lua indices
+    // (GetCharacterInfo, SelectCharacter, DeleteCharacter) address:
+    // TSGrowableArray<CharacterSelectionDisplay>, each element starting with
+    // its CHARACTER_INFO. Read by CGlueMgr::EnterWorld (0x004D9BD0).
+    VAR_CHAR_SELECT_LIST_COUNT = 0x00B6B23C,
+    VAR_CHAR_SELECT_LIST_DATA = 0x00B6B240,
+    CHAR_SELECT_DISPLAY_SIZE = 0x198,
+
+    // ClientServices::SetCharacterInfo — `void __cdecl(const CHARACTER_INFO *)`,
+    // copies the record of the character entering the world. Only caller:
+    // CGlueMgr::EnterWorld, right after it writes `lastCharacterIndex`.
+    FUN_CLIENT_SERVICES_SET_CHARACTER_INFO = 0x006B1020,
+
     // The event-name → Event* output array maintained by
     // FrameScript_FillEvents. `vFireEvent` indexes by integer event
     // ID into this array. Reading [base + id*4] gives the Event*
