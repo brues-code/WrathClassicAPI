@@ -94,13 +94,11 @@ enum Offsets {
     // `void __cdecl(void)`.
     //
     // Hooked POST as the login-screen registration signal: at this point the
-    // developer-console registry is up and glue is ready — the same timing
-    // LichCore uses to call our `Load` export. The detour fires
+    // developer-console registry is up and glue is ready. The detour fires
     // `RunGlueModuleRegistrations()` (latched, once per process) so glue-only
-    // APIs (console commands) register in EVERY front-end, not just the
-    // LichLoader `Load` path. Called again on each return to the login screen
-    // (logout / disconnect); the latch makes those firings no-ops. The detour
-    // then fires `RunGlueEntryCallbacks()` (unlatched) on every call.
+    // APIs (console commands) register. Called again on each return to the
+    // login screen (logout / disconnect); the latch makes those firings no-ops.
+    // The detour then fires `RunGlueEntryCallbacks()` (unlatched) on every call.
     FUN_CGLUEMGR_INITIALIZE = 0x004DA5F0,
 
     // The event-name → Event* output array maintained by

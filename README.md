@@ -181,10 +181,11 @@ WrathClassicAPI is loaded via [LichLoader][lichloader]. Copy
 dll\WrathClassicAPI.dll
 ```
 
-Launch via `LichLoader.exe`. `LichCore.dll` calls the DLL's exported
-`Load()` on the game's main thread after boot — that's when the hooks
-install (off the Windows loader lock, after every injected DLL's
-`DllMain` has completed). Without LichCore present, the DLL falls back
-to installing from a worker thread.
+Launch via `LichLoader.exe`. `LichCore.dll` loads the DLL early in
+game startup and calls its exported `Load()` on the game's main thread —
+that's when the hooks install (off the Windows loader lock, after every
+`lichloader.txt` DLL is loaded). This requires a LichLoader release that
+loads DLLs from `LichCore.dll`; older LichLoader releases are not
+supported.
 
 [lichloader]: https://github.com/brues-code/LichLoader

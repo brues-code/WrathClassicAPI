@@ -185,9 +185,8 @@ GlueModuleAutoRegister::GlueModuleAutoRegister(Fn f) : fn(f), next(g_glueHead) {
 void RunGlueModuleRegistrations() {
     // Login-screen registrations are process-global (console commands live in the
     // engine's command registry for the process lifetime), so run the chain at
-    // most once. Multiple triggers converge here — the CGlueMgr::Initialize hook
-    // (every front-end) and the LichLoader front-end's Load export — and glue
-    // init itself re-runs on each return to the login screen; the latch makes all
+    // most once. The CGlueMgr::Resume hook calls this on every glue entry
+    // (each return to the login screen re-runs glue init); the latch makes all
     // but the first a no-op. Main-thread only, so a plain flag suffices.
     static bool done = false;
     if (done)

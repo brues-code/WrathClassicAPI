@@ -43,9 +43,7 @@ FrameScriptShutdown_t FrameScriptShutdown_o = nullptr;
 // as the login-screen (glue) signal: the console registry is up and glue is
 // ready, so this fires `RunGlueModuleRegistrations()` (console commands) —
 // latched inside that call, so re-firing on each return to the login screen is
-// a no-op, and it coexists with the LichLoader front-end's explicit `Load`-time
-// call (whichever runs first wins; the other no-ops) — then
-// `RunGlueEntryCallbacks()`, unlatched, on every glue entry.
+// a no-op — then `RunGlueEntryCallbacks()`, unlatched, on every glue entry.
 using GlueMgrInit_t = void(__cdecl *)();
 GlueMgrInit_t GlueMgrInit_o = nullptr;
 
@@ -90,9 +88,9 @@ void __cdecl FrameScriptShutdown_h() {
 
 void __cdecl GlueMgrInit_h() {
     GlueMgrInit_o();
-    // Glue Lua state + developer-console registry are up now (same point
-    // LichCore calls our Load export). Fire the login-screen registration chain;
-    // it self-latches, so this is a no-op after the first glue init.
+    // Glue Lua state + developer-console registry are up now. Fire the
+    // login-screen registration chain; it self-latches, so this is a no-op after
+    // the first glue init.
     RunGlueModuleRegistrations();
     // Then the per-entry callbacks, every time.
     RunGlueEntryCallbacks();
@@ -122,11 +120,9 @@ bool InstallCoreHooks(IHookHost &host) {
         return false;
 
     // Glue hook: fires login-screen registrations (console commands) once the
-    // glue state is ready — the front-end-agnostic trigger for glue-only APIs
-    // (see GlueMgrInit_h). The LichLoader front-end ALSO fires these from its
-    // Load export for the first-boot case where this hook installs too late to
-    // catch the initial glue init; the registration chain is latched, so the two
-    // triggers don't double-register.
+    // glue state is ready — the single trigger for glue-only APIs in every
+    // front-end (see GlueMgrInit_h). Every front-end installs it before the
+    // first glue init.
     if (!host.Install(Offsets::FUN_CGLUEMGR_INITIALIZE,
                       reinterpret_cast<void *>(&GlueMgrInit_h),
                       reinterpret_cast<void **>(&GlueMgrInit_o)))

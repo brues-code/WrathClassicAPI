@@ -30,7 +30,7 @@ set_target_properties(${PROJECT_NAME} PROPERTIES OUTPUT_NAME "WrathClassicAPI")
 
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /MT")
 set(CMAKE_CXX_FLAGS_RELEASE "/MT /O2 /Ob2 /DNDEBUG")
-# /DEF exports `Load` (LichCore's post-injection entry point) undecorated so
+# /DEF exports `Load` (LichCore's entry point) undecorated so
 # its GetProcAddress(module, "Load") resolves. See src/WrathClassicAPI.def and
 # the loader-lock rationale in src/DllMain.cpp.
 set(CMAKE_SHARED_LINKER_FLAGS

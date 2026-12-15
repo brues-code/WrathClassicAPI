@@ -270,17 +270,14 @@ struct ModuleAutoRegister {
 
 void RunModuleRegistrations();
 
-// Login-screen / glue registration. Callbacks fire once from the `Load()`
-// export (LichCore calls it at `CGlueMgr::Initialize` — the login-screen init,
-// after GlueXML has loaded — on the main thread), so anything registered here
-// exists at the login screen and persists for the session. Use for
-// process-global registrations that must be available BEFORE entering the world
-// — e.g. developer-console commands, which the in-game `ModuleAutoRegister`
-// bootstrap (in-world only) registers too late for the login console. Declare a
+// Login-screen / glue registration. Callbacks fire once, from the
+// `CGlueMgr::Resume` hook on the first glue entry (after GlueXML has loaded, on
+// the main thread), so anything registered here exists at the login screen and
+// persists for the session. Use for process-global registrations that must be
+// available BEFORE entering the world — e.g. developer-console commands, which
+// the in-game `ModuleAutoRegister` bootstrap (in-world only) registers too late
+// for the login console. Declare a
 // file-scope `static const Game::GlueModuleAutoRegister _g{&Register};`.
-//
-// Only fires on the LichCore `Load()` path; the no-LichCore fallback worker
-// installs hooks but has no login-screen-timed signal, so it skips these.
 struct GlueModuleAutoRegister {
     using Fn = void (*)();
     explicit GlueModuleAutoRegister(Fn fn);
@@ -292,9 +289,8 @@ void RunGlueModuleRegistrations();
 
 // Per-glue-entry callbacks. Unlike `GlueModuleAutoRegister` (once per
 // process), these fire on EVERY glue entry the `CGlueMgr::Resume` hook sees:
-// each return to the login or character-select screen (logout, disconnect)
-// and each glue UI reload. The LichLoader front-end installs that hook during
-// the first glue entry, so it misses that one; nothing has logged in by then.
+// the first one at boot, each return to the login or character-select screen
+// (logout, disconnect) and each glue UI reload.
 // Use for state that must track the disk or the session at each glue visit.
 // Declare a file-scope `static const Game::GlueEntryAutoRegister _e{&OnGlueEntry};`.
 struct GlueEntryAutoRegister {
