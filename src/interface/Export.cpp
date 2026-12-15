@@ -24,7 +24,7 @@
 // How it works: enumerate the mounted archives' `(listfile)` (the flat,
 // full-path file index) under a path prefix via FUN_MPQ_ENUM_FILES, collect
 // matching paths (deduped across archives), read each via FUN_FILE_READ, and
-// write it to disk with Win32. The Interface export INCLUDES
+// write it to disk with Os::File. The Interface export INCLUDES
 // `Interface\AddOns\` — the listfile only indexes MPQ-baked files, so those
 // are Blizzard's own UI addons (Blizzard_AuctionUI, ...), part of the stock
 // UI source. Loose on-disk addons live in no archive's listfile, so they're
@@ -43,13 +43,13 @@
 #include "Game.h"
 #include "Offsets.h"
 #include "addons/EngineIO.h"
-
-#include <windows.h>
+#include "os/File.h"
 
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <string_view>
 #include <unordered_set>
 #include <vector>
 
@@ -105,37 +105,6 @@ std::string LowerCopy(const char *s) {
     return out;
 }
 
-// Create every parent directory of `relPath` (backslash-separated). Existing
-// dirs are a no-op.
-void EnsureParentDirs(const std::string &relPath) {
-    std::string accum;
-    for (char c : relPath) {
-        if (c == '\\' || c == '/') {
-            if (!accum.empty())
-                CreateDirectoryA(accum.c_str(), nullptr);
-            accum.push_back('\\');
-        } else {
-            accum.push_back(c);
-        }
-    }
-}
-
-bool WriteFileToDisk(const std::string &relPath, const void *data,
-                     unsigned int size) {
-    EnsureParentDirs(relPath);
-    HANDLE h = CreateFileA(relPath.c_str(), GENERIC_WRITE, 0, nullptr,
-                           CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (h == INVALID_HANDLE_VALUE)
-        return false;
-    bool ok = true;
-    if (size != 0) {
-        DWORD written = 0;
-        ok = WriteFile(h, data, size, &written, nullptr) != 0 && written == size;
-    }
-    CloseHandle(h);
-    return ok;
-}
-
 const char *const kCodeExts[] = {"lua", "xml", "toc", "xsd"};
 const char *const kArtExts[] = {"blp", "tga"};
 
@@ -184,7 +153,7 @@ int WriteFiles(const std::vector<std::string> &files, size_t prefixLen,
         dst.push_back('\\');
         dst.append(src, prefixLen, std::string::npos);
 
-        if (WriteFileToDisk(dst, buf, static_cast<unsigned int>(size)))
+        if (Os::File::Write(dst, std::string_view(static_cast<const char *>(buf), size)))
             ++written;
 
         SMemFree(buf, __FILE__, __LINE__, 0);

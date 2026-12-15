@@ -48,6 +48,7 @@
 #include "addons/EngineIO.h"
 #include "addons/Toc.h"
 #include "addons/TocFile.h"
+#include "settings/Paths.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -65,7 +66,6 @@ using Addons::Toc::Lower;
 
 // The Lua file loader (Offsets::FUN_LUA_LOAD_FILE), plain __cdecl on this build.
 using LuaLoadFile_t = uint32_t(__cdecl *)(const char *path, void *ctx);
-using NameGetter_t = const char *(__cdecl *)(); // no-arg session-name readers
 
 LuaLoadFile_t LuaLoadFile_o = nullptr;
 
@@ -131,30 +131,26 @@ void RunLuaFile(const char *path) {
 // existence gate FUN_ADDON_LOADADDON uses for its own SV step, so every path we
 // pre-load is one the engine will re-load (and thus every suppress entry drains).
 void LoadSavedVarsEarly(const char *addonName) {
-    const char *account =
-        reinterpret_cast<const char *>(static_cast<uintptr_t>(Offsets::VAR_ACCOUNT_NAME));
-    if (account == nullptr || *account == '\0')
+    const std::string account = Settings::Paths::AccountName();
+    if (account.empty())
         return;
 
     char path[260];
 
     // Account-wide (WTF\Account\<account>\SavedVariables\<Name>.lua).
     std::snprintf(path, sizeof path, "WTF\\Account\\%s\\SavedVariables\\%s.lua",
-                  account, addonName);
+                  account.c_str(), addonName);
     if (FileExists(path))
         RunLuaFile(path);
 
     // Realm-scoped per-character — the only per-char file the engine loads.
-    const char *realm = reinterpret_cast<NameGetter_t>(
-        static_cast<uintptr_t>(Offsets::FUN_GET_REALM_NAME))();
-    const char *character = reinterpret_cast<NameGetter_t>(
-        static_cast<uintptr_t>(Offsets::FUN_GET_LOGIN_ACCOUNT_NAME))();
-    if (realm == nullptr || *realm == '\0' || character == nullptr ||
-        *character == '\0')
+    const std::string realm = Settings::Paths::RealmName();
+    const std::string character = Settings::Paths::CharacterName();
+    if (realm.empty() || character.empty())
         return;
     std::snprintf(path, sizeof path,
-                  "WTF\\Account\\%s\\%s\\%s\\SavedVariables\\%s.lua", account,
-                  realm, character, addonName);
+                  "WTF\\Account\\%s\\%s\\%s\\SavedVariables\\%s.lua", account.c_str(),
+                  realm.c_str(), character.c_str(), addonName);
     if (FileExists(path))
         RunLuaFile(path);
 }

@@ -2159,6 +2159,31 @@ enum Offsets {
     // in FUN_005F80B0 confirm the __stdcall convention.
     FUN_FILE_EXISTS = 0x00424B10,
 
+    // The engine's OS file wrappers (Os/Win32/OsFile.cpp), all `__cdecl`. Paths
+    // are UTF-8; Blizzard::File converts them to the ANSI code page
+    // (StringConversion_CodepageToUTF8::ToNative) for the A calls, so a path
+    // opened here names the same file the engine's own paths do. `Os::File`
+    // wraps them.
+    //   FUN_OS_CREATE_FILE — `HOSFILE (const char *path, uint32 access,
+    //     uint32 share, uint32 disposition, uint32 attributes, uint32 extra)`;
+    //     INVALID_HANDLE_VALUE (-1) when it does not open.
+    //   FUN_OS_CLOSE_FILE — `bool (HOSFILE)`.
+    //   FUN_OS_READ_FILE / FUN_OS_WRITE_FILE — `int (HOSFILE, void *buffer,
+    //     uint32 size, uint32 *done)`; nonzero on success.
+    //   FUN_OS_GET_FILE_SIZE — `uint64 (HOSFILE)` in EDX:EAX.
+    //   FUN_OS_MOVE_FILE — `int (const char *from, const char *to)`; does not
+    //     replace an existing file.
+    //   FUN_OS_DELETE_FILE — `int (const char *path)`.
+    //   FUN_OS_CREATE_DIRECTORY — `int (const char *path, int recursive)`.
+    FUN_OS_CREATE_FILE = 0x00461FA0,
+    FUN_OS_CLOSE_FILE = 0x00461B00,
+    FUN_OS_READ_FILE = 0x00461B50,
+    FUN_OS_WRITE_FILE = 0x00461B90,
+    FUN_OS_GET_FILE_SIZE = 0x00461BD0,
+    FUN_OS_MOVE_FILE = 0x00461C70,
+    FUN_OS_DELETE_FILE = 0x00461CE0,
+    FUN_OS_CREATE_DIRECTORY = 0x00461D10,
+
     // SavedVariables path components, read exactly as FUN_005F80B0 builds them:
     //   VAR_ACCOUNT_NAME — inline char buffer for the `WTF\Account\<name>`
     //     segment (pushed directly as the snprintf `%s`); empty until logged in.
