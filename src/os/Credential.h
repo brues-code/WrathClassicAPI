@@ -18,7 +18,8 @@
 // each secret for the Windows user, and it shows in Control Panel >
 // Credential Manager > Windows Credentials under its target name.
 //
-// Targets and user names are UTF-8.
+// Targets are UTF-8. Secrets read into memory are wiped before the buffer goes
+// back to Windows; the caller wipes its own copy.
 
 #include <cstdint>
 #include <string>
@@ -26,25 +27,16 @@
 
 namespace Os::Credential {
 
-struct Entry {
-    std::string target;
-    std::string user;
-    int64_t lastWritten; // seconds since 1970-01-01 UTC
-};
-
-// Creates or replaces the credential `target`. Writing the same secret again
-// updates its last-written time.
+// Creates or replaces the credential `target`.
 bool Write(const std::string &target, const std::string &user, const std::vector<uint8_t> &secret);
 
 // The secret of `target`. False, with `secret` empty, when there is none.
 bool Read(const std::string &target, std::vector<uint8_t> &secret);
 
-bool Exists(const std::string &target);
-
 // False when there was no such credential.
 bool Delete(const std::string &target);
 
-// Every credential whose target starts with `prefix`.
-std::vector<Entry> List(const std::string &prefix);
+// The targets that start with `prefix`.
+std::vector<std::string> List(const std::string &prefix);
 
 } // namespace Os::Credential

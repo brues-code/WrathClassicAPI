@@ -33,11 +33,14 @@ const char *StringAt(Handle cvar, int offset) {
 
 } // namespace
 
-Handle Find(const char *name) {
+Handle Lookup(const char *name) {
     if (name == nullptr)
         return nullptr;
-    Handle cvar =
-        reinterpret_cast<LookupRegistered_t>(Offsets::FUN_CVAR_LOOKUP_REGISTERED)(name);
+    return reinterpret_cast<LookupRegistered_t>(Offsets::FUN_CVAR_LOOKUP_REGISTERED)(name);
+}
+
+Handle Find(const char *name) {
+    Handle cvar = Lookup(name);
     if (cvar == nullptr || (Flags(cvar) & Offsets::CVAR_FLAG_HIDDEN) != 0)
         return nullptr;
     return cvar;

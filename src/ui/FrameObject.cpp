@@ -90,26 +90,47 @@ void Push(void *L, void *frame) {
     Game::Lua::RawGetI(L, Game::Lua::REGISTRY_INDEX, refKey);
 }
 
-void *ResolveSelf(void *L, int typeId) {
+namespace {
+
+// The script object of the frame table at `idx` (its [0] userdata), or null.
+void *ObjectAt(void *L, int idx) {
+    if (Game::Lua::Type(L, idx) != Game::Lua::TYPE_TABLE)
+        return nullptr;
+    Game::Lua::RawGetI(L, idx, 0);
+    void *object = Game::Lua::ToUserdata(L, -1);
+    Game::Lua::SetTop(L, -2);
+    return object;
+}
+
+bool IsA(void *object, int typeId) {
     using IsA_t = bool(__fastcall *)(void *object, void *, int type);
+    const void *const *vtable = *static_cast<const void *const *const *>(object);
+    return reinterpret_cast<IsA_t>(vtable[Offsets::VTBL_OFF_SCRIPTOBJECT_IS_A / 4])(object, nullptr,
+                                                                                   typeId);
+}
+
+} // namespace
+
+void *ResolveSelf(void *L, int typeId) {
     if (Game::Lua::Type(L, 1) != Game::Lua::TYPE_TABLE) {
         Game::Lua::Error(L, "Attempt to find 'this' in non-table object (used '.' instead of ':' ?)");
         return nullptr;
     }
-    Game::Lua::RawGetI(L, 1, 0);
-    void *object = Game::Lua::ToUserdata(L, -1);
-    Game::Lua::SetTop(L, -2);
+    void *object = ObjectAt(L, 1);
     if (object == nullptr) {
         Game::Lua::Error(L, "Attempt to find 'this' in non-framescript object");
         return nullptr;
     }
-    const void *const *vtable = *static_cast<const void *const *const *>(object);
-    auto isA = reinterpret_cast<IsA_t>(vtable[Offsets::VTBL_OFF_SCRIPTOBJECT_IS_A / 4]);
-    if (!isA(object, nullptr, typeId)) {
+    if (!IsA(object, typeId)) {
         Game::Lua::Error(L, "Wrong object type for member function");
         return nullptr;
     }
     return object;
+}
+
+void *Resolve(void *L, int idx, int typeId) {
+    void *object = ObjectAt(L, idx);
+    return object != nullptr && IsA(object, typeId) ? object : nullptr;
 }
 
 int TypeId(uintptr_t typeVar) {

@@ -141,33 +141,51 @@ enum Offsets {
     // CGlueMgr::LoginServerLogin — `void __cdecl(const char *account,
     // char *password)`. What DefaultServerLogin calls (0x004DC260, its only
     // caller). Returns without starting when the TOS/EULA/scan guards fail or a
-    // login is already running (m_idleState != IDLE_NONE), and with an error
-    // dialog when either string is empty. Otherwise copies the account into
-    // CGlueMgr::m_accountName (upper-cased), sets m_idleState to
-    // IDLE_LOGIN_SERVER_LOGIN, calls ClientServices::Logon and zero-fills
-    // `password`.
+    // login is already running, and with an error dialog when either string is
+    // empty. Otherwise copies the account into VAR_GLUE_ACCOUNT_NAME (`||` read
+    // as `|`, at most 1279 bytes, SStrUpper), calls ClientServices::Logon and
+    // zero-fills `password` up to its strlen.
     FUN_GLUE_LOGIN_SERVER_LOGIN = 0x004D8A30,
-    VAR_GLUE_IDLE_STATE = 0x00B6AA38, // CGlueMgr::m_idleState
-    GLUE_IDLE_NONE = 0,
-    GLUE_IDLE_LOGIN_SERVER_LOGIN = 1,
+    VAR_GLUE_ACCOUNT_NAME = 0x00B6AA40, // CGlueMgr::m_accountName, char[1280]
+
+    // StartAccountLogin — `void __cdecl(void)`, CGlueMgr.cpp static. Only
+    // caller: CGlueMgr::Idle (0x004DAB40), on the main thread, when it sees
+    // CGlueMgr::m_authenticated — the latch SetLoginStateAndResult
+    // (0x004DA4B0) sets for LOGIN_STATE_AUTHENTICATED, after the server's SRP
+    // proof verified. Starts the connection to the realm server.
+    FUN_GLUE_START_ACCOUNT_LOGIN = 0x004D8BA0,
+
+    // SStrUpper — `void __stdcall(char *text)`, in place.
+    FUN_SSTR_UPPER = 0x0076F6C0,
 
     // SRP6_Client::BeginAuthentication — `int __thiscall(SRP6_Client *,
-    // const char *account, const char *password)`, RET 8. Called once per
-    // Grunt logon (Grunt::ClientLink::LogonNewSession, 0x008CD7E0) with the
-    // upper-cased, undecorated account and the upper-cased password. Stores
-    // SHA1(account ":" password) at OFF_SRP6_CLIENT_CREDENTIALS_HASH; nothing
-    // after it reads the password, only that hash (CalculateProof's x =
-    // SHA1(salt, hash)). Battle.net logons (an account with '@') never call it.
+    // const char *account, const char *password)`, RET 8; 0 on success. Called
+    // once per Grunt logon (Grunt::ClientLink::LogonNewSession, 0x008CD7E0,
+    // which may run off the main thread) with the upper-cased, undecorated
+    // account and the upper-cased password. Stores SHA1(account ":" password)
+    // at OFF_SRP6_CLIENT_CREDENTIALS_HASH; nothing after it reads the
+    // password, only that hash (CalculateProof's x = SHA1(salt, hash)).
+    // Battle.net logons (an account with '@') never call it.
     FUN_SRP6_CLIENT_BEGIN_AUTHENTICATION = 0x009A8300,
     OFF_SRP6_CLIENT_CREDENTIALS_HASH = 0x70, // uint8[20]
     SRP6_CREDENTIALS_HASH_SIZE = 20,
 
-    // SRP6_Client::VerifyServerProof — `int __thiscall(SRP6_Client *,
-    // const uint8 *proof, uint32 size)`, RET 8. 0 when the server's proof
-    // matches: the server accepted the client's proof and knows this
-    // account's verifier, so the credentials were right. Only caller:
-    // Grunt::ClientLink::CmdAuthLogonProof (0x008CC7A0), on a success result.
-    FUN_SRP6_CLIENT_VERIFY_SERVER_PROOF = 0x009A88C0,
+    // ---- CSimpleEditBox -----------------------------------------------------
+    //
+    // VAR_EDITBOX_OBJECT_TYPE — CSimpleEditBox::s_objectType, lazily
+    // ++VAR_SCRIPTOBJECT_TYPE_COUNTER (as at 0x00975310).
+    // FUN_EDITBOX_SET_TEXT — `void __thiscall(CSimpleEditBox *, const char
+    // *text, const char *taint)`, RET 8: replaces the text (DeleteSubstring +
+    // Insert) and runs OnTextSet; does nothing when the text is unchanged.
+    // The text is a char buffer of OFF_EDITBOX_TEXT_CAPACITY bytes holding
+    // OFF_EDITBOX_TEXT_LENGTH bytes, with one uint32 character class per byte
+    // at OFF_EDITBOX_TEXT_INFO. A password box draws a separate '*' string.
+    VAR_EDITBOX_OBJECT_TYPE = 0x00DCE470,
+    FUN_EDITBOX_SET_TEXT = 0x00966580,
+    OFF_EDITBOX_TEXT = 0x2B4,          // char *
+    OFF_EDITBOX_TEXT_INFO = 0x2B8,     // uint32 *
+    OFF_EDITBOX_TEXT_LENGTH = 0x2C0,   // int32
+    OFF_EDITBOX_TEXT_CAPACITY = 0x2CC, // uint32
 
     // The event-name → Event* output array maintained by
     // FrameScript_FillEvents. `vFireEvent` indexes by integer event

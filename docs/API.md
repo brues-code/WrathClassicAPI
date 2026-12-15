@@ -151,6 +151,13 @@ Conventions:
   - [`C_Item.GetItemSpell(item)`](#c_itemgetitemspellitem)
   - [`GetInventoryItemRepairCost(invSlot)`](#getinventoryitemrepaircostinvslot)
   - [`ContinuableContainer`](#continuablecontainer)
+- [Login](#login)
+  - [Cached credentials](#cached-credentials)
+  - [`C_Login.Login(accountName, passwordEditBox)`](#c_loginloginaccountname-passwordeditbox)
+  - [`C_Login.CachedLogin(accountName)`](#c_logincachedloginaccountname)
+  - [`C_Login.GetCachedCredentials()`](#c_logingetcachedcredentials)
+  - [`C_Login.GetLastLoginTime(accountName)`](#c_logingetlastlogintimeaccountname)
+  - [`C_Login.DeleteCachedCredentials(accountName)`](#c_logindeletecachedcredentialsaccountname)
 - [Loss of Control](#loss-of-control)
   - [`C_LossOfControl.GetActiveLossOfControlDataCount()` / `GetActiveLossOfControlDataCountByUnit(unitToken)`](#c_lossofcontrolgetactivelossofcontroldatacount--getactivelossofcontroldatacountbyunitunittoken)
   - [`C_LossOfControl.GetActiveLossOfControlData(index)` / `GetActiveLossOfControlDataByUnit(unitToken, index)`](#c_lossofcontrolgetactivelossofcontroldataindex--getactivelossofcontroldatabyunitunittoken-index)
@@ -200,10 +207,6 @@ Conventions:
   - [`C_Reputation.GetLastStandingChange()`](#c_reputationgetlaststandingchange)
   - [`FACTION_STANDING_CHANGED` event](#faction_standing_changed-event)
   - [`FactionData` table shape](#factiondata-table-shape)
-- [Saved Accounts](#saved-accounts)
-  - [`C_SavedAccounts.GetAccounts()`](#c_savedaccountsgetaccounts)
-  - [`C_SavedAccounts.Login(name [, password])`](#c_savedaccountsloginname--password)
-  - [`C_SavedAccounts.Remove(name)`](#c_savedaccountsremovename)
 - [Soft Targeting](#soft-targeting)
   - [Soft interact (`softinteract` / `anyinteract`)](#soft-interact-softinteract--anyinteract)
   - [Soft enemy and soft friend (`softenemy` / `softfriend` / `anyenemy` / `anyfriend`)](#soft-enemy-and-soft-friend-softenemy--softfriend--anyenemy--anyfriend)
@@ -2707,6 +2710,107 @@ never runs.
 
 ---
 
+## Login
+
+These functions log in from the login screen and keep cached credentials, so
+that a player can log in again without the password. They are available only
+on the login screen. In the world, `C_Login` does not exist.
+
+### Cached credentials
+
+Cached credentials are not the password. They are a hash that the game makes
+from the account name and the password, and the login server accepts it in
+place of the password. The hash cannot log in to a different server, and it
+does not show the password. Anyone who reads the hash can still log in to
+this server with it.
+
+The game caches the credentials of an account only after a login with a typed
+password succeeds. The login must also remember the account name: after the
+login call, `GetSavedAccountName()` must return that account. The "Remember
+account name" check box on the login screen sets this name. If the login
+fails, the game caches nothing. If the cached credentials are already
+correct, the game does not write them again.
+
+Each realmlist has its own cached credentials. The realmlist is the address
+in `realmlist.wtf`, not the realm name. An account that has cached
+credentials on one realmlist does not show on a different realmlist.
+
+Cached credentials are kept in the Windows Credential Manager, under
+"Generic Credentials", with names that start with `WrathClassicAPI/SRP6/`.
+Windows encrypts them for your Windows user. Other Windows users cannot read
+them. Programs that run as your Windows user can read them. You can remove
+them there, or with `C_Login.DeleteCachedCredentials`.
+
+Accounts that log in with an email address (`name@example.com`) are not
+cached.
+
+### `C_Login.Login(accountName, passwordEditBox)`
+
+Logs in with `accountName` and the text of the edit box `passwordEditBox`.
+The function reads the password from the edit box and then empties the edit
+box. The password does not go through Lua as a string.
+
+If the account name or the password is empty, the login screen shows the
+usual error. If `accountName` is not a string or `passwordEditBox` is not an
+edit box, the call is an error.
+
+```lua
+function AccountLogin_Login()
+    C_Login.Login(AccountLoginAccountEdit:GetText(), AccountLoginPasswordEdit)
+    if AccountLoginSaveAccountName:GetChecked() then
+        SetSavedAccountName(AccountLoginAccountEdit:GetText())
+    else
+        SetSavedAccountName("")
+    end
+end
+```
+
+### `C_Login.CachedLogin(accountName)`
+
+Logs in with the cached credentials of `accountName` on the current
+realmlist. The login screen shows the same dialogs as for a typed login. If
+the account has no cached credentials, nothing occurs.
+
+```lua
+C_Login.CachedLogin(self.account)
+```
+
+### `C_Login.GetCachedCredentials()`
+
+Returns a table with the names of the accounts that have cached credentials
+on the current realmlist. The names are in upper case and in alphabetical
+order. If there are none, the table is empty.
+
+```lua
+for _, account in ipairs(C_Login.GetCachedCredentials()) do
+    print(account)
+end
+```
+
+### `C_Login.GetLastLoginTime(accountName)`
+
+Returns the time of the last login of `accountName` on the current
+realmlist, in seconds since 1970-01-01 UTC. The game records this time for
+each login that succeeds with an account that has cached credentials. The
+time comes from the clock of your computer. If no time is recorded, the
+function returns `nil`.
+
+The time is kept in the Windows registry of your Windows user, under
+`HKEY_CURRENT_USER\Software\WrathClassicAPI\CachedLogins`.
+`C_Login.DeleteCachedCredentials` also removes the time.
+
+### `C_Login.DeleteCachedCredentials(accountName)`
+
+Removes the cached credentials of `accountName` on the current realmlist.
+The case of `accountName` is not important. If the account has no cached
+credentials, nothing occurs.
+
+```lua
+C_Login.DeleteCachedCredentials("OLDACCOUNT")
+```
+
+---
+
 ## Loss of Control
 
 The effects that take control away from the player: stuns, fears,
@@ -3669,68 +3773,6 @@ end)
 | `isChild` | boolean | A sub-faction under a header. |
 | `hasBonusRepGain` | boolean | Always `false`. |
 | `isAccountWide` | boolean | Always `false`. |
-
----
-
-## Saved Accounts
-
-Saved logins for the login screen. For login-screen code (GlueXML); not
-available in the world.
-
-An account is saved when a login with `C_SavedAccounts.Login(name,
-password)` succeeds; a wrong password is never saved. The password itself
-is not kept: what is saved is the value the client derives from the
-account name and password to log in, encrypted by Windows in the Windows
-Credential Manager (Control Panel > Credential Manager > Windows
-Credentials, as `WrathClassicAPI/<realmlist>/<ACCOUNT>`). It logs in to
-that account on that server, so treat it like a password.
-
-Accounts are saved per `realmList`: the same account name on two servers
-is two entries. A successful login to an account that is already saved,
-by any login (including `DefaultServerLogin`), updates it, so a changed
-password replaces the old one and `lastLogin` is the last login.
-
-Accounts that log in with an email address (`name@example.com`) cannot be
-saved.
-
-### `C_SavedAccounts.GetAccounts()`
-
-```lua
-local accounts = C_SavedAccounts.GetAccounts()
-```
-
-The accounts saved for the current `realmList`, most recently used first.
-Each entry:
-
-| Field | Type | Description |
-|---|---|---|
-| `name` | string | The account name, upper-case. |
-| `lastLogin` | number | When the account last logged in (or was saved), in seconds since 1970-01-01 UTC. |
-
-### `C_SavedAccounts.Login(name [, password])`
-
-```lua
-local started = C_SavedAccounts.Login(name [, password])
-```
-
-- With `password`: logs in like `DefaultServerLogin(name, password)`, and
-  saves the account if the login succeeds.
-- Without `password`: logs in with the account's saved login.
-
-`started` is `true` when the login began. It is `false` when no login is
-saved for `name` on this `realmList`, when `name` is an email address, or
-when the login screen cannot log in yet (a login is already running, or
-the agreements are not accepted). A saved login the server refuses, for
-example after the password changed, fails with the usual login error.
-
-### `C_SavedAccounts.Remove(name)`
-
-```lua
-local removed = C_SavedAccounts.Remove(name)
-```
-
-Deletes the saved login of `name` for the current `realmList`. `removed` is
-`false` when there was none.
 
 ---
 

@@ -44,6 +44,7 @@
 
 #include "Game.h"
 #include "event/Custom.h"
+#include "os/Unicode.h"
 
 #include <initguid.h> // instantiate the SAPI GUIDs in this TU (no sapi.lib)
 #include <sapi.h>
@@ -97,30 +98,6 @@ const Event::Custom::AutoReserve _playbackFinished{kPlaybackFinished};
 const Event::Custom::AutoReserve _playbackFailed{kPlaybackFailed};
 const Event::Custom::AutoReserve _playbackBookmark{kPlaybackBookmark};
 const Event::Custom::AutoReserve _voicesUpdate{kVoicesUpdate};
-
-// ---- UTF-8 / wide -----------------------------------------------------------
-
-std::string WideToUtf8(const wchar_t *w) {
-    if (w == nullptr || *w == L'\0')
-        return {};
-    const int need = WideCharToMultiByte(CP_UTF8, 0, w, -1, nullptr, 0, nullptr, nullptr);
-    if (need <= 1)
-        return {};
-    std::string out(static_cast<size_t>(need - 1), '\0');
-    WideCharToMultiByte(CP_UTF8, 0, w, -1, &out[0], need - 1, nullptr, nullptr);
-    return out;
-}
-
-std::wstring Utf8ToWide(const char *s) {
-    if (s == nullptr || *s == '\0')
-        return {};
-    const int need = MultiByteToWideChar(CP_UTF8, 0, s, -1, nullptr, 0);
-    if (need <= 1)
-        return {};
-    std::wstring out(static_cast<size_t>(need - 1), L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, s, -1, &out[0], need);
-    return out;
-}
 
 // ---- COM / SAPI -------------------------------------------------------------
 
@@ -195,7 +172,7 @@ void __stdcall OnSpeechNotify(WPARAM, LPARAM param) {
                 Forget(*speaker, ev.ulStreamNum);
                 Event::Custom::Fire(Event::Custom::Lookup(kPlaybackFinished), "%d", id);
             } else if (ev.eEventId == SPEI_TTS_BOOKMARK) {
-                const std::string name = WideToUtf8(reinterpret_cast<const wchar_t *>(ev.lParam));
+                const std::string name = Os::Unicode::Narrow(reinterpret_cast<const wchar_t *>(ev.lParam));
                 Event::Custom::Fire(Event::Custom::Lookup(kPlaybackBookmark), "%d%s", id, name.c_str());
             }
         }
@@ -361,7 +338,7 @@ void PushVoices(void *L) {
         Game::Lua::PushNumber(L, static_cast<double>(i + 1));
         Game::Lua::NewTable(L);
         Game::Lua::SetFieldNumber(L, "voiceID", g_voices[i].voiceID);
-        Game::Lua::SetFieldString(L, "name", WideToUtf8(g_voices[i].name.c_str()).c_str());
+        Game::Lua::SetFieldString(L, "name", Os::Unicode::Narrow(g_voices[i].name.c_str()).c_str());
         Game::Lua::RawSet(L, -3);
     }
 }
@@ -381,7 +358,7 @@ int __cdecl Script_SpeakText(void *L) {
         return Game::Lua::ArgError(L, 3, kSpeakUsage);
     if (!Game::Lua::IsNumber(L, 4))
         return Game::Lua::ArgError(L, 4, kSpeakUsage);
-    const std::wstring text = Utf8ToWide(Game::Lua::ToString(L, 2));
+    const std::wstring text = Os::Unicode::Wide(Game::Lua::ToString(L, 2));
     if (text.empty())
         return 0;
     Speak(static_cast<int>(Game::Lua::ToNumber(L, 1)), text, static_cast<int>(Game::Lua::ToNumber(L, 3)),
@@ -437,7 +414,7 @@ const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};
 std::vector<Voice> InstalledVoices() {
     std::vector<Voice> voices;
     for (const VoiceEntry &entry : EnumerateVoices())
-        voices.push_back({entry.voiceID, WideToUtf8(entry.name.c_str())});
+        voices.push_back({entry.voiceID, Os::Unicode::Narrow(entry.name.c_str())});
     return voices;
 }
 

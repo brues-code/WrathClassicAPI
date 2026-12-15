@@ -41,6 +41,10 @@ void Push(void *L, void *frame);
 // ESI, so its body is reproduced here instead of called.
 void *ResolveSelf(void *L, int typeId);
 
+// The script object at stack index `idx` when it is a frame of `typeId`, else
+// null. Raises nothing: the caller reports its own usage error.
+void *Resolve(void *L, int idx, int typeId);
+
 // The script type id a class's type variable (e.g. VAR_SIMPLEFRAME_OBJECT_TYPE)
 // holds, assigned from VAR_SCRIPTOBJECT_TYPE_COUNTER on first use as the
 // engine's own script methods do.

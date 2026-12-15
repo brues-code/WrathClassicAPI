@@ -20,9 +20,13 @@ namespace CVar {
 
 using Handle = uint8_t *;
 
-// The cvar Lua can see by this name, or nullptr: the engine's
-// LookupRegistered, minus hidden cvars, which every Lua getter treats as
-// missing.
+// The registered cvar of this name, hidden ones included, or nullptr: the
+// engine's LookupRegistered. For the engine's own state, such as the hidden
+// `accountName`.
+Handle Lookup(const char *name);
+
+// The cvar Lua can see by this name, or nullptr: Lookup minus hidden cvars,
+// which every Lua getter treats as missing.
 Handle Find(const char *name);
 
 uint32_t Flags(Handle cvar);

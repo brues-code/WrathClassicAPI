@@ -12,10 +12,11 @@
 // WrathClassicAPI. If not, see <https://www.gnu.org/licenses/>.
 
 // See `Credential.h`. The W API with CRED_TYPE_GENERIC and
-// CRED_PERSIST_LOCAL_MACHINE; secrets read into memory are wiped before the
-// buffer goes back to Windows.
+// CRED_PERSIST_LOCAL_MACHINE.
 
 #include "os/Credential.h"
+
+#include "os/Unicode.h"
 
 #include <windows.h>
 
@@ -23,38 +24,9 @@
 
 namespace Os::Credential {
 
-namespace {
-
-std::wstring Wide(const std::string &s) {
-    if (s.empty())
-        return {};
-    const int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
-    std::wstring out(n, L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), out.data(), n);
-    return out;
-}
-
-std::string Narrow(const wchar_t *s) {
-    if (s == nullptr || *s == L'\0')
-        return {};
-    const int n = WideCharToMultiByte(CP_UTF8, 0, s, -1, nullptr, 0, nullptr, nullptr);
-    std::string out(n, '\0');
-    WideCharToMultiByte(CP_UTF8, 0, s, -1, out.data(), n, nullptr, nullptr);
-    out.resize(n - 1); // drop the terminator
-    return out;
-}
-
-int64_t UnixSeconds(const FILETIME &ft) {
-    const uint64_t ticks = (static_cast<uint64_t>(ft.dwHighDateTime) << 32) | ft.dwLowDateTime;
-    constexpr uint64_t kEpochDelta = 116444736000000000ULL; // 1601 -> 1970, in 100 ns
-    return ticks < kEpochDelta ? 0 : static_cast<int64_t>((ticks - kEpochDelta) / 10000000ULL);
-}
-
-} // namespace
-
 bool Write(const std::string &target, const std::string &user, const std::vector<uint8_t> &secret) {
-    std::wstring wTarget = Wide(target);
-    std::wstring wUser = Wide(user);
+    std::wstring wTarget = Unicode::Wide(target);
+    std::wstring wUser = Unicode::Wide(user);
     CREDENTIALW cred = {};
     cred.Type = CRED_TYPE_GENERIC;
     cred.TargetName = wTarget.data();
@@ -68,43 +40,31 @@ bool Write(const std::string &target, const std::string &user, const std::vector
 bool Read(const std::string &target, std::vector<uint8_t> &secret) {
     secret.clear();
     PCREDENTIALW cred = nullptr;
-    if (!CredReadW(Wide(target).c_str(), CRED_TYPE_GENERIC, 0, &cred))
+    if (!CredReadW(Unicode::Wide(target).c_str(), CRED_TYPE_GENERIC, 0, &cred))
         return false;
     secret.assign(cred->CredentialBlob, cred->CredentialBlob + cred->CredentialBlobSize);
-    SecureZeroMemory(cred->CredentialBlob, cred->CredentialBlobSize);
-    CredFree(cred);
-    return true;
-}
-
-bool Exists(const std::string &target) {
-    PCREDENTIALW cred = nullptr;
-    if (!CredReadW(Wide(target).c_str(), CRED_TYPE_GENERIC, 0, &cred))
-        return false;
-    SecureZeroMemory(cred->CredentialBlob, cred->CredentialBlobSize);
+    SecureZeroMemory(cred->CredentialBlob, cred->CredentialBlobSize); // CredFree does not
     CredFree(cred);
     return true;
 }
 
 bool Delete(const std::string &target) {
-    return CredDeleteW(Wide(target).c_str(), CRED_TYPE_GENERIC, 0) != FALSE;
+    return CredDeleteW(Unicode::Wide(target).c_str(), CRED_TYPE_GENERIC, 0) != FALSE;
 }
 
-std::vector<Entry> List(const std::string &prefix) {
-    std::vector<Entry> entries;
+std::vector<std::string> List(const std::string &prefix) {
+    std::vector<std::string> targets;
     DWORD count = 0;
     PCREDENTIALW *creds = nullptr;
-    if (!CredEnumerateW((Wide(prefix) + L"*").c_str(), 0, &count, &creds))
-        return entries;
+    if (!CredEnumerateW((Unicode::Wide(prefix) + L"*").c_str(), 0, &count, &creds))
+        return targets; // ERROR_NOT_FOUND: none
     for (DWORD i = 0; i < count; ++i) {
-        const CREDENTIALW *cred = creds[i];
-        if (cred->Type != CRED_TYPE_GENERIC)
-            continue;
-        SecureZeroMemory(cred->CredentialBlob, cred->CredentialBlobSize);
-        entries.push_back(
-            Entry{Narrow(cred->TargetName), Narrow(cred->UserName), UnixSeconds(cred->LastWritten)});
+        SecureZeroMemory(creds[i]->CredentialBlob, creds[i]->CredentialBlobSize);
+        if (creds[i]->Type == CRED_TYPE_GENERIC)
+            targets.push_back(Unicode::Narrow(creds[i]->TargetName));
     }
     CredFree(creds);
-    return entries;
+    return targets;
 }
 
 } // namespace Os::Credential
