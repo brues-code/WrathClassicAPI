@@ -59,7 +59,7 @@ bool g_mhInitialized = false; // MH_Initialize succeeded (gates detach teardown)
 // `InitializeGlobal` (0x004067F0): after every lichloader.txt DLL is mapped,
 // outside the loader lock, in lichloader.txt order. That is before the engine,
 // FrameScript and the glue screens exist, so every lifecycle hook — including
-// the CGlueMgr::Resume one — is live before its first call.
+// the glue one inside CGlueMgr::Resume — is live before its first call.
 // ---------------------------------------------------------------------------
 
 // Returns 0 on success; LichCore reports any non-zero result to the user.

@@ -331,10 +331,15 @@ void RegisterCmd(const char *name, CommandHandler_t handler, const char *help) {
 
 // Registered from the login-screen (glue) bootstrap so the commands exist at
 // the login `~` console — the point of an export tool is to run it before
-// entering the world. Console commands are process-global, so this one
-// registration covers the login screen and in-world alike. Names and help are
+// entering the world. Console commands are process-global, so one
+// registration covers the login screen and in-world alike; the glue chain runs
+// on every glue entry, so register on the first one only. Names and help are
 // stored by pointer, so they must be static — literals satisfy that.
 void Register() {
+    static bool registered = false;
+    if (registered)
+        return;
+    registered = true;
     RegisterCmd("ExportInterfaceFiles", &Console_ExportInterfaceFiles,
                 "Extracts Blizzard's UI files from the MPQs to disk. "
                 "Usage: ExportInterfaceFiles art|code");

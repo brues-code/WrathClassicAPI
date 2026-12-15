@@ -270,13 +270,12 @@ struct ModuleAutoRegister {
 
 void RunModuleRegistrations();
 
-// Login-screen / glue registration. Callbacks fire once, from the
-// `CGlueMgr::Resume` hook on the first glue entry (after GlueXML has loaded, on
-// the main thread), so anything registered here exists at the login screen and
-// persists for the session. Use for process-global registrations that must be
-// available BEFORE entering the world — e.g. developer-console commands, which
-// the in-game `ModuleAutoRegister` bootstrap (in-world only) registers too late
-// for the login console. Declare a
+// Login-screen / glue registration. Callbacks fire on every glue entry, on the
+// main thread, from the glue hook inside `CGlueMgr::Resume`: after Resume has
+// replaced the Lua state and registered the engine's glue functions, before
+// GlueXML.toc loads. The state is new on each visit, so Lua registrations are
+// made again each time. A callback that registers something process-global
+// (e.g. developer-console commands) must guard itself to run once. Declare a
 // file-scope `static const Game::GlueModuleAutoRegister _g{&Register};`.
 struct GlueModuleAutoRegister {
     using Fn = void (*)();
@@ -287,8 +286,8 @@ struct GlueModuleAutoRegister {
 
 void RunGlueModuleRegistrations();
 
-// Per-glue-entry callbacks. Unlike `GlueModuleAutoRegister` (once per
-// process), these fire on EVERY glue entry the `CGlueMgr::Resume` hook sees:
+// Per-glue-entry callbacks. These fire on every glue entry, from the same glue
+// hook, after the `GlueModuleAutoRegister` chain and before GlueXML.toc loads:
 // the first one at boot, each return to the login or character-select screen
 // (logout, disconnect) and each glue UI reload.
 // Use for state that must track the disk or the session at each glue visit.

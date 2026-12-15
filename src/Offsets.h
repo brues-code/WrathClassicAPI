@@ -84,22 +84,23 @@ enum Offsets {
     // UnloadAddOns has written the SavedVariables).
     FUN_UIBINDINGS_INIT = 0x005620F0,
 
-    // CGlueMgr::Initialize — the login-screen (glue) state setup, the glue
-    // sibling of the in-game GameUIInit. (The 3.3.5 decompile names this
-    // CGlueMgr::Resume: CGlueMgr::Initialize calls it once at boot,
-    // ClientDestroyGame on every return from the world, Idle on a glue UI
-    // reload, and the disconnect handler when glue was suspended.) Allocates the CGlueMgr (".\CGlueMgr.cpp"),
-    // populates the glue Lua state's event table (FrameScript_FillEvents with the
-    // ~41-entry glue list), and loads Interface\GlueXML\GlueXML.toc.
-    // `void __cdecl(void)`.
+    // CCharacterCreation::Initialize — resets the character-creation globals.
+    // `void __cdecl(void)`. Its only caller is CGlueMgr::Resume (0x004DA5F0),
+    // the login-screen (glue) setup: CGlueMgr::Initialize calls Resume once at
+    // boot, ClientDestroyGame on every return from the world, Idle on a glue UI
+    // reload, and the disconnect handler when glue was suspended.
     //
-    // Hooked POST as the login-screen registration signal: at this point the
-    // developer-console registry is up and glue is ready. The detour fires
-    // `RunGlueModuleRegistrations()` (latched, once per process) so glue-only
-    // APIs (console commands) register. Called again on each return to the
-    // login screen (logout / disconnect); the latch makes those firings no-ops.
-    // The detour then fires `RunGlueEntryCallbacks()` (unlatched) on every call.
-    FUN_CGLUEMGR_INITIALIZE = 0x004DA5F0,
+    // Resume, in order: FrameScript_Flush (destroys the Lua state and creates a
+    // new, empty one), the engine's glue script-function registrations,
+    // FrameScript_CreateEvents with the 41-entry glue event list,
+    // CCharacterSelection::Initialize, this function, then the load of
+    // Interface\GlueXML\GlueXML.toc and GLUE_EVENT_FRAMES_LOADED.
+    //
+    // Hooked POST as the glue sibling of `FUN_UIBINDINGS_INIT`: the new glue
+    // Lua state has the engine's functions and events, and GlueXML has not
+    // loaded yet. The detour fires `RunGlueModuleRegistrations()`, then
+    // `RunGlueEntryCallbacks()`.
+    FUN_CHARACTER_CREATION_INITIALIZE = 0x004E1C20,
 
     // The event-name → Event* output array maintained by
     // FrameScript_FillEvents. `vFireEvent` indexes by integer event

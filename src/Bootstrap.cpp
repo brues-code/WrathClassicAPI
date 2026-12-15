@@ -39,13 +39,13 @@ UIBindingsInit_t UIBindingsInit_o = nullptr;
 using FrameScriptShutdown_t = void(__cdecl *)();
 FrameScriptShutdown_t FrameScriptShutdown_o = nullptr;
 
-// `CGlueMgr::Resume()` — see `Offsets::FUN_CGLUEMGR_INITIALIZE`. Hooked POST
-// as the login-screen (glue) signal: the console registry is up and glue is
-// ready, so this fires `RunGlueModuleRegistrations()` (console commands) —
-// latched inside that call, so re-firing on each return to the login screen is
-// a no-op — then `RunGlueEntryCallbacks()`, unlatched, on every glue entry.
-using GlueMgrInit_t = void(__cdecl *)();
-GlueMgrInit_t GlueMgrInit_o = nullptr;
+// `CCharacterCreation::Initialize()` — see
+// `Offsets::FUN_CHARACTER_CREATION_INITIALIZE`. Hooked POST as the login-screen
+// (glue) signal: CGlueMgr::Resume calls it on every glue entry, after it has
+// replaced the Lua state and before GlueXML.toc loads. It fires
+// `RunGlueModuleRegistrations()` and then `RunGlueEntryCallbacks()`.
+using GlueInit_t = void(__cdecl *)();
+GlueInit_t GlueInit_o = nullptr;
 
 // Open the engine's "valid Lua-C function pointer" range wide enough to accept
 // any user-mode pointer. The check function at `FUN_0086B5A0` reads these
@@ -86,13 +86,12 @@ void __cdecl FrameScriptShutdown_h() {
     FrameScriptShutdown_o();
 }
 
-void __cdecl GlueMgrInit_h() {
-    GlueMgrInit_o();
-    // Glue Lua state + developer-console registry are up now. Fire the
-    // login-screen registration chain; it self-latches, so this is a no-op after
-    // the first glue init.
+void __cdecl GlueInit_h() {
+    GlueInit_o();
+    // The glue Lua state is new and has the engine's functions and events;
+    // GlueXML.toc has not loaded yet. Register into the state so GlueXML code
+    // sees our functions while it loads, then run the per-entry callbacks.
     RunGlueModuleRegistrations();
-    // Then the per-entry callbacks, every time.
     RunGlueEntryCallbacks();
 }
 
@@ -119,13 +118,13 @@ bool InstallCoreHooks(IHookHost &host) {
                       reinterpret_cast<void **>(&FrameScriptShutdown_o)))
         return false;
 
-    // Glue hook: fires login-screen registrations (console commands) once the
-    // glue state is ready — the single trigger for glue-only APIs in every
-    // front-end (see GlueMgrInit_h). Every front-end installs it before the
-    // first glue init.
-    if (!host.Install(Offsets::FUN_CGLUEMGR_INITIALIZE,
-                      reinterpret_cast<void *>(&GlueMgrInit_h),
-                      reinterpret_cast<void **>(&GlueMgrInit_o)))
+    // Glue hook: fires the login-screen registrations into each new glue state
+    // before GlueXML loads — the single trigger for glue-state APIs in every
+    // front-end (see GlueInit_h). Every front-end installs it before the first
+    // glue init.
+    if (!host.Install(Offsets::FUN_CHARACTER_CREATION_INITIALIZE,
+                      reinterpret_cast<void *>(&GlueInit_h),
+                      reinterpret_cast<void **>(&GlueInit_o)))
         return false;
 
     return true;
