@@ -52,6 +52,7 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "addons/Embedded.h"
 #include "addons/EngineIO.h"
 #include "addons/TocRewrite.h"
 #include "embed/Resource.h"
@@ -65,7 +66,6 @@ namespace Addons::Embedded {
 
 namespace {
 
-constexpr const char *kAddonName = "!!!WrathClassicAPI";
 constexpr const char *kAddonTocFile = "!!!WrathClassicAPI.toc";
 
 // Developer marker. When this file exists in the on-disk addon folder, the

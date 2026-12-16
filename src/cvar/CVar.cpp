@@ -15,9 +15,22 @@
 
 #include "Offsets.h"
 
+#include <algorithm>
+#include <cstring>
+
 namespace CVar {
 
 namespace {
+
+// Each name once: a module registers again on every UI reload.
+std::vector<Registered> g_registered;
+
+void Remember(const char *name, const char *help) {
+    for (const Registered &r : g_registered)
+        if (_stricmp(r.name, name) == 0)
+            return;
+    g_registered.push_back({name, help != nullptr ? help : ""});
+}
 
 using LookupRegistered_t = Handle(__cdecl *)(const char *name);
 using Set_t = bool(__thiscall *)(Handle cvar, const char *value, bool setValue, bool setReset,
@@ -87,8 +100,18 @@ Handle Register(const char *name, const char *help, const char *value, Callback 
     // saves it when it differs. A SET line in Config.wtf has already created
     // it at startup, so its value stays. Lua's RegisterCVar passes both true,
     // which adds CVAR_FLAG_NOT_SAVED: the value would be lost at every exit.
-    return reinterpret_cast<Register_t>(Offsets::FUN_CVAR_REGISTER)(
+    Handle cvar = reinterpret_cast<Register_t>(Offsets::FUN_CVAR_REGISTER)(
         name, help, flags, value, callback, Offsets::CVAR_CATEGORY_GAME, false, nullptr, false);
+    if (cvar != nullptr && (flags & Offsets::CVAR_FLAG_HIDDEN) == 0)
+        Remember(name, help);
+    return cvar;
+}
+
+std::vector<Registered> RegisteredByDll() {
+    std::vector<Registered> sorted = g_registered;
+    std::sort(sorted.begin(), sorted.end(),
+              [](const Registered &a, const Registered &b) { return _stricmp(a.name, b.name) < 0; });
+    return sorted;
 }
 
 } // namespace CVar

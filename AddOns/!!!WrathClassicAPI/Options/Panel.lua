@@ -11,6 +11,8 @@
 -- 0. "Show Target Tooltip" sets the enemy and interact tooltips together,
 -- as retail's box does.
 
+local _, ns = ...;
+
 local L = {
 	INTERACT_KEY = "Interact Key",
 	ACTION_TARGETING = "Action Targeting",
@@ -56,14 +58,10 @@ local L = {
 	WHEN_YOU_HAVE_A_TARGET = "When You Have a Target",
 	KEEP_ACTION_TARGETING = "Keep Action Targeting",
 	KEEP_ACTION_TARGETING_TOOLTIP = "Action targeting still picks enemies and friends while you have a target that you chose. With the last choice, the target that you attack can also be the soft enemy.",
-	KEEP_ACTION_TARGETING_ALWAYS = "On, also for the target you attack",
 	PREFER_YOUR_TARGET = "Prefer Your Target",
 	PREFER_YOUR_TARGET_TOOLTIP = "When the target that you chose can be picked, action targeting picks it. When this is off, it always picks the best unit.",
 	LOOSE_TARGET_FOLLOWS = "Loose Target Follows",
 	LOOSE_TARGET_FOLLOWS_TOOLTIP = "A target that action targeting set changes with the soft enemy or the soft friend. A target that you chose stays.",
-	LOOSE_TARGET_FOLLOWS_NONE = "Nothing",
-	LOOSE_TARGET_FOLLOWS_ENEMY = "Soft enemy",
-	LOOSE_TARGET_FOLLOWS_FRIEND = "Soft friend",
 
 	TARGETS_THE_GAME_SETS = "Targets the Game Sets",
 	TARGET_AUTO_ENEMY = "Target From Harmful Spells",
@@ -78,23 +76,16 @@ local L = {
 	TARGET_PRIORITY = "Target Priority",
 	COMBAT_LOCK = "Enemies in Combat",
 	COMBAT_LOCK_TOOLTIP = "While you attack, these enemies count for more. When your target is one of them, Tab picks only these enemies.",
-	COMBAT_LOCK_IN_COMBAT = "In combat or attacking",
-	COMBAT_LOCK_ATTACKING = "In combat and attacking",
 	COMBAT_LOCK_RELAXATION = "Only When One Is in Front",
 	COMBAT_LOCK_RELAXATION_TOOLTIP = "Enemies in combat count for more only when one of them is in front of the camera.",
 	PVP_PRIORITY = "PvP Priority",
 	PVP_PRIORITY_TOOLTIP = "In a duel, in free-for-all PvP, or on a battleground, these units count for much more.",
-	PVP_PRIORITY_PLAYERS_BOSSES = "Players and bosses",
-	PVP_PRIORITY_ALL = "All PvP units",
-	PVP_PRIORITY_PLAYERS = "Players only",
 
 	TAB_TARGETING = "Tab Targeting",
 	SCORED_TAB = "Use Action Targeting Priority",
 	SCORED_TAB_TOOLTIP = "Tab picks from the action targeting list: the soft enemy first, then the best unit that Tab has not picked yet. Reverse Tab goes back.",
 	TAB_ANY_ON_SCREEN = "When No Unit Qualifies",
 	TAB_ANY_ON_SCREEN_TOOLTIP = "What Tab can still pick when no unit qualifies. When this is off, the target stays.",
-	TAB_ANY_IGNORE_COMBAT = "Any enemy in range",
-	TAB_ANY_OUT_OF_RANGE = "Also out of range or behind you",
 	TAB_CONTINUE_FROM_CLICK = "Continue From a Click",
 	TAB_CONTINUE_FROM_CLICK_TOOLTIP = "After you click a unit, Tab continues from it. When this is off, Tab starts again from the best unit.",
 	TAB_IGNORE_WINDOW = "Ignore Game Targets For",
@@ -113,55 +104,15 @@ local L = {
 	TOOLTIP_FRIEND_TOOLTIP = "Shows the tooltip of the soft friend, while the mouse is over nothing.",
 	TOOLTIP_DURATION = "Tooltip Duration",
 	TOOLTIP_DURATION_TOOLTIP = "Milliseconds until a target tooltip fades. 0 keeps it.",
-
-	DIRECTION_FRONT = "Directly in front",
-	DIRECTION_CONE = "Within 18 degrees",
-	DIRECTION_ANY = "Any direction",
-	CHOICE_OFF = "Off",
-	CHOICE_ON = "On",
 };
 
-local ARC_CHOICES = {
-	{ 0, L.DIRECTION_FRONT },
-	{ 1, L.DIRECTION_CONE },
-	{ 2, L.DIRECTION_ANY },
-};
-
-local FORCE_CHOICES = {
-	{ 0, L.LOOSE_TARGET_FOLLOWS_NONE },
-	{ 1, L.LOOSE_TARGET_FOLLOWS_ENEMY },
-	{ 2, L.LOOSE_TARGET_FOLLOWS_FRIEND },
-};
-
-local WITH_LOCKED_CHOICES = {
-	{ 0, L.CHOICE_OFF },
-	{ 1, L.CHOICE_ON },
-	{ 2, L.KEEP_ACTION_TARGETING_ALWAYS },
-};
-
-local MATCH_LOCKED_CHOICES = {
-	{ 0, L.CHOICE_OFF },
-	{ 1, L.CHOICE_ON },
-};
-
-local COMBAT_LOCK_CHOICES = {
-	{ 0, L.CHOICE_OFF },
-	{ 1, L.COMBAT_LOCK_IN_COMBAT },
-	{ 2, L.COMBAT_LOCK_ATTACKING },
-};
-
-local PVP_PRIORITY_CHOICES = {
-	{ 0, L.CHOICE_OFF },
-	{ 1, L.PVP_PRIORITY_PLAYERS_BOSSES },
-	{ 2, L.PVP_PRIORITY_ALL },
-	{ 3, L.PVP_PRIORITY_PLAYERS },
-};
-
-local ANY_ON_SCREEN_CHOICES = {
-	{ 0, L.CHOICE_OFF },
-	{ 1, L.TAB_ANY_IGNORE_COMBAT },
-	{ 2, L.TAB_ANY_OUT_OF_RANGE },
-};
+local ARC_CHOICES = ns.CVarChoices.arc;
+local FORCE_CHOICES = ns.CVarChoices.force;
+local WITH_LOCKED_CHOICES = ns.CVarChoices.withLocked;
+local MATCH_LOCKED_CHOICES = ns.CVarChoices.onOff;
+local COMBAT_LOCK_CHOICES = ns.CVarChoices.combatLock;
+local PVP_PRIORITY_CHOICES = ns.CVarChoices.pvpPriority;
+local ANY_ON_SCREEN_CHOICES = ns.CVarChoices.anyOnScreen;
 
 local ROW_INDENT = 16;
 local CHILD_INDENT = 20;

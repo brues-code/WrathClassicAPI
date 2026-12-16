@@ -13,10 +13,10 @@
 
 // Sole owner of the hook on the TOC file-list executor
 // (`Offsets::FUN_TOC_EXECUTOR`) — the point where the engine is about to run a
-// TOC's files, and the seam two features need.
+// TOC's files, and the seam three features need.
 //
 // A hook target may carry only ONE detour: the LichLoader front-end installs
-// with MinHook, which rejects a second hook on an address outright. So the two
+// with MinHook, which rejects a second hook on an address outright. So the
 // consumers below register nothing themselves; this module hooks once and calls
 // them in a fixed order before handing off to the engine.
 
@@ -24,6 +24,7 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "addons/Embedded.h"
 #include "addons/GetAddOnLocalTable.h"
 #include "addons/SavedVarsFirst.h"
 
@@ -37,7 +38,11 @@ void RunObservers(const char *tocPath, const char *addonName) {
     //    state. Pure peek + registry stash, so it leaves the stack as it found it.
     AddOns::GetAddOnLocalTable::OnTocExecute(tocPath, addonName);
 
-    // 2. Load a `## LoadSavedVariablesFirst` addon's SavedVariables, so its files
+    // 2. Give the embedded addon its private functions, in that same table.
+    //    Pure stack work, so it too runs before any Lua does.
+    Addons::Embedded::OnTocExecute(tocPath, addonName);
+
+    // 3. Load a `## LoadSavedVariablesFirst` addon's SavedVariables, so its files
     //    see them at file scope. Runs Lua.
     Addons::SavedVarsFirst::OnTocExecute(tocPath, addonName);
 }

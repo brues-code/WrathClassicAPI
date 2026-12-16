@@ -14,6 +14,7 @@
 #pragma once
 
 #include <cstdint>
+#include <vector>
 
 // The engine's console variables, as the C_CVar modules use them.
 namespace CVar {
@@ -58,5 +59,16 @@ using Callback = bool(__cdecl *)(Handle cvar, const char *prev, const char *valu
 // CVAR_FLAG_CHARACTER; neither saves to Config.wtf) and CVAR_FLAG_HIDDEN.
 Handle Register(const char *name, const char *help, const char *value,
                 Callback callback = nullptr, uint32_t flags = 0);
+
+// A cvar this DLL registered without CVAR_FLAG_HIDDEN, with the help text it
+// passed. The engine's own copy of the help is no use here: a cvar Config.wtf
+// created first keeps an empty one.
+struct Registered {
+    const char *name;
+    const char *help; // never null
+};
+
+// Every such cvar, sorted by name without regard to case.
+std::vector<Registered> RegisteredByDll();
 
 } // namespace CVar
