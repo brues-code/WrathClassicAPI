@@ -58,10 +58,9 @@ GlueInit_t GlueInit_o = nullptr;
 // globals are filled in lazily, by FUN_0086B510, which the check calls only
 // while one of them is still 0 — the only code that writes them.
 //
-// awesome_wotlk uses the same approach. Sharing this data write (instead of
-// detouring the check function) means our DLL coexists cleanly with theirs —
-// and with any WXL extension doing the same — because it's an idempotent write,
-// not a detour competing at a hot dispatch site.
+// A data write (instead of detouring the check function) coexists cleanly with
+// other DLLs and WXL extensions that disable the check the same way, because
+// it's an idempotent write, not a detour competing at a hot dispatch site.
 void DisableInvalidFunctionPtrCheck() {
     *reinterpret_cast<uint32_t *>(Offsets::VAR_VALID_FUNCPTR_LO) = 1;
     *reinterpret_cast<uint32_t *>(Offsets::VAR_VALID_FUNCPTR_HI) = 0x7FFFFFFF;

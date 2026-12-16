@@ -27,11 +27,10 @@ enum Offsets {
     // check must be neutered before any of our Script_* functions
     // are dispatched.
     //
-    // Two ways to disable it. We use the data-write approach
-    // (originally from awesome_wotlk) because it doesn't install a
-    // hook — that lets us coexist with other DLLs (including
-    // awesome_wotlk itself) that also disable the check, without
-    // racing on hook installation at the same function entry.
+    // Two ways to disable it. We use the data-write approach because
+    // it doesn't install a hook — that lets us coexist with other DLLs
+    // that also disable the check, without racing on hook installation
+    // at the same function entry.
     VAR_VALID_FUNCPTR_LO = 0x00D415B8,
     VAR_VALID_FUNCPTR_HI = 0x00D415BC,
 
@@ -75,7 +74,7 @@ enum Offsets {
     // and FrameXML.toc / addons haven't loaded yet — so our globals
     // are visible to addon main chunks. Also avoids the
     // glue-vs-in-game state ambiguity of hooking FillEvents (which
-    // fires for both) and avoids competing with awesome_wotlk's
+    // fires for both) and avoids competing with other DLLs'
     // detours on hot Lua-init paths.
     //
     // Fires on login AND every /reload: GameUIInit is
@@ -682,8 +681,7 @@ enum Offsets {
     //
     // Decompile verified: skips the optional `0x` prefix, loops up
     // to 16 hex chars accumulating into a 64-bit value, returns
-    // CONCAT44(high, low). Same shape as awesome_wotlk's
-    // `guid_t HexString2Guid(const char *)` declaration.
+    // CONCAT44(high, low).
     FUN_HEXSTRING_TO_GUID = 0x0074D120,
 
     // `ObjectMgr::Get(uint32_t guid_lo, uint32_t guid_hi, int flags) -> Object *` —
@@ -1062,8 +1060,7 @@ enum Offsets {
     OFF_CONTAINER_NUM_SLOTS = 0x00,
 
     // CGItem instance-block layout. CGItem at +0x08 holds a pointer
-    // to an "instance block" (the per-item data — `ObjectEntry` in
-    // awesome_wotlk's terminology). Layout:
+    // to an "instance block" (the per-item data). Layout:
     //   +0x00  guid (uint64_t)
     //   +0x08  type (uint32_t)
     //   +0x0C  entry (uint32_t) — for items, this is the itemID
@@ -1078,8 +1075,7 @@ enum Offsets {
     // `ObjectMgr::Guid2HexString(uint32_t lo, uint32_t hi, char *buf)` —
     // inverse of `HexString2Guid`. Writes `"0xHHHHHHHHHHHHHHHH"`
     // (uppercase hex, 19 bytes including the null terminator) into
-    // the caller-supplied buffer. Same shape as awesome_wotlk's
-    // `void Guid2HexString(guid_t guid, char* buf)` declaration.
+    // the caller-supplied buffer.
     FUN_GUID_TO_HEXSTRING = 0x0074D0D0,
 
     // Equipment-slot id range (Lua 1-based). 19 paperdoll slots.
@@ -1109,8 +1105,6 @@ enum Offsets {
     FUN_FRAMESCRIPT_SHUTDOWN = 0x0081A9A0,
 
     // Lua 5.1 C API — all __cdecl, all live in the 0x0084xxxx cluster.
-    // Cross-checked against `C:\Git\awesome_wotlk`, which has a hand-
-    // curated table of these same offsets for the same 3.3.5 binary.
     //
     // Heads up — addresses that LOOK adjacent are easy to swap and
     // we hit two of those bugs before noticing:
@@ -1162,7 +1156,7 @@ enum Offsets {
     // which computes strlen then tail-calls this with (L, s, len).
     LUA_PUSH_LSTRING  = 0x0084E300, // void lua_pushlstring(L, const char *s, size_t len)
     // lua_next — pops a key, pushes the next key+value pair (or nothing
-    // and returns 0 at end of table). Cross-checked against awesome_wotlk.
+    // and returns 0 at end of table).
     LUA_NEXT          = 0x0084EF50, // int  lua_next(L, idx)
     // lua_checkstack — grows the stack so `size` more pushes fit, and
     // raises the current C call's ceiling to match. A C function is
@@ -1194,8 +1188,7 @@ enum Offsets {
     FUN_LUA_STR_FORMAT = 0x00853C50,
 
     // `FrameScript_FireOnUpdate` — engine's per-frame dispatcher that
-    // fires every Lua-bound `OnUpdate` handler. Cross-checked against
-    // awesome_wotlk (uses this same offset for its own per-frame hook).
+    // fires every Lua-bound `OnUpdate` handler.
     // `__cdecl PaintScreen(param, rect, visible, float elapsedSec)`; body
     // is `CSimpleTop::OnLayerUpdate(elapsedSec)` + `OnLayerRender()`. We
     // hook to drive `C_Timer.*` dispatch and to record `elapsedSec` for

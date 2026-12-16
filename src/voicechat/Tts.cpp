@@ -13,7 +13,7 @@
 
 // Text to speech: C_VoiceChat's TTS functions and events as 3.80.2 has
 // them, spoken through Windows SAPI. The SAPI core is ClassicAPI's
-// voicechat/Tts.cpp (itself from awesome_wotlk's VoiceChat.cpp).
+// voicechat/Tts.cpp.
 //
 //   C_VoiceChat.GetTtsVoices() / GetRemoteTtsVoices()
 //       -> { {voiceID = n, name = s}, ... }; voiceID is the voice's index

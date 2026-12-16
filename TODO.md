@@ -683,7 +683,7 @@ ClassicAPI cannot port any of these, because 1.12 lacks the system.
       (S–M, builds on soft targeting).
 - [ ] Nameplate look: `nameplateSelectedAlpha`, `nameplateNotSelectedAlpha`,
       `nameplateUseClassColorForFriendlyPlayerUnitNames`, and the rest of the
-      alpha/scale cvars from step 6 of the awesome_wotlk plan. S–M.
+      alpha/scale cvars. S–M.
       **Parked**: 5b `nameplateOtherAtBase`, 5c `nameplateShowOffscreen`.
 - [ ] Console: `ConsoleGetAllCommands`, `ConsoleEcho`,
       `ConsolePrintAllMatchingCommands`, `ConsoleGetColorFromType`,
@@ -741,4 +741,4 @@ ClassicAPI cannot port any of these, because 1.12 lacks the system.
   tooltip line cap.
 - **1.12-only (N/A)**: Lua 5.0→5.1 compatibility, Turtle WoW features, 1.12
   engine bug fixes, `CastSpellNoToggle`, the Craft frame.
-- **awesome_wotlk-only names** (user decision 2026-12-06).
+- **Names no Blizzard client has** (user decision 2026-12-06).

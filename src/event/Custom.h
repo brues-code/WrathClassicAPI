@@ -78,8 +78,7 @@ int Lookup(const char *name);
 // `vFireEvent`'s real signature is `(int eventID, const char *fmt,
 // va_list args)` — it expects a *pointer* to the args buffer, not
 // individual args. We use `va_start` to grab the stack pointer to
-// our caller's pushed varargs and pass that. Same as awesome_wotlk's
-// `FrameScript::FireEvent`.
+// our caller's pushed varargs and pass that.
 void Fire(int eventID, const char *format, ...);
 
 // Whether any frame is registered for the event. False for `eventID < 0`.

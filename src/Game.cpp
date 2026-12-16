@@ -101,9 +101,7 @@ void RegisterGlobalFunction(const char *name, CFunction func) {
 // Registers `func` at `_G[tableName][methodName]`. If the namespace
 // doesn't already exist, creates an empty table for it.
 //
-// Pattern borrowed from awesome_wotlk's `lua_openlibnameplates`
-// (`C:\Git\awesome_wotlk\src\AwesomeWotlkLib\NamePlates.cpp`). The
-// crucial bits are:
+// The crucial bits are:
 //   * Use `lua_setfield` instead of pushstring + insert + settable —
 //     it's a single C call that handles the stack rearrangement
 //     internally, so we don't have to get the dance right.

@@ -18,11 +18,7 @@ function ABI to `__cdecl`).
 
 ## Status
 
-Verified in-game on ChromieCraft 3.3.5a. Loads cleanly alongside
-[awesome_wotlk][aw]; coexistence is non-conflicting (no shared
-detours on hot dispatch sites). Currently adding various functions and events as I think of them.
-
-[aw]: https://github.com/FrostAtom/awesome_wotlk
+Verified in-game on ChromieCraft 3.3.5a. Currently adding various functions and events as I think of them.
 
 ## What's added
 
