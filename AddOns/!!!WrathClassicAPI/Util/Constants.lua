@@ -48,6 +48,13 @@ BAG_ITEM_QUALITY_COLORS = {
 	[LE_ITEM_QUALITY_HEIRLOOM] = HEIRLOOM_BLUE_COLOR,
 };
 
+-- Loot roll types: the rollType values of C_LootHistory.GetPlayerInfo, and
+-- the second argument of RollOnLoot.
+LOOT_ROLL_TYPE_PASS = 0;
+LOOT_ROLL_TYPE_NEED = 1;
+LOOT_ROLL_TYPE_GREED = 2;
+LOOT_ROLL_TYPE_DISENCHANT = 3;
+
 -- faction
 PLAYER_FACTION_GROUP = { [0] = "Horde", [1] = "Alliance", Horde = 0, Alliance = 1 };
 PLAYER_FACTION_COLORS = {

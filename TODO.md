@@ -650,11 +650,11 @@ ClassicAPI cannot port any of these, because 1.12 lacks the system.
 - [ ] `C_DeathRecap` (`GetRecapEvents`, `GetRecapLink`, `GetRecapMaxHealth`,
       `HasRecapEvents`) over 3.3.5's stored combat-log entries.
       `[C]` `combatlog/DeathRecap.cpp`. M.
-- [ ] `C_LootHistory` (`GetNumItems`, `GetItem`, `GetPlayerInfo`,
+- [x] `C_LootHistory` (`GetNumItems`, `GetItem`, `GetPlayerInfo`,
       `CanMasterLoot`, `GiveMasterLoot`, `Set/GetExpiration`) + the 4
-      `LOOT_HISTORY_*` events. 3.3.5 receives the roll packets. M. Also
-      `CanLootUnit`, `LOOT_READY`, `LOOT_ROLLS_COMPLETE`, `LOOT_ITEM_ROLL_WON`,
-      `LOOT_SLOT_CHANGED`.
+      `LOOT_HISTORY_*` events. `src/loot/History.cpp`.
+- [ ] `CanLootUnit`, `LOOT_READY`, `LOOT_ROLLS_COMPLETE`, `LOOT_ITEM_ROLL_WON`,
+      `LOOT_SLOT_CHANGED`. S–M.
 - [ ] `C_NewItems` + `BAG_NEW_ITEMS_UPDATED` (hook the item-push packet). M.
 - [ ] `GetAverageItemLevel` (+ `PLAYER_AVG_ITEM_LEVEL_READY`). M.
 - [ ] Bags: search (`SetItemSearch`, `IsContainerFiltered`, `isFiltered`,

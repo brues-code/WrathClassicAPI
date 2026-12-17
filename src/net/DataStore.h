@@ -52,6 +52,13 @@ inline uint32_t ReadU32(void *msg) {
     return v;
 }
 
+// A plain 64-bit value (a GUID), low dword first as CDataStore::Get(uint64)
+// reads it.
+inline uint64_t ReadU64(void *msg) {
+    const uint64_t lo = ReadU32(msg);
+    return lo | static_cast<uint64_t>(ReadU32(msg)) << 32;
+}
+
 inline uint64_t ReadPackedGuid(void *msg) {
     using Get_t = void *(__cdecl *)(void *msg, uint64_t *out);
     uint64_t guid = 0;

@@ -4917,4 +4917,43 @@ enum Offsets {
     CAMERA_STATE_DISTANCE_COLLISION = 0x10000,
     CAMERA_STATE_HEIGHT_COLLISION = 0x20000,
     OFF_OBJECT_FIELD_SCALE_X = 0x10, // in the object fields at OFF_OBJECT_DESCRIPTORS
+
+    // ---- Loot rolls (src/loot/History.cpp) --------------------------------
+    //
+    // The group-loot packet handlers, each `int __cdecl(CDataStore *msg)`
+    // (msg at [ebp+8], plain RET), dispatched from FUN_006D84F0:
+    //   LootRollRolled    SMSG_LOOT_ROLL:        lootGuid u64, slot u32,
+    //       roller u64, itemId u32, randomSuffix u32, randomPropertyId u32,
+    //       rollNumber u8, rollType u8, autoPass u8
+    //   LootRollWon       SMSG_LOOT_ROLL_WON:    lootGuid u64, slot u32,
+    //       itemId u32, randomSuffix u32, randomPropertyId u32, winner u64,
+    //       rollNumber u8, rollType u8
+    //   LootRollAllPassed SMSG_LOOT_ALL_PASSED:  lootGuid u64, slot u32, ...
+    // LootRollCalculateReasons — `void __cdecl(PendingLootRoll *roll, const
+    // ItemStats_C *stats)`: the start of a roll once its item is cached. Its
+    // only callers are LootRollStart (0x006FB2C0, item already cached) and
+    // that handler's item-cache callback StartCallback (0x006FB1F0); both then
+    // signal START_LOOT_ROLL.
+    FUN_LOOT_ROLL_ROLLED = 0x006FAE40,
+    FUN_LOOT_ROLL_WON = 0x006FBB10,
+    FUN_LOOT_ROLL_ALL_PASSED = 0x006FB600,
+    FUN_LOOT_ROLL_CALCULATE_REASONS = 0x006FA7A0,
+    // PendingLootRoll: m_id (the rollID START_LOOT_ROLL carries), the loot
+    // object, the slot, the item and its random property / suffix.
+    OFF_LOOTROLL_ID = 0x08,
+    OFF_LOOTROLL_LOOT_GUID = 0x10,
+    OFF_LOOTROLL_SLOT = 0x18,
+    OFF_LOOTROLL_ITEM_ID = 0x1C,
+    OFF_LOOTROLL_RANDOM_PROPERTY_ID = 0x20,
+    OFF_LOOTROLL_RANDOM_SUFFIX = 0x24,
+    // CGRaidInfo::m_members: CGRaidMember *[40], the first VAR_RAID_NUM_MEMBERS
+    // filled in roster order, the member's GUID at +0 (IsGuidInMyRaid
+    // 0x005726F0).
+    VAR_RAID_MEMBERS = 0x00BEB568,
+    RAID_MEMBER_SLOTS = 40,
+    // CGTooltip::GetItemHyperlinkString(itemId, quality, enchant,
+    // randomPropertyId, seed) — `const char *__cdecl`, into a static buffer.
+    // The loot-roll chat lines build their links with it, passing
+    // (itemId, quality, 0, randomPropertyId, randomSuffix).
+    FUN_ITEM_HYPERLINK_FROM_ID = 0x0061E360,
 };

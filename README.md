@@ -51,6 +51,7 @@ Per-function reference with shape, semantics, and edge cases is in
 | Group     | `IsInGroup`, `IsInRaid` |
 | Item      | `C_Item.DoesItemExist`, `C_Item.DoesItemExistByID`, `C_Item.GetCurrentItemLevel`, `C_Item.GetDetailedItemLevelInfo`, `C_Item.GetItemIcon`, `C_Item.GetItemIconByID`, `C_Item.GetItemGUID`, `C_Item.GetItemID`, `C_Item.GetItemInfo`, `C_Item.GetItemInfoInstant`, `C_Item.GetItemInventoryType`, `C_Item.GetItemInventoryTypeByID`, `C_Item.GetItemLink`, `C_Item.GetItemLocation`, `C_Item.GetItemMaxStackSize`, `C_Item.GetItemMaxStackSizeByID`, `C_Item.GetItemName`, `C_Item.GetItemNameByID`, `C_Item.GetItemQuality`, `C_Item.GetItemQualityByID`, `C_Item.GetItemSpell`, `C_Item.IsBound`, `C_Item.IsItemDataCached`, `C_Item.IsItemDataCachedByID`, `C_Item.IsLocked`, `C_Item.RequestLoadItemData`, `C_Item.RequestLoadItemDataByID`, `GetInventoryItemRepairCost` |
 | Login     | `C_Login.Login`, `C_Login.CachedLogin`, `C_Login.GetCachedCredentials`, `C_Login.GetLastLoginTime`, `C_Login.DeleteCachedCredentials` |
+| Loot History | `C_LootHistory.GetNumItems`, `C_LootHistory.GetItem`, `C_LootHistory.GetPlayerInfo`, `C_LootHistory.SetExpiration`, `C_LootHistory.GetExpiration`, `C_LootHistory.CanMasterLoot`, `C_LootHistory.GiveMasterLoot`, `LOOT_ROLL_TYPE_*` |
 | Loss of Control | `C_LossOfControl.GetActiveLossOfControlData`, `C_LossOfControl.GetActiveLossOfControlDataByUnit`, `C_LossOfControl.GetActiveLossOfControlDataCount`, `C_LossOfControl.GetActiveLossOfControlDataCountByUnit`, `C_LossOfControl.GetActiveLossOfControlDuration`, `Constants.LossOfControlConsts`, the `LOSS_OF_CONTROL_DISPLAY_*` strings, `C_Spell.GetSpellLossOfControlCooldownInfo`, `C_Spell.GetSpellLossOfControlCooldownDuration`, `C_Spell.GetSpellLossOfControlCooldown`, `C_ActionBar.GetActionLossOfControlCooldownInfo`, `C_ActionBar.GetActionLossOfControlCooldownDuration`, `C_ActionBar.GetActionLossOfControlCooldown`, `GetSpellLossOfControlCooldown`, `GetActionLossOfControlCooldown` |
 | Macro     | `GetMacroIcons`, `GetMacroItemIcons`, `GetLooseMacroIcons`, `GetLooseMacroItemIcons` |
 | Mixins    | `Mixin`, `CreateFromMixins`, `CreateAndInitFromMixin` |
@@ -109,6 +110,10 @@ Per-function reference with shape, semantics, and edge cases is in
 | `PLAYER_SOFT_TARGET_INTERACTION` | *(none)* | When `C_PlayerInteractionManager.InteractUnit` uses a `soft…` or `any…` token, for example from the Interact Key |
 | `LOSS_OF_CONTROL_ADDED` | `unitTarget, effectIndex` | When a loss-of-control effect on you starts, or its timer is extended. `effectIndex` is the effect's index for `C_LossOfControl.GetActiveLossOfControlData` |
 | `LOSS_OF_CONTROL_UPDATE` | `unitTarget` | Once in each frame in which a loss-of-control effect on you started, changed or ended |
+| `LOOT_HISTORY_FULL_UPDATE` | *(none)* | When an item is added to the loot history, or old items are removed. Every index can be different |
+| `LOOT_HISTORY_ROLL_CHANGED` | `historyIndex, playerIndex` | When a player in the loot history selects need, greed, disenchant or pass, or rolls the dice |
+| `LOOT_HISTORY_ROLL_COMPLETE` | *(none)* | When an item in the loot history has a winner, or all players passed |
+| `LOOT_HISTORY_AUTO_SHOW` | `rollID, isMasterLoot` | When a roll starts on an item that binds when picked up |
 | `VOICE_CHAT_TTS_VOICES_UPDATE` | *(none)* | When the installed text-to-speech voices change |
 | `VOICE_CHAT_TTS_SPEAK_TEXT_UPDATE` | `status, utteranceID` | At once after `C_VoiceChat.SpeakText`, with `status` `Enum.VoiceTtsStatusCode.InputTextEnqueued` |
 | `VOICE_CHAT_TTS_PLAYBACK_STARTED` / `VOICE_CHAT_TTS_PLAYBACK_FINISHED` | `utteranceID` | When the speech starts to play, and when it has played to its end |

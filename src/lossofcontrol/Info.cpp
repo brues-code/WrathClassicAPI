@@ -166,8 +166,7 @@ using PacketHandler_t = int(__cdecl *)(void *param, int msgId, uint32_t time, vo
 PacketHandler_t g_cooldownOriginal = nullptr;
 
 void ReadCooldown(void *msg) {
-    const uint64_t lo = Net::DataStore::ReadU32(msg);
-    const uint64_t guid = lo | static_cast<uint64_t>(Net::DataStore::ReadU32(msg)) << 32;
+    const uint64_t guid = Net::DataStore::ReadU64(msg);
     Net::DataStore::ReadU8(msg); // flags
     if (guid == 0 || guid != Unit::LocalPlayerGuid().value())
         return;
