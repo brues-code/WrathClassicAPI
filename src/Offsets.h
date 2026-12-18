@@ -4956,4 +4956,22 @@ enum Offsets {
     // The loot-roll chat lines build their links with it, passing
     // (itemId, quality, 0, randomPropertyId, randomSuffix).
     FUN_ITEM_HYPERLINK_FROM_ID = 0x0061E360,
+
+    // ---- Threat (src/unit/Threat.cpp) -------------------------------------
+    //
+    // CGUnit_C::m_highestThreatGuid (u64, 0 = none) and m_threats, the mob's
+    // TSHashTable<UnitThreat, CHashKeyGUID> filled from SMSG_THREAT_UPDATE /
+    // SMSG_HIGHEST_THREAT_UPDATE: its full list's link offset and the head
+    // (terminator m_next; low bit set = end). Next entry = *(entry +
+    // linkoffset + 4). As CalculateThreat (0x007374C0) and UpdateThreatStatus
+    // (0x00737620) read them.
+    OFF_UNIT_HIGHEST_THREAT_GUID = 0xFD8,
+    OFF_UNIT_THREAT_LINK_OFFSET = 0xFE4,
+    OFF_UNIT_THREAT_HEAD = 0xFEC,
+    // UnitThreat: the unit's GUID (the hash key), its status (0 none, 1 low,
+    // 2 high, 3 tanking insecurely, 4 tanking securely; UnitThreatSituation
+    // answers it minus one) and its raw threat (i32).
+    OFF_UNITTHREAT_GUID = 0x20,
+    OFF_UNITTHREAT_STATUS = 0x28,
+    OFF_UNITTHREAT_THREAT = 0x2C,
 };

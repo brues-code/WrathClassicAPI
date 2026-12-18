@@ -320,6 +320,8 @@ Conventions:
   - [`UnitShouldDisplaySpellTargetName(unit)` / `PlayerIsSpellTarget(unit)`](#unitshoulddisplayspelltargetnameunit--playerisspelltargetunit)
   - [`UnitGUID("player")`](#unitguidplayer)
   - [`GetPlayerInfoByGUID(guid)`](#getplayerinfobyguidguid)
+  - [`UnitThreatPercentageOfLead(unit, mobGUID)`](#unitthreatpercentageofleadunit-mobguid)
+  - [`UnitThreatLeadSituation(unit, mobGUID)`](#unitthreatleadsituationunit-mobguid)
 - [Unit Auras](#unit-auras)
   - [Filters](#filters)
   - [`C_UnitAuras.GetAuraDataByIndex(unit, index[, filter])`](#c_unitaurasgetauradatabyindexunit-index-filter)
@@ -6092,6 +6094,50 @@ if not name then
     C_Timer.After(0.5, function() print(GetPlayerInfoByGUID(guid)) end)
 end
 ```
+
+### `UnitThreatPercentageOfLead(unit, mobGUID)`
+
+Returns `unit`'s threat on a mob as a percentage of the highest threat that
+any other unit has on that mob. Above `100` means `unit` is ahead of everyone
+else, by that margin. Below `100` shows how close `unit` is to catching the
+leader.
+
+```lua
+local pct = UnitThreatPercentageOfLead("player", "target")
+if pct and pct > 90 then
+    print("Close to pulling aggro: " .. math.floor(pct) .. "%")
+end
+```
+
+`mobGUID` is a unit token for the mob, such as `"target"` or a `nameplateN`
+token. The result is `0` when `unit` has no threat on the mob, when no other
+unit has any, and when the mob is not fighting. Returns `nil` when `mobGUID`
+names no unit. Both arguments must be strings, or it raises
+`Usage: local result = UnitThreatPercentageOfLead(unit, mobGUID)`.
+
+### `UnitThreatLeadSituation(unit, mobGUID)`
+
+Returns how secure `unit`'s lead on a mob is, on the same `0`–`3` scale as
+`UnitThreatSituation`. When `unit` has the most threat on the mob, the
+result is the situation of the closest other unit:
+
+| Value | Meaning |
+|---|---|
+| `0` | Nobody else is near `unit`'s threat |
+| `1` | Another unit has more threat than `unit` and is about to pull the mob |
+| `3` | `unit` does not have the most threat on the mob |
+
+```lua
+local lead = UnitThreatLeadSituation("player", "target")
+if lead == 1 then
+    print("Someone is about to pull your target")
+end
+```
+
+`mobGUID` is a unit token for the mob, such as `"target"`. Returns `nil`
+when `mobGUID` names no unit, or when the mob has no threat list (it is not
+fighting). Both arguments must be strings, or it raises
+`Usage: local result = UnitThreatLeadSituation(unit, mobGUID)`.
 
 ---
 

@@ -221,8 +221,8 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       `UnitInOtherParty`, `UnitShouldDisplayName`. S each.
 - [ ] Vehicle-frame helpers: `UnitHasVehiclePlayerFrameUI`, `UnitVehicleSkinType`
       and three more. `[W]` S.
-- [ ] Threat lead: `UnitThreatPercentageOfLead`, `UnitThreatLeadSituation`
-      (3.3.5 holds the full threat list). `[W]` S–M.
+- [x] Threat lead: `UnitThreatPercentageOfLead`, `UnitThreatLeadSituation`
+      (3.3.5 holds the full threat list). `[W]` S–M. `src/unit/Threat.cpp`.
 - [ ] `C_PlayerInfo.GUIDIsPlayer`, `GetDisplayID`, `GetNativeDisplayID`,
       `IsDisplayRaceNative`; the PlayerLocation accessors (`GetName`, `GetClass`,
       `GetRace`, `GetSex`, `IsConnected`; they need `PlayerLocation.lua`, §4.1).
