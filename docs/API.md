@@ -24,6 +24,7 @@ Conventions:
 - [Action Bar](#action-bar)
   - [`C_ActionBar` action reads](#c_actionbar-action-reads)
   - [`C_ActionBar` pages and bonus bars](#c_actionbar-pages-and-bonus-bars)
+  - [`C_ActionBar` spell and pet action search](#c_actionbar-spell-and-pet-action-search)
 - [AddOns](#addons)
   - [`C_AddOns.GetAddOnLocalTable(name)`](#c_addonsgetaddonlocaltablename)
   - [`C_AddOns.IsAddOnLoaded(name)`](#c_addonsisaddonloadedname)
@@ -435,6 +436,37 @@ The loss-of-control cooldown of an action is in
 | `C_ActionBar.GetBonusBarOffset()` | `0` with no bonus bar, `1` to `4` for a stance or form bar, `5` for the vehicle or possess bar |
 | `C_ActionBar.HasBonusActionBar()` | `true` when `GetBonusBarOffset()` is not `0` |
 | `C_ActionBar.IsPossessBarVisible()` | `true` while you possess a unit, other than by entering a vehicle |
+
+### `C_ActionBar` spell and pet action search
+
+`spellID` is a spell ID, name or link. A missing argument, or one of
+another type, raises the usage error. A slot holds a spell when it is the
+spell itself, or a macro that casts the spell. An item that casts the
+spell does not count.
+
+| Function | Returns |
+|---|---|
+| `C_ActionBar.FindSpellActionButtons(spellID)` | a table of the action slots that hold the spell; nothing when no slot does |
+| `C_ActionBar.HasSpellActionButtons(spellID)` | `true` when an action slot holds the spell |
+| `C_ActionBar.IsOnBarOrSpecialBar(spellID)` | `true` when an action slot holds the spell, or the spell is on the stance or form bar |
+| `C_ActionBar.GetPetActionPetBarIndices(petActionID)` | a table of the pet bar slots, `1` to `10`, that hold the pet action; nothing when none does or you have no pet. `petActionID` is the pet action's ID: for a pet spell, `0x01000000 + spellID`. Its autocast state does not count |
+| `C_ActionBar.HasPetActionPetBarIndices(petActionID)` | `true` when a pet bar slot holds the pet action |
+| `C_ActionBar.FindPetActionButtons(petActionID)`, `C_ActionBar.HasPetActionButtons(petActionID)` | nothing, and `false`: pet actions are found only on the pet bar |
+| `C_ActionBar.IsAutoCastPetAction(slotID)`, `C_ActionBar.IsEnabledAutoCastPetAction(slotID)` | always `false`. Use `GetActionAutocast` for a pet spell on an action slot |
+| `C_ActionBar.ToggleAutoCastPetAction(slotID)` | nothing; it changes nothing |
+| `C_ActionBar.IsEquippedGearOutfitAction(slotID)` | always `false`: no action is a gear outfit |
+
+`petActionID` must be a number from `0` to `4294967295`, and `slotID` an
+action slot number, else the call raises the usage error.
+
+```lua
+local slots = C_ActionBar.FindSpellActionButtons(133) -- Fireball
+if slots then
+    for _, slot in ipairs(slots) do
+        print("Fireball is on action slot", slot)
+    end
+end
+```
 
 ---
 

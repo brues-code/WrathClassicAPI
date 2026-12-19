@@ -92,6 +92,11 @@ bool FiniteNumber(void *L, int arg, const char *usage, double &out, bool optiona
 bool Int32(void *L, int arg, const char *usage, int32_t &out, bool optional = false,
            Error *error = nullptr);
 
+// A uint32 argument (FUN_140A6E2D0): a number from 0 to 4294967295, truncated.
+// Otherwise "outside of expected range 0 to 4294967295 - <usage>".
+bool UInt32(void *L, int arg, const char *usage, uint32_t &out, bool optional = false,
+            Error *error = nullptr);
+
 // A UnitToken argument (FUN_140B296B0): a string is resolved to its GUID
 // (Unit::GuidForToken; an unknown token is 0, not an error), a number is a
 // token that names no unit (0), and any other type is the usage error. `guid`

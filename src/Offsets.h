@@ -5031,6 +5031,19 @@ enum Offsets {
     // (GetItem), else Spell_C_GetSpellCooldown for its spell; ms on the
     // GetTime() clock. It writes enable only when it finds an item or a spell.
     FUN_ACTIONBAR_GET_COOLDOWN = 0x005A8E40,
+    // GetPetAction — `uint32 *__cdecl(uint index)`: the pet bar's PetAction
+    // word at a 0-based index under NUM_PET_ACTION_SLOTS (CGPetInfo::m_actions,
+    // 0x00C23508), null while you have no pet.
+    FUN_PET_ACTION_AT = 0x005A79A0,
+    NUM_PET_ACTION_SLOTS = 10,
+    // A PetAction word's ID and kind, without the autocast bits.
+    PET_ACTION_MASK_ACTION = 0x3FFFFFFF,
+    // s_shapeshiftSpells: the stance and form bar, a TSGrowableArray of
+    // {int spellID; uint8 usable, noMana; pad} that GetNumShapeshiftForms
+    // (0x0053C0B0) counts and GetShapeshiftFormInfo (0x0053DE90) reads.
+    VAR_SHAPESHIFT_SPELL_COUNT = 0x00BE8E28,
+    VAR_SHAPESHIFT_SPELL_DATA = 0x00BE8E2C,
+    SHAPESHIFT_SPELL_STRIDE = 8,
 
     // ---- Spell cooldowns (src/spell/Cooldown.cpp) --------------------------
     //

@@ -173,6 +173,18 @@ bool Int32(void *L, int arg, const char *usage, int32_t &out, bool optional, Err
     return true;
 }
 
+bool UInt32(void *L, int arg, const char *usage, uint32_t &out, bool optional, Error *error) {
+    const Slot at{arg, nullptr};
+    const int present = Present(L, at, usage, optional, error);
+    if (present <= 0)
+        return present == 0;
+    const double v = IsNumber(L, arg) ? ToNumber(L, arg) : NAN;
+    if (!(v >= 0.0 && v <= 4294967295.0))
+        return Record(L, at, "outside of expected range 0 to 4294967295", usage, error);
+    out = static_cast<uint32_t>(v);
+    return true;
+}
+
 bool UnitToken(void *L, int arg, const char *usage, uint64_t &guid, bool optional, Error *error) {
     const Slot at{arg, nullptr};
     guid = 0;

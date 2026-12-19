@@ -640,9 +640,9 @@ ClassicAPI cannot port any of these, because 1.12 lacks the system.
 
 - [ ] Action bars: `C_ActionBar.EnableActionRangeCheck` +
       `ACTION_RANGE_CHECK_UPDATE` (M), `ACTION_USABLE_CHANGED` (S–M),
-      `FindSpellActionButtons`/`HasSpellActionButtons`/`IsOnBarOrSpecialBar` (S),
-      `GetSpell` (S–M), the `ActionButtonUseKeyDown` cvar (S–M).
-      `[C]` `action/*`.
+      the `ActionButtonUseKeyDown` cvar (S–M). `[C]` `action/*`. The spell
+      and pet action search and `GetSpell` are done (`src/action/Find.cpp`,
+      `src/action/BarReads.cpp`).
 - [ ] `C_DeathRecap` (`GetRecapEvents`, `GetRecapLink`, `GetRecapMaxHealth`,
       `HasRecapEvents`) over 3.3.5's stored combat-log entries.
       `[C]` `combatlog/DeathRecap.cpp`. M.
