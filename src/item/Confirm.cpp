@@ -48,10 +48,9 @@
 #include "Game.h"
 #include "Guid.h"
 #include "Offsets.h"
-#include "item/ID.h"
 #include "item/Location.h"
+#include "item/Purchase.h"
 #include "lua/Arg.h"
-#include "unit/Player.h"
 
 #include <cstdint>
 
@@ -64,8 +63,6 @@ using CastItemSpell_t = void(__cdecl *)(uint64_t item, int confirmed);
 using HandleSpriteClick_t = bool(__cdecl *)(void *object, void *cast);
 using CastSpell_t = int(__cdecl *)(int spellID, void *item, uint64_t target, bool confirmed);
 using StrCmpI_t = int(__stdcall *)(const char *a, const char *b, uint32_t maxChars);
-using HasEnchantments_t = bool(__thiscall *)(const void *item);
-using PlayedTime_t = int(__thiscall *)(void *player);
 
 uint64_t LastItemSpellTarget() { return *reinterpret_cast<const uint64_t *>(Offsets::VAR_LAST_ITEM_SPELL_TARGET); }
 
@@ -133,17 +130,7 @@ int __cdecl Script_EndBoundTradeable(void *L) {
 int __cdecl Script_CanBeRefunded(void *L) {
     const uint8_t *item =
         Item::Location::RequireItem(L, 1, "Usage: local canBeRefunded = C_Item.CanBeRefunded(itemLocation)");
-    void *player = Unit::LocalPlayer();
-    const uint8_t *data = *reinterpret_cast<const uint8_t *const *>(item + Offsets::OFF_ITEM_PURCHASE_DATA);
-    bool refundable = false;
-    if (player != nullptr && data != nullptr &&
-        Item::ID::GuidOf(item) != *reinterpret_cast<const uint64_t *>(Offsets::VAR_LOOT_OBJECT_GUID) &&
-        !reinterpret_cast<HasEnchantments_t>(Offsets::FUN_ITEM_HAS_ENCHANTMENTS)(item)) {
-        const int bought = *reinterpret_cast<const int32_t *>(data + Offsets::OFF_ITEM_PURCHASE_PLAYED_TIME);
-        const int played = reinterpret_cast<PlayedTime_t>(Offsets::FUN_PLAYER_GET_PLAYED_TIME)(player);
-        refundable = bought - played + Offsets::ITEM_REFUND_PERIOD_SECONDS > 0;
-    }
-    Game::Lua::PushBool(L, refundable);
+    Game::Lua::PushBool(L, Item::Purchase::Refundable(item) != nullptr);
     return 1;
 }
 

@@ -15,6 +15,7 @@
 
 #include "Offsets.h"
 #include "cache/Cache.h"
+#include "item/Dbc.h"
 #include "item/ID.h"
 #include "object/Object.h"
 
@@ -24,7 +25,6 @@ namespace Item::Instance {
 
 namespace {
 
-using StringLookup_t = const char *(__cdecl *)(int id);
 using IconName_t = const char *(__thiscall *)(const uint8_t *item);
 using BuildName_t = const char *(__cdecl *)(char *out, int outSize, uint32_t itemID, int suffixID);
 using IsSoulbound_t = bool(__thiscall *)(const uint8_t *item);
@@ -39,10 +39,7 @@ const char *EmptyIfNull(const char *s) { return s != nullptr ? s : ""; }
 } // namespace
 
 void IconPath(const uint8_t *item, char *out, size_t size) {
-    const char *dir = EmptyIfNull(
-        reinterpret_cast<StringLookup_t>(Offsets::FUN_STRING_LOOKUP)(Offsets::STRING_LOOKUP_ICONS));
-    const char *icon = EmptyIfNull(reinterpret_cast<IconName_t>(Offsets::FUN_ITEM_ICON_NAME)(item));
-    std::snprintf(out, size, "%s%s%s", dir, *dir != '\0' ? "\\" : "", icon);
+    Item::Dbc::IconTexture(reinterpret_cast<IconName_t>(Offsets::FUN_ITEM_ICON_NAME)(item), out, size);
 }
 
 void Name(const uint8_t *item, const uint8_t *record, char *out, size_t size) {

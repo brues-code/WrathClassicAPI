@@ -70,6 +70,9 @@ Conventions:
   - [`C_Container.GetContainerNumFreeSlots` / `GetContainerFreeSlots`](#c_containergetcontainernumfreeslotsbagid--getcontainerfreeslotsbagid)
   - [`C_Container.ContainerIDToInventoryID(bagID)`](#c_containercontaineridtoinventoryidbagid)
   - [`C_Container.GetBagName(bagID)`](#c_containergetbagnamebagid)
+  - [`C_Container.GetContainerItemPurchaseInfo(bagID, slot, isEquipped)`](#c_containergetcontaineritempurchaseinfobagid-slot-isequipped)
+  - [`C_Container.GetContainerItemPurchaseItem` / `GetContainerItemPurchaseCurrency`](#c_containergetcontaineritempurchaseitembagid-slot-index-isequipped--getcontaineritempurchasecurrencybagid-slot-index-isequipped)
+  - [`C_Container.ContainerRefundItemPurchase(bagID, slot [, isEquipped])`](#c_containercontainerrefunditempurchasebagid-slot--isequipped)
 - [Cooldown](#cooldown)
   - [`Cooldown` frame methods](#cooldown-frame-methods)
   - [Countdown numbers](#countdown-numbers)
@@ -1205,6 +1208,59 @@ print(GetInventoryItemLink("player", slot))  -- your first bag
 Returns the name of a container: "Backpack" for the backpack, and the bag
 item's name for an equipped bag or bank bag. Returns `nil` for the bank, the
 keyring, an empty bag slot, and a bag that isn't cached yet.
+
+### `C_Container.GetContainerItemPurchaseInfo(bagID, slot, isEquipped)`
+
+Returns what you paid for an item you can still sell back for a full refund:
+
+| Field | Meaning |
+|---|---|
+| `money` | The copper it cost |
+| `itemCount` | How many kinds of item it cost (see `GetContainerItemPurchaseItem`) |
+| `refundSeconds` | Seconds of played time left to sell it back |
+| `currencyCount` | How many currencies it cost: honor points, arena points, or both (see `GetContainerItemPurchaseCurrency`) |
+| `hasEnchants` | Always `false`: an enchanted item can't be refunded |
+
+Returns nothing for an item that can't be refunded: one bought without a
+refund, one you enchanted, or one whose two-hour refund window has passed.
+With `isEquipped` set to `true`, `slot` is an equipment slot (1–19) and `bagID`
+is not used. `isEquipped` is required.
+
+### `C_Container.GetContainerItemPurchaseItem(bagID, slot, index, isEquipped)` / `GetContainerItemPurchaseCurrency(bagID, slot, index, isEquipped)`
+
+The parts of a refundable item's price, by `index` from 1:
+
+- `GetContainerItemPurchaseItem` returns the `index`th item it cost, as
+  `{ iconFileID, itemCount, hyperlink }`. `hyperlink` is `""` while that item
+  isn't cached; the call requests it.
+- `GetContainerItemPurchaseCurrency` returns the `index`th currency it cost, as
+  `{ iconFileID, currencyCount, name }`: honor points first, then arena points.
+
+Both return nothing for an `index` past the last cost and for an item that
+can't be refunded.
+
+```lua
+local function DescribeRefund(bag, slot)
+    local info = C_Container.GetContainerItemPurchaseInfo(bag, slot, false)
+    if not info then return end
+    print(GetCoinTextureString(info.money))
+    for i = 1, info.itemCount do
+        local cost = C_Container.GetContainerItemPurchaseItem(bag, slot, i, false)
+        print(cost.itemCount, cost.hyperlink)
+    end
+    for i = 1, info.currencyCount do
+        local cost = C_Container.GetContainerItemPurchaseCurrency(bag, slot, i, false)
+        print(cost.currencyCount, cost.name)
+    end
+end
+```
+
+### `C_Container.ContainerRefundItemPurchase(bagID, slot [, isEquipped])`
+
+Sells a refundable item back to the merchant whose window is open, for a full
+refund. With `isEquipped` set to `true`, `slot` is an equipment slot (1–19).
+With no merchant open, or an item that was bought without a refund, it shows an
+error message instead.
 
 ---
 

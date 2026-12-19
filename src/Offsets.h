@@ -929,6 +929,22 @@ enum Offsets {
     // ("Human", "NightElf", "Scourge", …), distinct from the localized Name.
     // `Script_UnitRace` returns it as its second value: `*(char**)(record+0x2C)`.
     OFF_CHRRACES_CLIENT_FILE_STRING = 0x2C,
+    // Script_UnitFactionGroup's (0x0060D0A0) "player" path: the race's
+    // faction template (ChrRaces +0x08), the template's faction-group mask
+    // (FactionTemplate.dbc +0x0C), then the first FactionGroup.dbc row (a
+    // plain array: count, records of 0x10) whose mask bit is set and whose
+    // name is not empty. Its internal name is "Alliance" or "Horde".
+    OFF_CHRRACES_FACTION_TEMPLATE = 0x08,
+    VAR_FACTIONTEMPLATE_DBC_MAX_INDEX = 0x00AD3890,
+    VAR_FACTIONTEMPLATE_DBC_MIN_INDEX = 0x00AD3894,
+    VAR_FACTIONTEMPLATE_DBC_INDEX_TABLE = 0x00AD38A4,
+    OFF_FACTIONTEMPLATE_FACTION_GROUP = 0x0C,
+    VAR_FACTIONGROUP_DBC_COUNT = 0x00AD3844,
+    VAR_FACTIONGROUP_DBC_RECORDS = 0x00AD3858,
+    FACTIONGROUP_RECORD_SIZE = 0x10,
+    OFF_FACTIONGROUP_MASK_ID = 0x04,
+    OFF_FACTIONGROUP_INTERNAL_NAME = 0x08,
+    OFF_FACTIONGROUP_NAME = 0x0C,
 
     // Per-player inventory manager. Offset INTO the CGPlayer
     // returned by ResolveUnitToken("player"), pointing to the
@@ -1257,6 +1273,22 @@ enum Offsets {
     FUN_ITEM_HAS_ENCHANTMENTS = 0x00708AC0,
     FUN_PLAYER_GET_PLAYED_TIME = 0x006CF440,
     VAR_LOOT_OBJECT_GUID = 0x00BFA8D8,
+    // The purchase data's costs, as Script_GetContainerItemPurchaseInfo and
+    // Script_GetContainerItemPurchaseItem (0x005D8F70) read them: money,
+    // honor points, arena points, then up to five item costs (itemIDs, then
+    // their counts).
+    OFF_ITEM_PURCHASE_MONEY = 0x00,
+    OFF_ITEM_PURCHASE_HONOR = 0x04,
+    OFF_ITEM_PURCHASE_ARENA = 0x08,
+    OFF_ITEM_PURCHASE_ITEM_ID = 0x0C,
+    OFF_ITEM_PURCHASE_ITEM_COUNT = 0x20,
+    ITEM_PURCHASE_ITEMS = 5,
+    // Script_ContainerRefundItemPurchase (0x005D91B0): CMSG_ITEM_REFUND (the
+    // item's GUID) while a merchant is open (CGMerchantInfo::m_merchant, the
+    // open merchant's GUID), else ERR_INTERNAL_BAG_ERROR.
+    CMSG_ITEM_REFUND = 0x4B4,
+    VAR_MERCHANT_GUID = 0x00BFA3E8,
+    ERR_INTERNAL_BAG_ERROR = 12,
     CURSOR_TYPE_ITEM = 1,
     CURSOR_TYPE_ACTIONBAR_ITEM = 7,
     BAG_SEARCH_BAGS = 0x6,            // the bag slots and the backpack

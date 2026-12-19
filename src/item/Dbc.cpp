@@ -14,6 +14,9 @@
 #include "item/Dbc.h"
 
 #include "Offsets.h"
+#include "object/Object.h"
+
+#include <cstdio>
 
 namespace Item::Dbc {
 
@@ -31,6 +34,25 @@ const uint8_t *GetRecord(uint32_t itemID) {
     if (index == nullptr)
         return nullptr;
     return index[id - minID];
+}
+
+void IconTexture(const char *icon, char *out, size_t size) {
+    using StringLookup_t = const char *(__cdecl *)(int id);
+    const char *dir = reinterpret_cast<StringLookup_t>(Offsets::FUN_STRING_LOOKUP)(Offsets::STRING_LOOKUP_ICONS);
+    if (dir == nullptr)
+        dir = "";
+    std::snprintf(out, size, "%s%s%s", dir, *dir != '\0' ? "\\" : "", icon != nullptr ? icon : "");
+}
+
+bool IconPath(uint32_t itemID, char *out, size_t size) {
+    using IconByDisplay_t = const char *(__cdecl *)(uint32_t displayInfoID);
+    const uint8_t *row = GetRecord(itemID);
+    if (row == nullptr)
+        return false;
+    IconTexture(reinterpret_cast<IconByDisplay_t>(Offsets::FUN_ICON_BASENAME_BY_DISPLAY_ID)(
+                    Object::Read<uint32_t>(row, Offsets::OFF_ITEMDBC_DISPLAY_INFO_ID)),
+                out, size);
+    return true;
 }
 
 } // namespace Item::Dbc
