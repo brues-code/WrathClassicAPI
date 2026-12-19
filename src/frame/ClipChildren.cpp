@@ -57,6 +57,7 @@
 #include "Offsets.h"
 #include "frame/Lifetime.h"
 #include "frame/Methods.h"
+#include "storm/List.h"
 #include "ui/FrameObject.h"
 #include "xml/FrameLoad.h"
 #include "xml/Node.h"
@@ -312,7 +313,7 @@ int __fastcall BuildBatches_h(void *node, void *edx) {
         return g_origBuild(node, edx);
     g_buildFrames.clear();
     const int32_t linkOffset = At<int32_t>(node, Offsets::OFF_STRATA_NODE_FRAMES_LINK);
-    for (uintptr_t f = At<uintptr_t>(node, Offsets::OFF_STRATA_NODE_FRAMES_HEAD); f != 0 && (f & 1) == 0;
+    for (uintptr_t f = At<uintptr_t>(node, Offsets::OFF_STRATA_NODE_FRAMES_HEAD); Storm::IsNode(f);
          f = At<uintptr_t>(reinterpret_cast<void *>(f + linkOffset), 4)) {
         void *frame = reinterpret_cast<void *>(f);
         if (!Scrolled(frame) && NearestRoot(frame) != nullptr)
@@ -372,7 +373,7 @@ void MarkSubtree(void *frame) {
     using Notify_t = void(__fastcall *)(void *frame, void *edx, uint32_t layer);
     for (uint32_t layer = 0; layer < Offsets::FRAME_DRAW_LAYER_COUNT; ++layer)
         reinterpret_cast<Notify_t>(Offsets::FUN_SIMPLEFRAME_NOTIFY_DRAW_LAYER_CHANGED)(frame, nullptr, layer);
-    for (uintptr_t n = At<uintptr_t>(frame, Offsets::OFF_FRAME_CHILDREN_HEAD); n != 0 && (n & 1) == 0;
+    for (uintptr_t n = At<uintptr_t>(frame, Offsets::OFF_FRAME_CHILDREN_HEAD); Storm::IsNode(n);
          n = At<uintptr_t>(reinterpret_cast<void *>(n), Offsets::OFF_FRAME_CHILD_NODE_NEXT))
         MarkSubtree(At<void *>(reinterpret_cast<void *>(n), Offsets::OFF_FRAME_CHILD_NODE_FRAME));
 }

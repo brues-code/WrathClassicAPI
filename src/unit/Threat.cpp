@@ -32,6 +32,7 @@
 #include "Guid.h"
 #include "Offsets.h"
 #include "lua/Arg.h"
+#include "storm/List.h"
 #include "unit/Resolve.h"
 
 #include <cstdint>
@@ -51,7 +52,7 @@ template <class T> T Field(uintptr_t base, int offset) {
 template <class Fn> void ForEachEntry(uintptr_t mob, Fn fn) {
     const int32_t linkOffset = Field<int32_t>(mob, Offsets::OFF_UNIT_THREAT_LINK_OFFSET);
     uintptr_t entry = Field<uintptr_t>(mob, Offsets::OFF_UNIT_THREAT_HEAD);
-    while (entry != 0 && (entry & 1) == 0) {
+    while (Storm::IsNode(entry)) {
         fn(entry);
         entry = Field<uintptr_t>(entry, linkOffset + 4);
     }

@@ -15,6 +15,7 @@
 
 #include "Offsets.h"
 #include "object/Object.h"
+#include "storm/List.h"
 
 #include <cstdint>
 #include <cstring>
@@ -31,7 +32,7 @@ void ForEachShown(F &&emit) {
         return;
     constexpr int kMaxPlates = 1024; // a broken link must not spin forever
     uintptr_t node = *reinterpret_cast<const uintptr_t *>(static_cast<uintptr_t>(Offsets::VAR_NAMEPLATE_LIST_HEAD));
-    for (int guard = 0; node != 0 && (node & 1) == 0 && guard < kMaxPlates; ++guard) {
+    for (int guard = 0; Storm::IsNode(node) && guard < kMaxPlates; ++guard) {
         const auto *plate = reinterpret_cast<const uint8_t *>(node);
         node = *reinterpret_cast<const uintptr_t *>(plate + Offsets::OFF_NAMEPLATE_LINK_NEXT);
         const uint64_t guid = *reinterpret_cast<const uint64_t *>(plate + Offsets::OFF_NAMEPLATE_GUID);

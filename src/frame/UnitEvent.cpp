@@ -48,6 +48,7 @@
 #include "Game.h"
 #include "Offsets.h"
 #include "frame/Methods.h"
+#include "storm/List.h"
 #include "ui/FrameObject.h"
 
 #include <cstdint>
@@ -98,7 +99,7 @@ const void *FindEvent(const char *name) {
 
 bool ListHas(const void *event, uintptr_t headOffset, const void *frame) {
     uintptr_t node = At<uintptr_t>(event, headOffset);
-    while (node != 0 && (node & 1) == 0) {
+    while (Storm::IsNode(node)) {
         if (At<const void *>(reinterpret_cast<const void *>(node), Offsets::OFF_EVENT_NODE_OBJECT) == frame)
             return true;
         node = At<uintptr_t>(reinterpret_cast<const void *>(node), Offsets::OFF_EVENT_NODE_NEXT);

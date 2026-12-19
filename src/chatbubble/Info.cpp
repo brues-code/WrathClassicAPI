@@ -42,6 +42,7 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "storm/List.h"
 #include "ui/FrameObject.h"
 
 #include <cstdint>
@@ -56,7 +57,7 @@ int __cdecl Script_GetAllChatBubbles(void *L) {
     uintptr_t node = *reinterpret_cast<const uintptr_t *>(
         static_cast<uintptr_t>(Offsets::VAR_CHAT_BUBBLE_LIST_HEAD));
     int index = 1;
-    while (node != 0 && (node & 1) == 0) {
+    while (Storm::IsNode(node)) {
         UI::FrameObject::Push(L, reinterpret_cast<void *>(node)); // [t, wrapper]
         void *text = *reinterpret_cast<void *const *>(
             node + Offsets::OFF_CHAT_BUBBLE_FONT_STRING);

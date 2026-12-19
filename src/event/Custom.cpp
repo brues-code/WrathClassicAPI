@@ -15,6 +15,7 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "storm/List.h"
 
 #include <cstdint>
 #include <cstring>
@@ -118,7 +119,7 @@ bool HasListeners(int eventID) {
     if (event == nullptr)
         return false;
     const uintptr_t head = *reinterpret_cast<const uintptr_t *>(event + Offsets::OFF_EVENT_LISTENERS_HEAD);
-    return head != 0 && (head & 1) == 0;
+    return Storm::IsNode(head);
 }
 
 void FireStack(int eventID, void *L, int nargs) {

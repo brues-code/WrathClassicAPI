@@ -45,6 +45,7 @@
 #include "cvar/CVar.h"
 #include "nameplate/Plates.h"
 #include "object/Object.h"
+#include "storm/List.h"
 #include "tick/FrameTick.h"
 #include "unit/Player.h"
 
@@ -135,7 +136,7 @@ void Collect(bool stackEnemy, bool stackFriendly, float overlapH, float overlapV
     void *player = Unit::LocalPlayer();
     constexpr int kMaxPlates = 1024; // a broken link must not spin forever
     uintptr_t node = *reinterpret_cast<const uintptr_t *>(static_cast<uintptr_t>(Offsets::VAR_NAMEPLATE_LIST_HEAD));
-    for (int guard = 0; node != 0 && (node & 1) == 0 && guard < kMaxPlates; ++guard) {
+    for (int guard = 0; Storm::IsNode(node) && guard < kMaxPlates; ++guard) {
         auto *frame = reinterpret_cast<uint8_t *>(node);
         node = At<uintptr_t>(frame, Offsets::OFF_NAMEPLATE_LINK_NEXT);
         const uint64_t guid = At<uint64_t>(frame, Offsets::OFF_NAMEPLATE_GUID);
