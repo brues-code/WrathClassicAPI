@@ -25,6 +25,7 @@ Conventions:
   - [`C_ActionBar` action reads](#c_actionbar-action-reads)
   - [`C_ActionBar` pages and bonus bars](#c_actionbar-pages-and-bonus-bars)
   - [Special bar events](#special-bar-events)
+  - [Range and usable events](#range-and-usable-events)
   - [Action bar globals](#action-bar-globals)
   - [`C_ActionBar` spell and pet action search](#c_actionbar-spell-and-pet-action-search)
 - [AddOns](#addons)
@@ -461,6 +462,31 @@ holds slots `(p - 1) * 12 + 1` to `p * 12`.
 | `UPDATE_OVERRIDE_ACTIONBAR`, `UPDATE_EXTRA_ACTIONBAR` | *(none)* | Once at the end of a frame in which the spell set that replaces your bar changed |
 
 The events fire only while you are in the world.
+
+### Range and usable events
+
+`C_ActionBar.EnableActionRangeCheck(actionID, enable)` turns
+`ACTION_RANGE_CHECK_UPDATE` on (`enable` `true`) or off (`false`) for an
+action slot. Each call with `true` counts, so call it once for each button
+that shows the slot, and once with `false` as each button stops. After a
+call with `true` the event fires once for the slot, changed or not, so the
+button gets its first state. Both arguments are required; a slot outside
+`1` to `144` is ignored.
+
+| Event | Payload | Fires |
+|---|---|---|
+| `ACTION_RANGE_CHECK_UPDATE` | `slot, isInRange, checksRange` | When an enabled slot goes in or out of range of its target, or a range check stops or starts being possible. `isInRange` has no meaning when `checksRange` is `false`, for example with no target |
+| `ACTION_USABLE_CHANGED` | `changes` | When the game refreshes which actions you can use and one or more changed, just before `ACTIONBAR_UPDATE_USABLE`. `changes` is a list of tables `{ slot, usable, noMana }`, one for each changed slot. `usable` is `true` when you can use the action now; `noMana` is `true` when only your mana, rage, energy or runic power stops you |
+
+```lua
+local frame = CreateFrame("Frame")
+frame:RegisterEvent("ACTION_RANGE_CHECK_UPDATE")
+frame:SetScript("OnEvent", function(_, _, slot, isInRange, checksRange)
+    local color = (checksRange and not isInRange) and 0.5 or 1
+    buttons[slot].icon:SetVertexColor(1, color, color)
+end)
+C_ActionBar.EnableActionRangeCheck(1, true)
+```
 
 ### Action bar globals
 

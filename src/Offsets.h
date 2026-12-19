@@ -4970,6 +4970,14 @@ enum Offsets {
     VAR_ACTIONBAR_BONUS_BAR_OFFSET = 0x00C1E59C,
     NUM_ACTIONBAR_PAGES = 6,
     EVENT_ACTIONBAR_PAGE_CHANGED = 0xAF,
+    // The two refreshes of the usable caches that signal
+    // ACTIONBAR_UPDATE_USABLE, both `void __cdecl()` and the event's only
+    // fire sites: UpdateUsable recomputes every slot's pair (UpdateUsableAction
+    // 0x005A9E20), UpdateUsablePower only the no-mana flag of usable slots.
+    // Each stores the changed pairs, then fires the event once if any changed.
+    FUN_ACTIONBAR_UPDATE_USABLE = 0x005AA470,
+    FUN_ACTIONBAR_UPDATE_USABLE_POWER = 0x005A8D30,
+    EVENT_ACTIONBAR_UPDATE_USABLE = 0xB2,
     // CGActionBar functions, all `__cdecl(uint slot)` on a 0-based slot.
     // BOOLs set all of EAX (the Script_ callers test EAX). Every one but
     // HasAction bounds the slot itself.
