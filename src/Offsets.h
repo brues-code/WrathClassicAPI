@@ -4860,6 +4860,16 @@ enum Offsets {
     ACTIONBAR_TEMP_PAGE_PET = 0x1,
     ACTIONBAR_TEMP_PAGE_SHAPESHIFT = 0x2,
     ACTIONBAR_TEMP_PAGE_OVERRIDE_SPELLS = 0x4,
+    // The updates that set those flags, all `void __cdecl()`, and
+    // CGPetInfo::SetPossessedSpell — `void __cdecl(int spellID)`, which stores
+    // VAR_PET_POSSESS_SPELL and fires UPDATE_BONUS_ACTIONBAR when it changes.
+    // UpdateOverrideSpellBar reads the player's override set ID, a signed
+    // int16 in the player data (`[player + OFF_CGPLAYER_INFO]`) at
+    // OFF_PLAYER_DATA_OVERRIDE_SPELLS_ID (PLAYER_FIELD_BYTES2's low half).
+    FUN_PETINFO_UPDATE_PET_TEMP_BAR = 0x005D4AD0,
+    FUN_ACTIONBAR_UPDATE_OVERRIDE_SPELL_BAR = 0x005ABB40,
+    FUN_PETINFO_SET_POSSESSED_SPELL = 0x005D30E0,
+    OFF_PLAYER_DATA_OVERRIDE_SPELLS_ID = 0x10E4,
 
     // CGPlayer_C::GetLanguageSkill — `int __thiscall(player, uint language,
     // uint *skill)`: the active player's skill in a Languages.dbc language

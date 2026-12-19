@@ -35,9 +35,28 @@
 //                           0x005A8820, the same as FUN_140b1f740): you possess
 //                           a unit with a spell that does not control a
 //                           vehicle.
+//   Get*BarIndex()          a bar's 1-based page. 3.80.2 gives the vehicle,
+//                           temporary form, override and extra bars pages of
+//                           their own (16 to 19); here the first three share
+//                           the temporary page, 11. GetBonusBarIndex is the
+//                           bonus bar's page, 0 with none (FUN_140b1d280);
+//                           GetMultiCastBarIndex 12 in both.
+//   HasVehicleActionBar, HasTempShapeshiftActionBar, HasOverrideActionBar
+//                           bits 0..2 of 3.80.2's temporary bar word
+//                           (DAT_1468cfc48), which 3.3.5 keeps on the same
+//                           terms in CGActionBar's temporary page flags.
+//   HasExtraActionBar       bit 3: an override set flagged 0x8, which no 3.3.5
+//                           OverrideSpellData row is (its flags are 0, 1 or 5),
+//                           so false.
+//   GetOverrideBarSkin, ShouldOverrideBarShowHealthBar / ManaBar
+//                           the active override set's skin column and flag
+//                           bits 0x10 / 0x20 (FUN_140b1d660, FUN_140b1fc80,
+//                           FUN_140b1fd50). 3.3.5's OverrideSpellData has no
+//                           skin column and neither bit: nil, false, false.
 
 #include "Game.h"
 #include "Offsets.h"
+#include "action/Bar.h"
 #include "event/Custom.h"
 #include "lua/Arg.h"
 #include "spell/Lookup.h"
@@ -49,6 +68,15 @@ namespace Action::Page {
 namespace {
 
 uint32_t Read(uintptr_t address) { return *reinterpret_cast<const uint32_t *>(address); }
+
+// The 1-based pages of the special bars. The bonus bars are pages 7 to 11
+// (6 + the bonus bar offset); the vehicle, possess, form and override bars
+// all fill the temporary page, slots 121 to 132; the totem bar is slots 133
+// to 144. 3.80.2's own extra bar page (19) has no slots here.
+constexpr int kBonusBarBase = 6;
+constexpr int kTempPageIndex = 11;
+constexpr int kMultiCastBarIndex = 12;
+constexpr int kExtraBarIndex = 19;
 
 int __cdecl Script_GetActionBarPage(void *L) {
     Game::Lua::PushNumber(L, static_cast<double>(Read(Offsets::VAR_ACTIONBAR_CURRENT_PAGE) + 1));
@@ -72,12 +100,55 @@ int __cdecl Script_SetActionBarPage(void *L) {
 }
 
 int __cdecl Script_GetBonusBarOffset(void *L) {
-    Game::Lua::PushNumber(L, static_cast<double>(static_cast<int32_t>(Read(Offsets::VAR_ACTIONBAR_BONUS_BAR_OFFSET))));
+    Game::Lua::PushNumber(L, static_cast<double>(Bar::BonusBarOffset()));
     return 1;
 }
 
 int __cdecl Script_HasBonusActionBar(void *L) {
-    Game::Lua::PushBool(L, Read(Offsets::VAR_ACTIONBAR_BONUS_BAR_OFFSET) != 0);
+    Game::Lua::PushBool(L, Bar::BonusBarOffset() != 0);
+    return 1;
+}
+
+int PushIndex(void *L, int index) {
+    Game::Lua::PushNumber(L, static_cast<double>(index));
+    return 1;
+}
+
+int __cdecl Script_GetBonusBarIndex(void *L) {
+    const int offset = Bar::BonusBarOffset();
+    return PushIndex(L, offset != 0 ? kBonusBarBase + offset : 0);
+}
+
+int __cdecl Script_GetMultiCastBarIndex(void *L) { return PushIndex(L, kMultiCastBarIndex); }
+int __cdecl Script_GetVehicleBarIndex(void *L) { return PushIndex(L, kTempPageIndex); }
+int __cdecl Script_GetTempShapeshiftBarIndex(void *L) { return PushIndex(L, kTempPageIndex); }
+int __cdecl Script_GetOverrideBarIndex(void *L) { return PushIndex(L, kTempPageIndex); }
+int __cdecl Script_GetExtraBarIndex(void *L) { return PushIndex(L, kExtraBarIndex); }
+
+int PushTempPage(void *L, uint32_t page) {
+    Game::Lua::PushBool(L, Bar::TempPageShown(page));
+    return 1;
+}
+
+int __cdecl Script_HasVehicleActionBar(void *L) { return PushTempPage(L, Offsets::ACTIONBAR_TEMP_PAGE_PET); }
+int __cdecl Script_HasTempShapeshiftActionBar(void *L) {
+    return PushTempPage(L, Offsets::ACTIONBAR_TEMP_PAGE_SHAPESHIFT);
+}
+int __cdecl Script_HasOverrideActionBar(void *L) {
+    return PushTempPage(L, Offsets::ACTIONBAR_TEMP_PAGE_OVERRIDE_SPELLS);
+}
+
+int PushFalse(void *L) {
+    Game::Lua::PushBool(L, false);
+    return 1;
+}
+
+int __cdecl Script_HasExtraActionBar(void *L) { return PushFalse(L); }
+int __cdecl Script_ShouldOverrideBarShowHealthBar(void *L) { return PushFalse(L); }
+int __cdecl Script_ShouldOverrideBarShowManaBar(void *L) { return PushFalse(L); }
+
+int __cdecl Script_GetOverrideBarSkin(void *L) {
+    Game::Lua::PushNil(L);
     return 1;
 }
 
@@ -101,6 +172,20 @@ void RegisterLuaFunctions() {
     Game::Lua::RegisterTableFunction("C_ActionBar", "GetBonusBarOffset", &Script_GetBonusBarOffset);
     Game::Lua::RegisterTableFunction("C_ActionBar", "HasBonusActionBar", &Script_HasBonusActionBar);
     Game::Lua::RegisterTableFunction("C_ActionBar", "IsPossessBarVisible", &Script_IsPossessBarVisible);
+    Game::Lua::RegisterTableFunction("C_ActionBar", "GetBonusBarIndex", &Script_GetBonusBarIndex);
+    Game::Lua::RegisterTableFunction("C_ActionBar", "GetMultiCastBarIndex", &Script_GetMultiCastBarIndex);
+    Game::Lua::RegisterTableFunction("C_ActionBar", "GetVehicleBarIndex", &Script_GetVehicleBarIndex);
+    Game::Lua::RegisterTableFunction("C_ActionBar", "GetTempShapeshiftBarIndex", &Script_GetTempShapeshiftBarIndex);
+    Game::Lua::RegisterTableFunction("C_ActionBar", "GetOverrideBarIndex", &Script_GetOverrideBarIndex);
+    Game::Lua::RegisterTableFunction("C_ActionBar", "GetExtraBarIndex", &Script_GetExtraBarIndex);
+    Game::Lua::RegisterTableFunction("C_ActionBar", "HasVehicleActionBar", &Script_HasVehicleActionBar);
+    Game::Lua::RegisterTableFunction("C_ActionBar", "HasTempShapeshiftActionBar", &Script_HasTempShapeshiftActionBar);
+    Game::Lua::RegisterTableFunction("C_ActionBar", "HasOverrideActionBar", &Script_HasOverrideActionBar);
+    Game::Lua::RegisterTableFunction("C_ActionBar", "HasExtraActionBar", &Script_HasExtraActionBar);
+    Game::Lua::RegisterTableFunction("C_ActionBar", "GetOverrideBarSkin", &Script_GetOverrideBarSkin);
+    Game::Lua::RegisterTableFunction("C_ActionBar", "ShouldOverrideBarShowHealthBar",
+                                     &Script_ShouldOverrideBarShowHealthBar);
+    Game::Lua::RegisterTableFunction("C_ActionBar", "ShouldOverrideBarShowManaBar", &Script_ShouldOverrideBarShowManaBar);
 }
 
 const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};

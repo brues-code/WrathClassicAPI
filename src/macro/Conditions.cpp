@@ -41,6 +41,7 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "action/Bar.h"
 #include "patch/Patch.h"
 #include "spell/Arg.h"
 #include "spell/IsPlayerSpell.h"
@@ -115,20 +116,16 @@ int __cdecl EvaluateCanExitVehicle(const uint64_t *, const Args *) {
 
 int __cdecl EvaluatePetBattle(const uint64_t *, const Args *) { return 0; }
 
-bool TempPageShown(uint32_t page) {
-    return (*reinterpret_cast<const uint32_t *>(static_cast<uintptr_t>(Offsets::VAR_ACTIONBAR_TEMP_PAGES)) & page) != 0;
-}
-
 int __cdecl EvaluatePossessBar(const uint64_t *, const Args *) {
-    return TempPageShown(Offsets::ACTIONBAR_TEMP_PAGE_PET);
+    return Action::Bar::TempPageShown(Offsets::ACTIONBAR_TEMP_PAGE_PET);
 }
 
 int __cdecl EvaluateShapeshift(const uint64_t *, const Args *) {
-    return TempPageShown(Offsets::ACTIONBAR_TEMP_PAGE_SHAPESHIFT);
+    return Action::Bar::TempPageShown(Offsets::ACTIONBAR_TEMP_PAGE_SHAPESHIFT);
 }
 
 int __cdecl EvaluateOverrideBar(const uint64_t *, const Args *) {
-    return TempPageShown(Offsets::ACTIONBAR_TEMP_PAGE_OVERRIDE_SPELLS);
+    return Action::Bar::TempPageShown(Offsets::ACTIONBAR_TEMP_PAGE_OVERRIDE_SPELLS);
 }
 
 int __cdecl EvaluateExtraBar(const uint64_t *, const Args *) { return 0; }

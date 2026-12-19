@@ -24,6 +24,8 @@ Conventions:
 - [Action Bar](#action-bar)
   - [`C_ActionBar` action reads](#c_actionbar-action-reads)
   - [`C_ActionBar` pages and bonus bars](#c_actionbar-pages-and-bonus-bars)
+  - [Special bar events](#special-bar-events)
+  - [Action bar globals](#action-bar-globals)
   - [`C_ActionBar` spell and pet action search](#c_actionbar-spell-and-pet-action-search)
 - [AddOns](#addons)
   - [`C_AddOns.GetAddOnLocalTable(name)`](#c_addonsgetaddonlocaltablename)
@@ -436,6 +438,40 @@ The loss-of-control cooldown of an action is in
 | `C_ActionBar.GetBonusBarOffset()` | `0` with no bonus bar, `1` to `4` for a stance or form bar, `5` for the vehicle or possess bar |
 | `C_ActionBar.HasBonusActionBar()` | `true` when `GetBonusBarOffset()` is not `0` |
 | `C_ActionBar.IsPossessBarVisible()` | `true` while you possess a unit, other than by entering a vehicle |
+| `C_ActionBar.GetBonusBarIndex()` | the page of the bonus bar, `7` to `11`; `0` with no bonus bar |
+| `C_ActionBar.GetVehicleBarIndex()`, `C_ActionBar.GetTempShapeshiftBarIndex()`, `C_ActionBar.GetOverrideBarIndex()` | `11`: the vehicle, possess, form and override bars all use slots `121` to `132` |
+| `C_ActionBar.GetMultiCastBarIndex()` | `12`: the totem bar, slots `133` to `144` |
+| `C_ActionBar.GetExtraBarIndex()` | `19`. No action slots belong to it, and there is never an extra bar |
+| `C_ActionBar.HasVehicleActionBar()` | `true` while a vehicle or a possessed unit gives you its abilities |
+| `C_ActionBar.HasTempShapeshiftActionBar()` | `true` while your form gives you a bar of its own abilities |
+| `C_ActionBar.HasOverrideActionBar()` | `true` while a spell set replaces your bar |
+| `C_ActionBar.HasExtraActionBar()` | always `false` |
+| `C_ActionBar.GetOverrideBarSkin()` | always `nil` |
+| `C_ActionBar.ShouldOverrideBarShowHealthBar()`, `C_ActionBar.ShouldOverrideBarShowManaBar()` | always `false` |
+
+To show the bar that is active, read the slots of its page: page `p`
+holds slots `(p - 1) * 12 + 1` to `p * 12`.
+
+### Special bar events
+
+| Event | Payload | Fires |
+|---|---|---|
+| `UPDATE_POSSESS_BAR` | *(none)* | When you start or stop possessing a unit |
+| `UPDATE_VEHICLE_ACTIONBAR` | *(none)* | Each time the vehicle and possess bar is updated, for example when you enter or leave a vehicle or change seats |
+| `UPDATE_OVERRIDE_ACTIONBAR`, `UPDATE_EXTRA_ACTIONBAR` | *(none)* | Once at the end of a frame in which the spell set that replaces your bar changed |
+
+The events fire only while you are in the world.
+
+### Action bar globals
+
+These globals call the `C_ActionBar` function of the same name and
+return its result: `IsItemAction`, `GetBonusBarIndex`, `GetExtraBarIndex`,
+`GetMultiCastBarIndex`, `GetOverrideBarIndex`, `GetOverrideBarSkin`,
+`GetTempShapeshiftBarIndex`, `GetVehicleBarIndex`, `HasBonusActionBar`,
+`HasExtraActionBar`, `HasOverrideActionBar`, `HasTempShapeshiftActionBar`
+and `HasVehicleActionBar`. `GetActionCharges(actionID)` returns the fields
+of `C_ActionBar.GetActionCharges` in order: `currentCharges, maxCharges,
+cooldownStartTime, cooldownDuration, chargeModRate`.
 
 ### `C_ActionBar` spell and pet action search
 

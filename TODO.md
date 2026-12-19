@@ -557,14 +557,11 @@ ClassicAPI cannot port any of these, because 1.12 lacks the system.
       start/end times, invite GUIDs, `GetEventIndexInfo`,
       `EventRemoveInviteByGuid`). Club/community calls are stubs. Questie, ATT
       and ElvUI call it. M.
-- [ ] **8.6 Vehicle, possess and override bars**: the `Has*Bar`/`Get*BarIndex`
-      calls (they must return 3.3.5 page numbers: vehicle/possess on page 11,
-      multicast = 6 + `GetMultiCastBarOffset()`), the deprecated globals,
-      `CancelPetPossess`, `UPDATE_OVERRIDE_ACTIONBAR`, `UPDATE_VEHICLE_ACTIONBAR`,
-      `UPDATE_POSSESS_BAR` (S, mostly Lua). The macro conditionals are done
-      (macro/Conditions.cpp); `HasVehicleActionBar`,
-      `HasTempShapeshiftActionBar` and `HasOverrideActionBar` read the same
-      CGActionBar temporary-page flags.
+- [ ] **8.6 Vehicle, possess and override bars**: `CancelPetPossess`. The
+      `Has*ActionBar`/`Get*BarIndex` calls, their globals and the
+      `UPDATE_*` bar events are done (`src/action/Page.cpp`,
+      `src/action/BarEvents.cpp`, `FrameXML/Deprecated_ActionBar.lua`), and
+      so are the macro conditionals (`macro/Conditions.cpp`).
 - [ ] **8.7 Guild**: `C_GuildInfo` renames (S), GUID-keyed calls and the
       `GetGuildRosterInfo` guid (M; the roster packet has the GUIDs),
       `GetGuildTabardInfo` (S–M), `C_GuildBank` renames (S).
