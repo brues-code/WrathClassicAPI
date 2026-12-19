@@ -1508,6 +1508,48 @@ enum Offsets {
     FUN_TEXTURE_SET_TEXTURE = 0x00481520,
     FUN_SET_PORTRAIT_TO_TEXTURE = 0x00619330,
 
+    // --- C_Container's bag search (src/container/Search.cpp, text/Fold.cpp) ---
+    //
+    // CaseAccentInsensitiveParse — `void __cdecl(char *text, uint size, int
+    // locale)`: folds UTF-8 `text` in place, lowercased and accent-folded for
+    // the locale (VAR_LOCALE_INDEX), as the trade-skill name filter
+    // (0x005DC110) folds both sides before its plain substring test. It works
+    // in 0x200 UTF-16 units, through a buffer of FOLD_BUFFER_SIZE bytes.
+    FUN_CASE_ACCENT_INSENSITIVE_PARSE = 0x007E11D0,
+    FOLD_BUFFER_SIZE = 0x400,
+    // Script_GetItemStats (0x00608690): ItemStats — a float DPS, then
+    // ITEM_STAT_COUNT stat values, ITEM_STATS_SIZE bytes in all — filled from
+    // a link by `int __thiscall(stats, const char *link)` (0 for an item not
+    // cached), each nonzero value named by `char *__cdecl(int stat, char *buf,
+    // int size)` (ITEM_MOD_*_SHORT, RESISTANCE<n>_NAME, EMPTY_SOCKET_*),
+    // skipping the two stats it never reports.
+    FUN_ITEM_STATS_FROM_LINK = 0x006207A0,
+    FUN_ITEM_STAT_KEY = 0x0061BB20,
+    ITEM_STATS_SIZE = 0x12C,
+    ITEM_STAT_COUNT = 0x49,
+    ITEM_STAT_UNREPORTED_1 = 0x31,
+    ITEM_STAT_UNREPORTED_2 = 0x32,
+    // ItemBagFamily.dbc (WowClientDB 0x00AD3D70): name. An item's
+    // OFF_ITEMSTATS_BAG_FAMILY holds bit (id - 1) for each family it is in.
+    VAR_ITEMBAGFAMILY_DBC_MAX_INDEX = 0x00AD3D7C,
+    VAR_ITEMBAGFAMILY_DBC_MIN_INDEX = 0x00AD3D80,
+    VAR_ITEMBAGFAMILY_DBC_INDEX_TABLE = 0x00AD3D90,
+    OFF_ITEMBAGFAMILY_NAME = 0x04,
+    // CGEquipmentManager's sets (FUN_EQUIPMENT_SET_BY_ID walks them): a Storm
+    // list from VAR_EQUIPMENT_SET_LIST, each node's next link at +4 and its set
+    // at +8. A set's items are EQUIPMENT_SET_SLOTS GUIDs, 0 for an empty slot
+    // and 1 for an ignored one (Script_GetEquipmentSetLocations, 0x005AE860).
+    VAR_EQUIPMENT_SET_LIST = 0x00ACFC08,
+    OFF_EQUIPMENT_SET_NODE_NEXT = 0x04,
+    OFF_EQUIPMENT_SET_NODE_SET = 0x08,
+    OFF_EQUIPMENT_SET_ITEMS = 0x198,
+    EQUIPMENT_SET_SLOTS = 19,
+    // ItemSubClass flag 0x1, set on exactly the Axe, Mace, Polearm, Sword,
+    // Staff, Fist Weapon, Dagger and Spear rows; 3.80.2's bag search
+    // (FUN_141915910) does not match their names, nor a cloak's.
+    ITEMSUBCLASS_FLAG_NO_SEARCH_NAME = 0x1,
+    INVTYPE_CLOAK = 16,
+
     // CGContainer (bag) layout. First dword is the slot count —
     // verified at `Script_GetContainerNumSlots` (FUN_005D74A0): after
     // `(**(code **)(*piVar4 + 0x28))()` (= CGItem::GetContainer via

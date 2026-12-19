@@ -79,6 +79,8 @@ Conventions:
   - [`C_Container.SocketContainerItem(bagID, slot)`](#c_containersocketcontaineritembagid-slot)
   - [`C_Container.ShowContainerSellCursor(bagID, slot)`](#c_containershowcontainersellcursorbagid-slot)
   - [`C_Container.SetBagPortraitTexture(texture, bagID)`](#c_containersetbagportraittexturetexture-bagid)
+  - [`C_Container.SetItemSearch(searchString)`](#c_containersetitemsearchsearchstring)
+  - [`C_Container.IsContainerFiltered(bagID)`](#c_containeriscontainerfilteredbagid)
 - [Cooldown](#cooldown)
   - [`Cooldown` frame methods](#cooldown-frame-methods)
   - [Countdown numbers](#countdown-numbers)
@@ -117,6 +119,7 @@ Conventions:
   - [`QUEST_TURNED_IN` event](#quest_turned_in-event)
   - [`QUEST_REMOVED` event](#quest_removed-event)
   - [`BAG_UPDATE_DELAYED` event](#bag_update_delayed-event)
+  - [`INVENTORY_SEARCH_UPDATE` event](#inventory_search_update-event)
   - [`PLAYER_SWING` event](#player_swing-event)
   - [`PLAYER_SWING_RANGE_UPDATE` event](#player_swing_range_update-event)
   - [`SOUNDKIT_FINISHED` event](#soundkit_finished-event)
@@ -1111,7 +1114,7 @@ slot:
 | `isReadable` | The item has text to read |
 | `hasLoot` | The item can be opened to loot it |
 | `hyperlink` | The item's link, with its enchant, gems and suffix |
-| `isFiltered` | Always `false` |
+| `isFiltered` | The bag search (`SetItemSearch`) hides the item |
 | `hasNoValue` | The item has no sell price |
 | `itemID` | The item's ID |
 | `isBound` | The item is soulbound or bound to your account |
@@ -1351,6 +1354,49 @@ Any other `bagID` changes nothing.
 ```lua
 C_Container.SetBagPortraitTexture(MyBagFramePortrait, 1)
 ```
+
+### `C_Container.SetItemSearch(searchString)`
+
+Sets the bag search, one search for every bag and the bank. `""` clears it.
+When the search changes, `INVENTORY_SEARCH_UPDATE` fires. The search stays set
+through `/reload` and is cleared when you log out.
+
+An item matches when the search text is part of any of these:
+
+- the name of an equipment set that holds that very item;
+- the item's name, with its random suffix;
+- its subclass ("Bow", "Cloth"), except for cloaks and for axes, maces,
+  polearms, swords, staves, fist weapons, daggers and spears;
+- a stat that `GetItemStats` reports for it ("Stamina", "Red Socket");
+- a bag type it can go in ("Herbs", "Keys");
+- its equip slot ("Head", "Two-Hand").
+
+Case does not matter, and in French, German, Spanish and Russian clients
+neither do accents. An item that isn't cached yet always matches. The search
+does not run again when the item's data arrives: read the bags again on
+`BAG_UPDATE` and `INVENTORY_SEARCH_UPDATE`.
+
+`GetContainerItemInfo`'s `isFiltered` is `true` for an item the search hides.
+
+```lua
+local box = CreateFrame("EditBox", nil, MyBagFrame, "InputBoxTemplate")
+box:SetScript("OnTextChanged", function(self) C_Container.SetItemSearch(self:GetText()) end)
+
+local f = CreateFrame("Frame")
+f:RegisterEvent("INVENTORY_SEARCH_UPDATE")
+f:SetScript("OnEvent", function()
+    for slot = 1, C_Container.GetContainerNumSlots(0) do
+        local info = C_Container.GetContainerItemInfo(0, slot)
+        MyBagFrame.buttons[slot]:SetAlpha(info and info.isFiltered and 0.3 or 1)
+    end
+end)
+```
+
+### `C_Container.IsContainerFiltered(bagID)`
+
+Returns `true` when a bag search is set and no item in the container matches
+it. An empty bag, the bank while its window is closed, and a `bagID` that
+names no container all return `true`. Returns `false` while no search is set.
 
 ---
 
@@ -2115,6 +2161,14 @@ f:SetScript("OnEvent", function() RescanBags() end)   -- runs at most once per f
 
 During a loading screen the event holds; the first in-world frame fires it once
 for the settled inventory. Same coalescing behavior as modern WoW.
+
+### `INVENTORY_SEARCH_UPDATE` event
+
+Payload: *(none)*
+
+Fires when `C_Container.SetItemSearch` changes the bag search. Read
+`isFiltered` from `C_Container.GetContainerItemInfo` again to show the new
+result.
 
 ### `PLAYER_SWING` event
 

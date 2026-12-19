@@ -28,7 +28,7 @@
 //   quality      the item record's quality; nil while the record is uncached
 //                (the miss asks for it). 3.3.5's global reports -1 for every
 //                item whose inventory type is 0.
-//   isFiltered   false: no bag search filters anything yet
+//   isFiltered   the bag search hides it (Container::Search)
 //   hasNoValue   the record has no sell price; false while uncached
 //   itemID       the item's ID
 //   isBound      soulbound or bound to the account (Item::Instance::IsBound)
@@ -37,6 +37,7 @@
 #include "Game.h"
 #include "Offsets.h"
 #include "container/Bag.h"
+#include "container/Search.h"
 #include "item/Data.h"
 #include "item/ID.h"
 #include "item/Instance.h"
@@ -81,7 +82,7 @@ int __cdecl Script_GetContainerItemInfo(void *L) {
             0);
     const char *link = reinterpret_cast<InstanceHyperlink_t>(Offsets::FUN_ITEM_INSTANCE_HYPERLINK)(item);
     Game::Lua::SetFieldString(L, "hyperlink", link != nullptr ? link : "");
-    Game::Lua::SetFieldBool(L, "isFiltered", false);
+    Game::Lua::SetFieldBool(L, "isFiltered", Container::Search::IsItemFiltered(item));
     Game::Lua::SetFieldBool(L, "hasNoValue",
                             record != nullptr && Object::Read<uint32_t>(record, Offsets::OFF_ITEMSTATS_SELL_PRICE) == 0);
     Game::Lua::SetFieldNumber(L, "itemID", static_cast<double>(itemID));

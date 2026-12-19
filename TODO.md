@@ -135,8 +135,6 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       `Enum.AddOnEnableState`, `Enum.AddOnSecurityStatus`. Also the extra
       `GetAddOnMetadata` keys (`IconTexture`, `IconAtlas`,
       `AddonCompartmentFunc`, `Category`, `Group`). `[C]` `addons/*`. S–M.
-- [ ] ★ **`C_Container`**: the slot reads, refunds and item actions are done.
-      Left: `SetItemSearch`, `IsContainerFiltered`. `[C]` `container/*`. S.
 - [ ] ★ **`C_ChatInfo`**: `RegisterAddonMessagePrefix`,
       `IsAddonMessagePrefixRegistered`, `GetRegisteredAddonMessagePrefixes`,
       `SendAddonMessage`, `SendAddonMessageLogged`, `SendChatMessage`,
@@ -631,10 +629,9 @@ ClassicAPI cannot port any of these, because 1.12 lacks the system.
       `LOOT_SLOT_CHANGED`. S–M.
 - [ ] `C_NewItems` + `BAG_NEW_ITEMS_UPDATED` (hook the item-push packet). M.
 - [ ] `GetAverageItemLevel` (+ `PLAYER_AVG_ITEM_LEVEL_READY`). M.
-- [ ] Bags: search (`SetItemSearch`, `IsContainerFiltered`, `isFiltered`,
-      `INVENTORY_SEARCH_UPDATE`) M; slot flags (`Get/SetBagSlotFlag`,
-      `Enum.BagSlotFlags`, the 2 events) S–M; `SortBags`/`SortBankBags` (M–L, on
-      the existing SwapItems/MoveItem). `[C]` `container/*`.
+- [ ] Bags: slot flags (`Get/SetBagSlotFlag`, `Enum.BagSlotFlags`, the 2
+      events) S–M; `SortBags`/`SortBankBags` (M–L, on the existing
+      SwapItems/MoveItem). `[C]` `container/*`.
 - [ ] AH multi-stack posting as 3.80's
       `PostAuction(minBid, buyout, runTime, stackSize, numStacks)` +
       `AUCTION_MULTISELL_*`. `[C]` `auctionhouse/PostItem.cpp`. M.
