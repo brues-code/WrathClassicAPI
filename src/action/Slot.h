@@ -51,6 +51,10 @@ bool IsStackable(uint32_t slot);
 // unit, else the target). False when there is none to give.
 bool InRange(uint32_t slot, uint64_t target, bool *inRange);
 
+// The slot's cooldown as the engine reads it: its item's, else its spell's.
+// `enabled` is false when the slot has neither.
+void Cooldown(uint32_t slot, uint32_t *startMs, uint32_t *durationMs, bool *enabled);
+
 // The usable and lacking-resources pair the engine caches for the slot.
 bool CachedUsable(uint32_t slot);
 bool CachedNoMana(uint32_t slot);

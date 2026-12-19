@@ -41,6 +41,11 @@
 //   GetActionCharges        a SpellChargeInfo with no charges (3.80.2's
 //                           FUN_1417fb0b0 for no charge category).
 //   GetActionChargeDuration a zero duration object.
+//   GetActionCooldown       a SpellCooldownInfo (Spell::Cooldown): the item's
+//                           cooldown for a slot with an item, with no category
+//                           fields, else the cooldown of the spell it casts.
+//   GetActionCooldownDuration(actionID [, ignoreGCD])
+//                           that cooldown as a duration object.
 //   IsUsableAction          isUsable = usable and not lacking resources;
 //                           isLackingResources = the no-mana cache.
 //   IsActionInRange(actionID [, target])
@@ -71,6 +76,7 @@
 #include "duration/Object.h"
 #include "lua/Arg.h"
 #include "spell/Classify.h"
+#include "spell/Cooldown.h"
 #include "spell/Lookup.h"
 
 #include <cstdint>
@@ -227,6 +233,42 @@ int __cdecl Script_GetActionChargeDuration(void *L) {
     return 1;
 }
 
+// --- Cooldowns ------------------------------------------------------------------
+
+// FUN_1417fb4a0's choice, which is CGActionBar::GetCooldown's: the item's
+// cooldown for a slot with an item (no category), else its spell's.
+Spell::Cooldown::Info ActionCooldown(uint32_t slot) {
+    if (Slot::Item(slot) != 0) {
+        uint32_t start = 0, duration = 0;
+        bool enabled = false;
+        Slot::Cooldown(slot, &start, &duration, &enabled);
+        return Spell::Cooldown::FromTimes(start, duration, enabled);
+    }
+    bool pet = false;
+    const int spellID = Slot::Spell(slot, &pet);
+    return spellID != 0 ? Spell::Cooldown::ForSpell(spellID, pet) : Spell::Cooldown::Info{};
+}
+
+int __cdecl Script_GetActionCooldown(void *L) {
+    uint32_t slot = 0;
+    if (!SlotArg(L, "Usage: local cooldownInfo = C_ActionBar.GetActionCooldown(actionID)", slot))
+        return 0;
+    Spell::Cooldown::PushInfo(L, ActionCooldown(slot));
+    return 1;
+}
+
+int __cdecl Script_GetActionCooldownDuration(void *L) {
+    const char *usage = "Usage: local duration = C_ActionBar.GetActionCooldownDuration(actionID [, ignoreGCD])";
+    uint32_t slot = 0;
+    bool ignoreGCD = false;
+    Arg::Index(L, 1, usage, slot);
+    Arg::Bool(L, 2, usage, ignoreGCD, true);
+    if (!Slot::Valid(slot))
+        return 0;
+    Spell::Cooldown::PushDuration(L, ActionCooldown(slot), ignoreGCD);
+    return 1;
+}
+
 // --- State ----------------------------------------------------------------------
 
 int __cdecl Script_IsUsableAction(void *L) {
@@ -356,6 +398,8 @@ void RegisterLuaFunctions() {
         {"GetActionDisplayCount", &Script_GetActionDisplayCount},
         {"GetActionCharges", &Script_GetActionCharges},
         {"GetActionChargeDuration", &Script_GetActionChargeDuration},
+        {"GetActionCooldown", &Script_GetActionCooldown},
+        {"GetActionCooldownDuration", &Script_GetActionCooldownDuration},
         {"IsUsableAction", &Script_IsUsableAction},
         {"IsActionInRange", &Script_IsActionInRange},
         {"HasRangeRequirements", &Script_HasRangeRequirements},

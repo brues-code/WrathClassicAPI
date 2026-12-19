@@ -256,6 +256,7 @@ Conventions:
   - [`C_Spell.IsSelfBuff(spellID)`](#c_spellisselfbuffspellid)
   - [`CanDualWield()`](#candualwield)
   - [`GetSpellBaseCooldown(spell)`](#getspellbasecooldownspell)
+  - [`C_Spell.GetSpellCooldown` / `GetSpellCooldownDuration`](#c_spellgetspellcooldownspellidentifier--getspellcooldowndurationspellidentifier--ignoregcd)
   - [Ground spells at a unit or the cursor](#ground-spells-at-a-unit-or-the-cursor)
 - [Status Bar](#status-bar)
   - [`StatusBar` fill methods](#statusbar-fill-methods)
@@ -391,6 +392,8 @@ row says otherwise.
 | `C_ActionBar.GetActionDisplayCount(actionID [, maxDisplayCount, replacementString])` | the count text an action button shows (see below) |
 | `C_ActionBar.GetActionCharges(actionID)` | a `SpellChargeInfo` table. No action has charges: `currentCharges`, `maxCharges`, `cooldownStartTime` and `cooldownDuration` are `0`, `chargeModRate` is `1`, `isActive` is `false` |
 | `C_ActionBar.GetActionChargeDuration(actionID)` | a [duration object](#duration) of zero length |
+| `C_ActionBar.GetActionCooldown(actionID)` | a [`SpellCooldownInfo`](#c_spellgetspellcooldownspellidentifier--getspellcooldowndurationspellidentifier--ignoregcd) table: the cooldown of the slot's item, or else of the spell it casts. An item's cooldown has no `activeCategory`, `timeUntilEndOfStartRecovery` or `isOnGCD` |
+| `C_ActionBar.GetActionCooldownDuration(actionID [, ignoreGCD])` | the same cooldown as a duration object. It has zero length when the cooldown is not active, or when `ignoreGCD` is `true` and the cooldown is the global cooldown |
 | `C_ActionBar.IsUsableAction(actionID)` | `isUsable, isLackingResources`. `isUsable` is `true` when you can use the action now. `isLackingResources` is `true` when only your mana, rage, energy or runic power stops you |
 | `C_ActionBar.IsActionInRange(actionID [, target])` | `true` or `false` for whether `target` is in range of the action. Without `target`, the macro's unit or your target is used. `nil` when there is no answer, for example with no target or an action that has no range. `target` is a unit token; any type but a string or a number raises the usage error |
 | `C_ActionBar.HasRangeRequirements(actionID)` | `true` when the action's spell has a minimum or a maximum range |
@@ -4993,6 +4996,39 @@ exist.
 GetSpellBaseCooldown(1953)   -- 15000, 1500   (Blink)
 GetSpellBaseCooldown(871)    -- 300000, 0     (Shield Wall)
 GetSpellBaseCooldown(133)    -- 0, 1500       (Fireball)
+```
+
+### `C_Spell.GetSpellCooldown(spellIdentifier)` / `GetSpellCooldownDuration(spellIdentifier [, ignoreGCD])`
+
+`C_Spell.GetSpellCooldown` returns a `SpellCooldownInfo` table for the
+spell's current cooldown. `C_Spell.GetSpellCooldownDuration` returns the
+same cooldown as a [duration object](#duration). Both return nothing for
+a spell that does not exist. A spell in your pet's spellbook or on its bar
+gives the pet's cooldown.
+
+`SpellCooldownInfo`:
+
+| Field | Value |
+|---|---|
+| `startTime` | when the cooldown started, in `GetTime()` seconds; `0` when no cooldown runs |
+| `duration` | the cooldown's length in seconds; `0` when no cooldown runs |
+| `isEnabled` | `false` while the cooldown waits to start, for example while Stealth is on |
+| `isActive` | `true` when `isEnabled` is `true` and the cooldown has a start and a duration |
+| `modRate` | always `1` |
+| `activeCategory` | the cooldown category that set this cooldown: the spell's shared category, or `133` for the global cooldown. `nil` when the spell's own cooldown set it, and for an item |
+| `timeUntilEndOfStartRecovery` | the seconds left on the cooldown; `nil` when no cooldown runs, and for an item |
+| `isOnGCD` | `true` when the cooldown is the global cooldown: `activeCategory` is `133` and at most 1.5 seconds are left. `nil` when `activeCategory` is `nil` |
+
+The duration object has zero length when the cooldown is not active.
+When `ignoreGCD` is `true`, it also has zero length while `isOnGCD` is
+`true`, so a button shows only real cooldowns.
+
+```lua
+local info = C_Spell.GetSpellCooldown(1953) -- Blink
+if info.isActive and not info.isOnGCD then
+    print(("Blink is ready in %.1f s"):format(info.startTime + info.duration - GetTime()))
+end
+cooldownFrame:SetCooldownDuration(C_Spell.GetSpellCooldownDuration(1953, true))
 ```
 
 ### Ground spells at a unit or the cursor

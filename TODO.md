@@ -154,10 +154,9 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       `SendAddonMessage`, `SendAddonMessageLogged`, `SendChatMessage`,
       `PerformEmote`, `GetChannelShortcut`, `GetNumActiveChannels`,
       `GetChatTypeName` and the rest of 3.80's list. S.
-- [ ] **`C_ActionBar`**: `GetActionCooldown`, `GetActionCooldownDuration`
-      (a shared `SpellCooldownInfo` builder; `C_Spell.GetSpellCooldown` needs
-      it too). The per-slot reads, pages and bonus bar calls are done:
-      `src/action/BarReads.cpp`, `src/action/Page.cpp`. `[C]` `action/*`. S.
+- [x] **`C_ActionBar`**: the per-slot reads, cooldowns, pages and bonus bar
+      calls. `src/action/BarReads.cpp`, `src/action/Page.cpp`,
+      `src/spell/Cooldown.cpp`. `[C]` `action/*`. S.
 - [ ] ★ **`C_Item`**: `GetItemCount`, `GetItemFamily`, `GetItemUniqueness(ByID)`,
       `IsConsumableItem`, `IsEquippableItem`, `IsUsableItem`,
       `IsEquippedItemType`, `IsCurrentItem`, `IsDressableItem`, `IsHelpfulItem`,
@@ -166,7 +165,7 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       `GetItemClassInfo`/`GetItemSubClassInfo` (C_ and global; the DBCs are
       loaded), `GetItemInventorySlotInfo/Key`, `GetStackCount`, `GetItemSetInfo`,
       `GetItemIDForItemInfo`. `[C]` `item/*`. S each.
-- [ ] ★ **`C_Spell`**: `IsSpellUsable`, `GetSpellCooldown`, `IsCurrentSpell`,
+- [ ] ★ **`C_Spell`**: `IsSpellUsable`, `IsCurrentSpell`,
       `SpellHasRange`, `IsSpellInRange`, `IsSpellPassive`, `GetSchoolString`,
       `GetSpellCastCount`, `IsAutoAttackSpell`, `IsRangedAutoAttackSpell`,
       `TargetSpellIsEnchanting`, `GetSpellCharges` (nil; 3.3.5 has no charges),

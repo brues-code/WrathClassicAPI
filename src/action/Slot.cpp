@@ -101,6 +101,16 @@ bool InRange(uint32_t slot, uint64_t target, bool *inRange) {
     return true;
 }
 
+void Cooldown(uint32_t slot, uint32_t *startMs, uint32_t *durationMs, bool *enabled) {
+    using GetCooldown_t = void(__cdecl *)(uint32_t slot, uint32_t *start, uint32_t *duration, uint32_t *enable);
+    uint32_t start = 0, duration = 0, enable = 0;
+    if (Valid(slot))
+        reinterpret_cast<GetCooldown_t>(Offsets::FUN_ACTIONBAR_GET_COOLDOWN)(slot, &start, &duration, &enable);
+    *startMs = start;
+    *durationMs = duration;
+    *enabled = enable != 0;
+}
+
 bool CachedUsable(uint32_t slot) { return Valid(slot) && Array<int>(Offsets::VAR_ACTIONBAR_SLOT_USABLE)[slot] != 0; }
 
 bool CachedNoMana(uint32_t slot) { return Valid(slot) && Array<int>(Offsets::VAR_ACTIONBAR_SLOT_NO_MANA)[slot] != 0; }

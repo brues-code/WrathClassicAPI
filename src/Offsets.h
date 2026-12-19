@@ -5026,6 +5026,70 @@ enum Offsets {
     // trigger of a spell the item gives while equipped.
     ITEMSTATS_SPELL_SLOTS = 5,
     ITEM_SPELLTRIGGER_ON_EQUIP = 1,
+    // CGActionBar::GetCooldown — `void __cdecl(int slot, uint *start, uint
+    // *duration, uint *enable)`: an item's cooldown for a slot with an item
+    // (GetItem), else Spell_C_GetSpellCooldown for its spell; ms on the
+    // GetTime() clock. It writes enable only when it finds an item or a spell.
+    FUN_ACTIONBAR_GET_COOLDOWN = 0x005A8E40,
+
+    // ---- Spell cooldowns (src/spell/Cooldown.cpp) --------------------------
+    //
+    // SpellHistory s_spellHistory[2], the player's then the pet's,
+    // SPELL_HISTORY_STRIDE apart: a TSList of SPELLHISTORY nodes, head at +0x8,
+    // each node's next at +0x4. SpellHistory::GetSpellCooldown (0x00807980,
+    // FUN_SPELL_GET_COOLDOWN's body) walks it and keeps the leg that ends last
+    // (ties go to the later leg), node by node:
+    //   spell leg     spell and item match and (recovery time or on hold):
+    //                 ends at recovery time + (on hold ? now + 1 : recovery
+    //                 start); reports (on hold ? 1 : recovery time) from
+    //                 (on hold ? now : recovery start); enable = !on hold.
+    //   category leg  (node category is the spell's Category and not 0, or the
+    //                 node's SpellCategory has COOLDOWN_IS_GLOBAL) and a
+    //                 category time: ends at category time + (on hold ? now :
+    //                 category start); reports it from that start; enable as
+    //                 above.
+    //   GCD leg       node start-recovery category is the spell's and a
+    //                 start-recovery time: ends at that time + recovery start;
+    //                 reports it from recovery start.
+    //   rune leg      a spell with a RuneCostID: the rune cooldown of a spell
+    //                 sharing a rune type (CGRuneInfo).
+    // enable only goes from 1 to 0. It returns false (enable 1, nothing
+    // reported) for a spell whose first effect is ATTACK or TRADE_SKILL.
+    VAR_SPELL_HISTORY = 0x00D3F5AC,
+    SPELL_HISTORY_STRIDE = 0x18,
+    OFF_SPELL_HISTORY_HEAD = 0x08,
+    OFF_SPELL_HISTORY_NEXT = 0x04,
+    OFF_SPELL_HISTORY_SPELL = 0x08,
+    OFF_SPELL_HISTORY_ITEM = 0x0C,
+    OFF_SPELL_HISTORY_RECOVERY_START = 0x10,
+    OFF_SPELL_HISTORY_RECOVERY_TIME = 0x14,
+    OFF_SPELL_HISTORY_CATEGORY = 0x18,
+    OFF_SPELL_HISTORY_CATEGORY_START = 0x1C,
+    OFF_SPELL_HISTORY_CATEGORY_TIME = 0x20,
+    OFF_SPELL_HISTORY_ON_HOLD = 0x24, // uint8
+    OFF_SPELL_HISTORY_START_RECOVERY_CATEGORY = 0x28,
+    OFF_SPELL_HISTORY_START_RECOVERY_TIME = 0x2C,
+    // Spell.dbc record fields the walk reads (in the FUN_DBC_COPY_RECORD
+    // buffer; file fields 1, 205 and 226, checked against Spell.dbc: Blink
+    // 1953 is category 44 and start-recovery category 133, Death Coil 47541
+    // has rune cost 422), and the effects it refuses.
+    OFF_SPELL_CATEGORY = 0x004,
+    OFF_SPELL_START_RECOVERY_CATEGORY = 0x234,
+    OFF_SPELL_RUNE_COST_ID = 0x288,
+    SPELL_EFFECT_ATTACK = 78,
+    SPELL_EFFECT_TRADE_SKILL = 47,
+    // SpellCategory.dbc store, and its flags column (+0x4) bit that makes a
+    // category's cooldown count for every spell.
+    VAR_SPELLCATEGORY_DBC_MAX_INDEX = 0x00AD4778,
+    VAR_SPELLCATEGORY_DBC_MIN_INDEX = 0x00AD477C,
+    VAR_SPELLCATEGORY_DBC_INDEX_TABLE = 0x00AD478C,
+    OFF_SPELLCATEGORY_FLAGS = 0x4,
+    SPELL_CATEGORY_FLAG_COOLDOWN_IS_GLOBAL = 0x2,
+    // The start-recovery category of the global cooldown.
+    SPELL_CATEGORY_GLOBAL_COOLDOWN = 133,
+    // GetSpellSlot — `int __cdecl(int spellID, int petSpell)`: the spell's
+    // 0-based slot in the player's (or pet's) spellbook, -1 when not in it.
+    FUN_SPELLBOOK_GET_SPELL_SLOT = 0x0053B4E0,
 
     // ---- Camera field of view (src/camera/Fov.cpp) --------------------------
     //
