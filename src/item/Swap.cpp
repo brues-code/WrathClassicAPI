@@ -18,6 +18,7 @@
 
 #include "Guid.h"
 #include "Offsets.h"
+#include "cache/Cache.h"
 #include "item/ID.h"
 #include "item/Location.h"
 #include "unit/Resolve.h"
@@ -147,16 +148,9 @@ int StackCount(const uint8_t *item) {
         fields + Offsets::OFF_ITEM_FIELD_STACK_COUNT);
 }
 
-using GetItemRecord_t = const uint8_t *(__thiscall *)(void *cache, uint32_t itemID,
-                                                      const uint64_t *guid, void *callback,
-                                                      void *userData, int unused);
-
 // The item's max stack, from its cached item-stats record; 0 if not cached.
 int MaxStack(int itemID) {
-    auto fn = reinterpret_cast<GetItemRecord_t>(Offsets::FUN_DBCACHE_ITEMSTATS_GET_RECORD);
-    auto *cache = reinterpret_cast<void *>(Offsets::VAR_ITEMDB_CACHE);
-    const uint64_t zeroGuid = 0;
-    const uint8_t *record = fn(cache, static_cast<uint32_t>(itemID), &zeroGuid, nullptr, nullptr, 0);
+    const uint8_t *record = Cache::Record(Cache::KIND_ITEM, static_cast<uint32_t>(itemID));
     if (record == nullptr)
         return 0;
     return *reinterpret_cast<const int *>(record + Offsets::OFF_ITEMSTATS_STACK_COUNT);

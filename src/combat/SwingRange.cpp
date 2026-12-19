@@ -31,6 +31,7 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "cache/Cache.h"
 #include "event/Custom.h"
 #include "item/ID.h"
 #include "item/Location.h"
@@ -59,18 +60,6 @@ constexpr int kWandShootSpellID = 5019;
 constexpr int kThrowSpellID = 2764;
 constexpr int kSlotRanged = 18;
 
-using GetItemRecord_t = const uint8_t *(__thiscall *)(void *cache, uint32_t itemID,
-                                                      const uint64_t *guid, void *callback,
-                                                      void *userData, int unused);
-
-// Item-stats cache peek — no query fired on a miss (callback = nullptr).
-const uint8_t *PeekItemRecord(uint32_t itemID) {
-    auto fn = reinterpret_cast<GetItemRecord_t>(Offsets::FUN_DBCACHE_ITEMSTATS_GET_RECORD);
-    auto *cache = reinterpret_cast<void *>(Offsets::VAR_ITEMDB_CACHE);
-    const uint64_t zeroGuid = 0;
-    return fn(cache, itemID, &zeroGuid, nullptr, nullptr, 0);
-}
-
 int RangedProbeSpellID() {
     const auto active = *reinterpret_cast<const int32_t *>(
         static_cast<uintptr_t>(Offsets::VAR_AUTO_REPEATING_SPELL));
@@ -79,7 +68,8 @@ int RangedProbeSpellID() {
 
     const int itemID =
         Item::ID::FromCGItem(Item::Location::ResolveEquipmentSlot(kSlotRanged));
-    const uint8_t *stats = itemID > 0 ? PeekItemRecord(static_cast<uint32_t>(itemID)) : nullptr;
+    const uint8_t *stats =
+        itemID > 0 ? Cache::Record(Cache::KIND_ITEM, static_cast<uint32_t>(itemID)) : nullptr;
     if (stats != nullptr) {
         const uint32_t subclass =
             *reinterpret_cast<const uint32_t *>(stats + Offsets::OFF_ITEMSTATS_SUBCLASS);

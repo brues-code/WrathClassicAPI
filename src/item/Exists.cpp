@@ -13,6 +13,7 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "cache/Cache.h"
 #include "item/Arg.h"
 #include "item/Data.h"
 #include "item/Dbc.h"
@@ -23,17 +24,6 @@
 namespace Item::Exists {
 
 namespace {
-
-using GetItemRecord_t = const uint8_t *(__thiscall *)(void *cache, uint32_t itemID,
-                                                      const uint64_t *guid, void *callback,
-                                                      void *userData, int unused);
-
-const uint8_t *PeekItemRecord(uint32_t itemID) {
-    auto fn = reinterpret_cast<GetItemRecord_t>(Offsets::FUN_DBCACHE_ITEMSTATS_GET_RECORD);
-    auto *cache = reinterpret_cast<void *>(Offsets::VAR_ITEMDB_CACHE);
-    const uint64_t zeroGuid = 0;
-    return fn(cache, itemID, &zeroGuid, nullptr, nullptr, 0);
-}
 
 // `C_Item.DoesItemExist(emptiableItemLocation)` — true iff the location
 // resolves to a populated inventory slot on the active player. An empty slot
@@ -70,7 +60,7 @@ int __cdecl Script_C_Item_DoesItemExistByID(void *L) {
         Game::Lua::PushBool(L, true);
         return 1;
     }
-    if (PeekItemRecord(static_cast<uint32_t>(itemID)) == nullptr) {
+    if (Cache::Record(Cache::KIND_ITEM, static_cast<uint32_t>(itemID)) == nullptr) {
         Item::Data::WarmCache(static_cast<uint32_t>(itemID));
         Game::Lua::PushBool(L, false);
         return 1;

@@ -40,6 +40,7 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "cache/Cache.h"
 #include "item/Location.h"
 
 #include <cstdint>
@@ -51,15 +52,6 @@ namespace {
 // `__thiscall(CGItem)` — Ghidra inferred fastcall (same register
 // layout — ECX = this, no EDX). We mirror that here.
 using IsSoulbound_t = bool(__fastcall *)(const uint8_t *item, void *edx);
-
-// `DBCache_ItemStats_C::GetRecord` — same signature as in
-// `src/item/Data.cpp`; we pass a null callback to do a pure
-// lookup (no SMSG_ITEM_QUERY_SINGLE side effect — if the data
-// isn't cached we return "not bound" rather than triggering a
-// network request).
-using GetItemRecord_t = const uint8_t *(__thiscall *)(void *cache, uint32_t itemID,
-                                                      const uint64_t *guid, void *callback,
-                                                      void *userData, int unused);
 
 bool CallIsSoulbound(const uint8_t *item) {
     auto fn = reinterpret_cast<IsSoulbound_t>(
@@ -80,21 +72,14 @@ uint32_t ItemIDFromCGItem(const uint8_t *item) {
         instance + Offsets::OFF_INSTANCE_BLOCK_ITEM_ID);
 }
 
-// True if the item TYPE is heirloom (proto flags bit 27). Hits
-// the item-stats cache directly with no callback — if the record
-// isn't loaded yet, returns false. Heirloom protos are core game
+// True if the item TYPE is heirloom (proto flags bit 27). Only looks in
+// the item-stats cache — if the record isn't loaded yet, returns false
+// without a network request. Heirloom protos are core game
 // data that's loaded early, so this almost never matters in
 // practice; addons calling IsBound on uncached items can pair
 // with `C_Item.RequestLoadItemData` and retry.
 bool IsHeirloomByItemID(uint32_t itemID) {
-    if (itemID == 0)
-        return false;
-    auto fn = reinterpret_cast<GetItemRecord_t>(
-        static_cast<uintptr_t>(Offsets::FUN_DBCACHE_ITEMSTATS_GET_RECORD));
-    auto *cache = reinterpret_cast<void *>(
-        static_cast<uintptr_t>(Offsets::VAR_ITEMDB_CACHE));
-    const uint64_t zeroGuid = 0;
-    const uint8_t *record = fn(cache, itemID, &zeroGuid, nullptr, nullptr, 0);
+    const uint8_t *record = Cache::Record(Cache::KIND_ITEM, itemID);
     if (record == nullptr)
         return false;
     const uint32_t flags = *reinterpret_cast<const uint32_t *>(

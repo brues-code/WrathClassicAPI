@@ -32,6 +32,7 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "cache/Cache.h"
 #include "item/Arg.h"
 #include "item/Data.h"
 #include "item/Dbc.h"
@@ -45,23 +46,12 @@ namespace Item::Info {
 
 namespace {
 
-using GetItemRecord_t = const uint8_t *(__thiscall *)(void *cache, uint32_t itemID,
-                                                      const uint64_t *guid, void *callback,
-                                                      void *userData, int unused);
-
 using IconBasenameByDisplayID_t = const char *(__cdecl *)(uint32_t displayInfoID);
 using BuildNameFromID_t = const char *(__cdecl *)(char *out, int outSize,
                                                   uint32_t itemID, int suffixID);
 
 const char *EmptyIfNull(const char *s) {
     return (s != nullptr) ? s : "";
-}
-
-const uint8_t *FetchItemRecord(uint32_t itemID) {
-    auto fn = reinterpret_cast<GetItemRecord_t>(Offsets::FUN_DBCACHE_ITEMSTATS_GET_RECORD);
-    auto *cache = reinterpret_cast<void *>(Offsets::VAR_ITEMDB_CACHE);
-    const uint64_t zeroGuid = 0;
-    return fn(cache, itemID, &zeroGuid, nullptr, nullptr, 0);
 }
 
 // The four "instant" fields GetItemInfoInstant needs: class / subclass /
@@ -195,7 +185,7 @@ int __cdecl Script_C_Item_GetItemInfoInstant(void *L) {
         // Not in the client's Item.dbc (a server-custom item). Fall back to the
         // item-stats cache; a miss there kicks off the network query so a
         // follow-up call after GET_ITEM_INFO_RECEIVED succeeds.
-        const uint8_t *record = FetchItemRecord(static_cast<uint32_t>(itemID));
+        const uint8_t *record = Cache::Record(Cache::KIND_ITEM, static_cast<uint32_t>(itemID));
         if (record == nullptr) {
             Item::Data::WarmCache(static_cast<uint32_t>(itemID));
             return 0;
@@ -237,7 +227,7 @@ const uint8_t *FetchByLuaArg(void *L, const char *usage) {
     const int itemID = Item::Arg::Require(L, 1, usage).itemID;
     if (itemID <= 0)
         return nullptr;
-    const uint8_t *record = FetchItemRecord(static_cast<uint32_t>(itemID));
+    const uint8_t *record = Cache::Record(Cache::KIND_ITEM, static_cast<uint32_t>(itemID));
     if (record == nullptr) {
         Item::Data::WarmCache(static_cast<uint32_t>(itemID));
         return nullptr;
@@ -249,7 +239,7 @@ const uint8_t *FetchByLuaLocation(void *L, const char *usage) {
     const int itemID = Item::ID::FromCGItem(Item::Location::RequireItem(L, 1, usage));
     if (itemID <= 0)
         return nullptr;
-    return FetchItemRecord(static_cast<uint32_t>(itemID));
+    return Cache::Record(Cache::KIND_ITEM, static_cast<uint32_t>(itemID));
 }
 
 // A held item's ITEM_FIELD_* value (relative to the item's field block).
@@ -439,7 +429,7 @@ int __cdecl Script_C_Item_GetItemName(void *L) {
     const uint8_t *item = Item::Location::RequireItem(
         L, 1, "Usage: local itemName = C_Item.GetItemName(itemLocation)");
     const int itemID = Item::ID::FromCGItem(item);
-    const uint8_t *record = FetchItemRecord(static_cast<uint32_t>(itemID));
+    const uint8_t *record = Cache::Record(Cache::KIND_ITEM, static_cast<uint32_t>(itemID));
     if (record == nullptr)
         return 0;
     char name[128];
@@ -499,7 +489,7 @@ int __cdecl Script_C_Item_GetItemInfo(void *L) {
     const int itemID = arg.itemID;
     if (itemID <= 0)
         return 0;
-    const uint8_t *record = FetchItemRecord(static_cast<uint32_t>(itemID));
+    const uint8_t *record = Cache::Record(Cache::KIND_ITEM, static_cast<uint32_t>(itemID));
     if (record == nullptr) {
         Item::Data::WarmCache(static_cast<uint32_t>(itemID));
         return 0; // nil this call; GET_ITEM_INFO_RECEIVED fires when ready
