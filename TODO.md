@@ -37,9 +37,6 @@ in the embedded addon. `[N]` means native code. ★ marks high value. Sizes:
 - [ ] `SOUNDKIT` is never defined, so `AddOns/!!!WrathClassicAPI/Util/LinkUtil.lua:164`
       raises an error (only `GetURLIndexAndLoadURLWithSound` reaches it). This is
       fixed by the `SOUNDKIT` item in §4.1.
-- [ ] `C_Item.LockItem` is a no-op Lua stub (`Util/ItemUtil.lua:15`), so
-      `ItemMixin:LockItem` does nothing. Implement `C_Item.LockItem`,
-      `LockItemByGUID`, `UnlockItem` and `UnlockItemByGUID` natively (§1.4).
 - [ ] The README says the embedded addon has `ItemUtil`, but `Util/ItemUtil.lua`
       holds only the `Item`/`ItemMixin` object API. Either port the real
       `ItemUtil` table (§4.1) or fix the README.
@@ -157,12 +154,11 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
 - [x] **`C_ActionBar`**: the per-slot reads, cooldowns, pages and bonus bar
       calls. `src/action/BarReads.cpp`, `src/action/Page.cpp`,
       `src/spell/Cooldown.cpp`. `[C]` `action/*`. S.
-- [ ] ★ **`C_Item`**: the item data lookups and the player-state queries are
-      done (`src/item/Traits.cpp`, `Gem.cpp`, `Uniqueness.cpp`, `Class.cpp`,
-      `QualityColor.cpp`, `InventorySlot.cpp`, `Set.cpp`, `Count.cpp`,
-      `Equipped.cpp`, `Usable.cpp`, `FrameXML/Deprecated_Item.lua`). Left:
-      `PickupItem`, `EquipItemByName`, `UseItemByName`, `DropItemOnUnit`, the
-      lock calls; the confirmations (`ConfirmBindOnUse`, `BindEnchant`, `ReplaceEnchant`,
+- [ ] ★ **`C_Item`**: the item data lookups, the player-state queries and the
+      actions are done (`src/item/Traits.cpp`, `Gem.cpp`, `Uniqueness.cpp`,
+      `Class.cpp`, `QualityColor.cpp`, `InventorySlot.cpp`, `Set.cpp`,
+      `Count.cpp`, `Equipped.cpp`, `Usable.cpp`, `Use.cpp`, `Lock.cpp`,
+      `FrameXML/Deprecated_Item.lua`). Left: the confirmations (`ConfirmBindOnUse`, `BindEnchant`, `ReplaceEnchant`,
       `ReplaceTradeEnchant`, `EndRefund`, `EndBoundTradeable`, …).
       `[C]` `item/*`. S each.
 - [ ] ★ **`C_Spell`**: `IsSpellUsable`, `IsCurrentSpell`,

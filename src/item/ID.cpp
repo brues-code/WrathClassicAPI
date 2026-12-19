@@ -42,6 +42,15 @@ int StackCount(const uint8_t *item) {
     return *reinterpret_cast<const int *>(fields + Offsets::OFF_ITEM_FIELD_STACK_COUNT);
 }
 
+uint64_t GuidOf(const uint8_t *item) {
+    if (item == nullptr)
+        return 0;
+    auto *instance = *reinterpret_cast<const uint8_t *const *>(item + Offsets::OFF_ITEM_INSTANCE_BLOCK);
+    if (instance == nullptr)
+        return 0;
+    return *reinterpret_cast<const uint64_t *>(instance + Offsets::OFF_INSTANCE_BLOCK_GUID);
+}
+
 namespace {
 
 // `C_Item.GetItemID(itemLocation)` — itemID of the item at the given
@@ -66,16 +75,8 @@ using Guid2HexString_t = void (__cdecl *)(uint32_t lo, uint32_t hi, char *buf);
 // string-GUID branch so addons can capture a reference here and feed
 // it back to any `C_Item.*` accessor that takes an `itemLocation`.
 int __cdecl Script_C_Item_GetItemGUID(void *L) {
-    const uint8_t *item = Item::Location::RequireItem(
-        L, 1, "Usage: local itemGUID = C_Item.GetItemGUID(itemLocation)");
-    auto *instance = *reinterpret_cast<const uint8_t *const *>(
-        item + Offsets::OFF_ITEM_INSTANCE_BLOCK);
-    if (instance == nullptr) {
-        Game::Lua::PushNil(L);
-        return 1;
-    }
-    const uint64_t guid = *reinterpret_cast<const uint64_t *>(
-        instance + Offsets::OFF_INSTANCE_BLOCK_GUID);
+    const uint64_t guid = GuidOf(Item::Location::RequireItem(
+        L, 1, "Usage: local itemGUID = C_Item.GetItemGUID(itemLocation)"));
     if (guid == 0) {
         Game::Lua::PushNil(L);
         return 1;

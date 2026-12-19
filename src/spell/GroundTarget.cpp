@@ -55,6 +55,8 @@
 // taken with the cursor counted as shown, so a cast under mouselook lands
 // where the hidden cursor is.
 
+#include "spell/GroundTarget.h"
+
 #include "Game.h"
 #include "Offsets.h"
 #include "cvar/CVar.h"
@@ -305,11 +307,8 @@ Target TargetOf(void *L) {
     return _stricmp(token, "cursor") == 0 ? Target::Cursor : Target::Unit;
 }
 
-using Script_t = int(__cdecl *)(void *L);
+} // namespace
 
-// Runs `original` and lands the ground spell it leaves waiting: at the
-// cursor (the target dropped), or at the unit the target names. A target
-// that names no unit goes through untouched.
 int Run(void *L, Script_t original) {
     switch (TargetOf(L)) {
     case Target::Cursor: {
@@ -332,6 +331,8 @@ int Run(void *L, Script_t original) {
         return original(L);
     }
 }
+
+namespace {
 
 Script_t g_castByName = nullptr;
 Script_t g_castByID = nullptr;

@@ -27,4 +27,7 @@ int FromCGItem(const uint8_t *item);
 // 0 for null/unpopulated items.
 int StackCount(const uint8_t *item);
 
+// A held item's GUID, from the instance block; 0 for null/unpopulated items.
+uint64_t GuidOf(const uint8_t *item);
+
 } // namespace Item::ID

@@ -37,12 +37,11 @@ inline void *ResolveToken(const char *token) {
 }
 
 // The engine's Script_GetGUIDFromToken: false when `token` names no unit, else
-// the GUID in `out`. `defaultToTarget` is the engine's own flag, which
-// IsItemInRange passes.
+// the GUID in `out`. With `defaultToTarget` (the engine's own flag, which
+// IsItemInRange and UseItemByName pass), a null or empty token names the
+// current target; without it, it names nothing.
 inline bool TokenToGuid(const char *token, uint64_t &out, bool defaultToTarget) {
     out = 0;
-    if (token == nullptr)
-        return false;
     using Fn = char(__cdecl *)(const char *token, uint64_t *out, char defaultToTarget);
     return reinterpret_cast<Fn>(Offsets::FUN_TOKEN_TO_GUID)(token, &out, defaultToTarget ? 1 : 0) != 0;
 }

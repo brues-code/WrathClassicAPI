@@ -1131,6 +1131,56 @@ enum Offsets {
     FUN_SSTR_CMP_UTF8_I = 0x0076EA40,
     STORM_MAX_STR = 0x7FFFFFFF,
 
+    // What the C_Item actions call (src/item/Use.cpp, Lock.cpp), as 3.3.5's own
+    // Script_UseItemByName (0x0051CD00), Script_EquipItemByName (0x0051CDB0),
+    // Script_PickupItem (0x00522FB0) and Script_DropItemOnUnit (0x0051BDD0)
+    // call them. Protection lives in these primitives (the cast and equip
+    // paths ask CGGameUI::CanPerformAction), so calling them blocks tainted
+    // code as the globals do.
+    //   CGItem_C::UseItem — `int __thiscall(item, WOWGUID *target, int
+    //     confirmed)`.
+    //   CGBag_C::FindItemOfType — `CGItem_C *__thiscall(bag, int itemID,
+    //     WOWGUID *container, uint *slot, uint flags)`, the overload that
+    //     reports where the item is (FUN_BAG_FIND_ITEM_OF_TYPE does not).
+    //   CGPlayer_C::AutoEquipItem — `void __thiscall(player, WOWGUID
+    //     container, uint slot, BOOL ignoreBind)`.
+    //   CGPlayer_C::AutoEquipItemToSlot — `void __thiscall(player, CGItem_C *,
+    //     uint slot, BOOL ignoreBind)`.
+    //   CGPlayer_C::AutoEquipCursorItem — `void __thiscall(player, BOOL
+    //     ignoreBind)`.
+    //   CGGameUI::SetCursorVirtualItem — `void __cdecl(int itemID, int
+    //     displayID, int slot, int cursorType, int stackSplit)`; it clears the
+    //     cursor first and puts nothing there for itemID 0.
+    //   CGGameUI::ClearCursor — `void __cdecl(BOOL unlock, BOOL sendEvent)`.
+    //   CGTradeInfo::AddCursorItem — `void __cdecl(bool bound)`;
+    //   CGTradeInfo::InitiateTrade — `void __cdecl(WOWGUID unit, int)`;
+    //   CGTradeInfo::m_tradingPlayer, the GUID traded with (0 when none).
+    //   CGPetInfo::GetPet — `WOWGUID __cdecl(int index)`.
+    //   Spell_C_HandleItemDrop — `bool __cdecl(CGItem_C *, CGUnit_C *)`: feeds
+    //     the cursor item to the pet.
+    //   CGGameUI::LockItem / UnlockItem — `void __cdecl(WOWGUID item)`: set or
+    //     clear the item's client lock (ITEM_LOCK_CHANGED, ITEM_LOCKED /
+    //     ITEM_UNLOCKED) and refresh the action bars' usable state.
+    FUN_ITEM_USE = 0x00708C20,
+    FUN_BAG_FIND_ITEM_OF_TYPE_AT = 0x00754A50,
+    FUN_PLAYER_AUTO_EQUIP_ITEM = 0x006DFEE0,
+    FUN_PLAYER_AUTO_EQUIP_ITEM_TO_SLOT = 0x006DFF90,
+    FUN_PLAYER_AUTO_EQUIP_CURSOR_ITEM = 0x006DFC40,
+    FUN_SET_CURSOR_VIRTUAL_ITEM = 0x00520D30,
+    FUN_CLEAR_CURSOR = 0x00519280,
+    FUN_TRADE_ADD_CURSOR_ITEM = 0x00586B50,
+    FUN_TRADE_INITIATE = 0x00703CF0,
+    VAR_TRADING_PLAYER_GUID = 0x00BFA658,
+    FUN_PET_GET_PET = 0x005D3390,
+    FUN_SPELL_HANDLE_ITEM_DROP = 0x0080DCF0,
+    FUN_UI_LOCK_ITEM = 0x00513740,
+    FUN_UI_UNLOCK_ITEM = 0x00513770,
+    CURSOR_TYPE_ITEM = 1,
+    CURSOR_TYPE_ACTIONBAR_ITEM = 7,
+    BAG_SEARCH_BAGS = 0x6,            // the bag slots and the backpack
+    EQUIPPED_LAST = 18,               // the last equipment slot, 0-based
+    OBJ_FLAGS_ITEM_ONLY = 0x02,       // TYPEMASK_ITEM
+
     // `const char *__cdecl CGTooltip::GetItemHyperlinkString(CGItem_C *item)`:
     // the full link of a held item instance (enchant, gems, random suffix,
     // seed, player level) — what stock `GetContainerItemLink` returns. Writes a

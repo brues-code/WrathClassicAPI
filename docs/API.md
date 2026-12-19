@@ -173,6 +173,11 @@ Conventions:
   - [`C_Item.IsUsableItem(item)`](#c_itemisusableitemitem)
   - [`C_Item.IsCurrentItem(item)`](#c_itemiscurrentitemitem)
   - [`C_Item.IsItemInRange(item, unit)`](#c_itemisiteminrangeitem-unit)
+  - [`C_Item.UseItemByName(item [, target])`](#c_itemuseitembynameitem--target)
+  - [`C_Item.EquipItemByName(item [, slot])`](#c_itemequipitembynameitem--slot)
+  - [`C_Item.PickupItem(item)`](#c_itempickupitemitem)
+  - [`C_Item.DropItemOnUnit(unit)`](#c_itemdropitemonunitunit)
+  - [`C_Item.LockItem(itemLocation)` / `UnlockItem(itemLocation)` / `LockItemByGUID(itemGUID)` / `UnlockItemByGUID(itemGUID)`](#c_itemlockitemitemlocation--unlockitemitemlocation--lockitembyguiditemguid--unlockitembyguiditemguid)
   - [Item globals](#item-globals)
   - [`GetInventoryItemRepairCost(invSlot)`](#getinventoryitemrepaircostinvslot)
   - [`ContinuableContainer`](#continuablecontainer)
@@ -3050,6 +3055,66 @@ names no unit, or the spell has no range check.
 
 ```lua
 C_Item.IsItemInRange(6450, "target")  -- Silk Bandage: true, false, or nil with no target
+```
+
+### `C_Item.UseItemByName(item [, target])`
+
+Uses an item you carry, preferring one you wear. `target` is a unit token,
+`"cursor"`, or nothing for your current target. A token that names no unit
+uses nothing. An item that places a spell on the ground places it at the unit,
+or at the cursor for `"cursor"`, with no click.
+
+Using an item that casts a spell is protected: only secure code can do it, and
+an addon that calls it is blocked.
+
+```lua
+C_Item.UseItemByName(6948)                      -- Hearthstone
+C_Item.UseItemByName("Silk Bandage", "player")  -- bandage yourself
+```
+
+### `C_Item.EquipItemByName(item [, slot])`
+
+Equips an item you carry, preferring one in your bags. With no `slot`, the item
+goes to its own slot. `slot` is an equipment slot from `1` to `19`; any other
+value raises an error. Nothing happens for a locked item, or one already in
+that slot. Equipping is protected in combat.
+
+```lua
+C_Item.EquipItemByName(ringID)       -- to its own slot
+C_Item.EquipItemByName(ringID, 12)   -- to the second ring slot
+```
+
+### `C_Item.PickupItem(item)`
+
+Clears the cursor and puts the item on it as a link, the way you drag an item
+to an action bar. The item does not need to be in your bags.
+
+### `C_Item.DropItemOnUnit(unit)`
+
+Drops the item on the cursor on a unit:
+
+- On yourself, it equips the item.
+- On a friendly player, it starts a trade with the item, or adds the item to
+  the trade you have open with that player.
+- On your pet, it feeds the item to the pet.
+
+### `C_Item.LockItem(itemLocation)` / `UnlockItem(itemLocation)` / `LockItemByGUID(itemGUID)` / `UnlockItemByGUID(itemGUID)`
+
+Lock or unlock an item on this client, by location or by item GUID. A locked
+item shows greyed out, `C_Item.IsLocked` and `GetContainerItemInfo` report it as
+locked, and `ITEM_LOCK_CHANGED` fires. The server does not know about the lock.
+
+The game also locks an item while it moves, trades or mails it, and unlocks it
+when that finishes. Both kinds of lock are the same: an unlock clears either.
+
+An empty or invalid location raises a usage error. A GUID that names no loaded
+item changes nothing.
+
+```lua
+local location = ItemLocation:CreateFromBagAndSlot(0, 1)
+C_Item.LockItem(location)
+C_Item.IsLocked(location)   -- true
+C_Item.UnlockItem(location)
 ```
 
 ### Item globals
