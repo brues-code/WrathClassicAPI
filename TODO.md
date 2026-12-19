@@ -135,10 +135,8 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       `Enum.AddOnEnableState`, `Enum.AddOnSecurityStatus`. Also the extra
       `GetAddOnMetadata` keys (`IconTexture`, `IconAtlas`,
       `AddonCompartmentFunc`, `Category`, `Group`). `[C]` `addons/*`. S–M.
-- [ ] ★ **`C_Container`**: the slot reads and refunds are done. Left:
-      `PickupContainerItem`, `SplitContainerItem`, `UseContainerItem`,
-      `SocketContainerItem`, `ShowContainerSellCursor`, `SetBagPortraitTexture`,
-      `SetItemSearch`, `IsContainerFiltered`. `[C]` `container/*`. S.
+- [ ] ★ **`C_Container`**: the slot reads, refunds and item actions are done.
+      Left: `SetItemSearch`, `IsContainerFiltered`. `[C]` `container/*`. S.
 - [ ] ★ **`C_ChatInfo`**: `RegisterAddonMessagePrefix`,
       `IsAddonMessagePrefixRegistered`, `GetRegisteredAddonMessagePrefixes`,
       `SendAddonMessage`, `SendAddonMessageLogged`, `SendChatMessage`,

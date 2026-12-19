@@ -42,6 +42,7 @@
 #include "cache/Cache.h"
 #include "item/Arg.h"
 #include "item/Dbc.h"
+#include "item/Instance.h"
 #include "lua/Arg.h"
 #include "spell/GroundTarget.h"
 #include "unit/Player.h"
@@ -70,11 +71,6 @@ using GetPet_t = uint64_t(__cdecl *)(int index);
 using HandleItemDrop_t = bool(__cdecl *)(void *item, void *unit);
 
 const char kUseUsage[] = "Usage: C_Item.UseItemByName(itemInfo [, target])";
-
-bool Locked(const uint8_t *item) {
-    return (*reinterpret_cast<const uint32_t *>(item + Offsets::OFF_ITEM_CLIENT_FLAGS) &
-            Offsets::ITEM_CLIENT_FLAG_LOCKED) != 0;
-}
 
 // The use itself, run by Spell::GroundTarget::Run, which may have dropped a
 // "cursor" target from argument 2.
@@ -127,7 +123,7 @@ int __cdecl Script_EquipItemByName(void *L) {
     uint8_t *item = find(bag, itemID, &container, &slot, Offsets::BAG_SEARCH_BAGS);
     if (item == nullptr)
         item = find(bag, itemID, &container, &slot, 0);
-    if (item == nullptr || container == 0 || Locked(item))
+    if (item == nullptr || container == 0 || Item::Instance::IsLocked(item))
         return 0;
     // The bag's own GUID (the player's) names the equipment and the backpack.
     const bool inPlayerBag = container == *reinterpret_cast<const uint64_t *>(bag + 8);

@@ -73,6 +73,12 @@ Conventions:
   - [`C_Container.GetContainerItemPurchaseInfo(bagID, slot, isEquipped)`](#c_containergetcontaineritempurchaseinfobagid-slot-isequipped)
   - [`C_Container.GetContainerItemPurchaseItem` / `GetContainerItemPurchaseCurrency`](#c_containergetcontaineritempurchaseitembagid-slot-index-isequipped--getcontaineritempurchasecurrencybagid-slot-index-isequipped)
   - [`C_Container.ContainerRefundItemPurchase(bagID, slot [, isEquipped])`](#c_containercontainerrefunditempurchasebagid-slot--isequipped)
+  - [`C_Container.PickupContainerItem(bagID, slot)`](#c_containerpickupcontaineritembagid-slot)
+  - [`C_Container.SplitContainerItem(bagID, slot, amount)`](#c_containersplitcontaineritembagid-slot-amount)
+  - [`C_Container.UseContainerItem(bagID, slot [, unitToken, bankType, reagentBankOpen])`](#c_containerusecontaineritembagid-slot--unittoken-banktype-reagentbankopen)
+  - [`C_Container.SocketContainerItem(bagID, slot)`](#c_containersocketcontaineritembagid-slot)
+  - [`C_Container.ShowContainerSellCursor(bagID, slot)`](#c_containershowcontainersellcursorbagid-slot)
+  - [`C_Container.SetBagPortraitTexture(texture, bagID)`](#c_containersetbagportraittexturetexture-bagid)
 - [Cooldown](#cooldown)
   - [`Cooldown` frame methods](#cooldown-frame-methods)
   - [Countdown numbers](#countdown-numbers)
@@ -1261,6 +1267,90 @@ Sells a refundable item back to the merchant whose window is open, for a full
 refund. With `isEquipped` set to `true`, `slot` is an equipment slot (1–19).
 With no merchant open, or an item that was bought without a refund, it shows an
 error message instead.
+
+### `C_Container.PickupContainerItem(bagID, slot)`
+
+Clicks a bag slot with the cursor, as a click on a bag button does:
+
+- With an item on the cursor, the item goes into the slot. It changes places
+  with an item already there, or the two stacks merge. A stack split with
+  `SplitContainerItem` moves only the split part. Clicking the slot the item
+  came from puts it back.
+- With an item from a merchant's window on the cursor, buys one into the slot.
+  With an item from the guild vault, withdraws it into the slot. Onto a stack
+  of the same item, it withdraws only as many as the stack has room for.
+- With an empty cursor, picks up the item in the slot. With the repair cursor
+  at a merchant who repairs, it repairs the item instead, or says you can't
+  pay for it. While you are wrapping a gift, it wraps the item.
+
+The bank's own slots (`bagID` `-1`) need the bank window open. A locked item
+(one that a move, trade or mail has not finished with) stays where it is.
+
+```lua
+-- Move the first backpack item into bag 1, slot 1.
+C_Container.PickupContainerItem(0, 1)
+C_Container.PickupContainerItem(1, 1)
+```
+
+### `C_Container.SplitContainerItem(bagID, slot, amount)`
+
+Puts `amount` items from the stack in a slot on the cursor. Drop them with
+`PickupContainerItem`. An `amount` equal to the stack picks up the whole stack.
+Nothing happens for an `amount` below 1 or above the stack, or for a locked
+item.
+
+### `C_Container.UseContainerItem(bagID, slot [, unitToken, bankType, reagentBankOpen])`
+
+Right-clicks a bag item. First the cursor is cleared. Then, in this order:
+
+1. A spell that waits for an item target (an enchant, for example) takes the
+   item.
+2. The repair cursor at a merchant who repairs repairs the item.
+3. A bank item (`bagID` `-1` or `5`–`11`) goes into your bags. With the bank
+   open, an item in your bags goes into the bank.
+4. An open merchant buys the item.
+5. The send tab of an open mailbox attaches the item to the mail.
+6. The auctions tab of an open auction house puts the item in the sell slot.
+7. An open trade adds the item. When the other player has an item in the
+   "will not be traded" slot, an enchanting item (an enchant scroll or oil,
+   or something that opens a lock) is used on that item instead.
+8. An open guild vault takes the item.
+9. Gear that you can equip and that starts no quest is equipped.
+10. Any other item is used on the unit `unitToken` names, or on your target
+    without one.
+
+A `unitToken` that names no unit makes the call do nothing. `bankType`
+(`Enum.BankType`: `0` to `2`) and `reagentBankOpen` are read but change
+nothing: your character has only one bank. Nothing happens for a locked item.
+
+```lua
+C_Container.UseContainerItem(0, 1)           -- use or equip the first backpack item
+C_Container.UseContainerItem(0, 2, "focus")  -- use the second one on your focus
+```
+
+### `C_Container.SocketContainerItem(bagID, slot)`
+
+Opens the socketing window on an item that has sockets. Returns `true` when
+it opens the window. Returns `false` for an empty slot, a locked item, and an
+item with no sockets.
+
+### `C_Container.ShowContainerSellCursor(bagID, slot)`
+
+Shows the merchant's sell cursor while the mouse is over a bag item. Call it
+from the item button's `OnEnter` while a merchant's window is open. Nothing
+changes for an empty slot or a locked item, while a spell waits for a target,
+or while the cursor shows anything other than the normal pointer.
+
+### `C_Container.SetBagPortraitTexture(texture, bagID)`
+
+Puts the round portrait of a bag's icon on `texture`, a `Texture`. `bagID` is
+an equipped bag (`1`–`4`), or a bank bag (`5`–`11`) while the bank window is
+open. The texture is cleared first, so an empty bag slot leaves it empty.
+Any other `bagID` changes nothing.
+
+```lua
+C_Container.SetBagPortraitTexture(MyBagFramePortrait, 1)
+```
 
 ---
 

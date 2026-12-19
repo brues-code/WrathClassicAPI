@@ -259,6 +259,8 @@ enum Offsets {
     // `ClientServices::Send2`, then destroy it.
     FUN_CDATASTORE_CTOR = 0x00401050,     // __thiscall(this)
     FUN_CDATASTORE_PUT_U32 = 0x0047B0A0,  // __thiscall(this, uint32) -> this
+    FUN_CDATASTORE_PUT_U8 = 0x0047AFE0,   // __thiscall(this, uint8) -> this
+    FUN_CDATASTORE_PUT_U64 = 0x0047B100,  // __thiscall(this, uint64) -> this
     FUN_CDATASTORE_FINALIZE = 0x00401130, // __thiscall(this)
     FUN_CDATASTORE_DTOR = 0x00403880,     // __thiscall(this)
     CDATASTORE_SIZE = 0x18,
@@ -1120,7 +1122,8 @@ enum Offsets {
     // CGActionBar::FindUseEnchantItemPtr — `CGItem_C *__cdecl(int itemID)`, an
     // equipped item of that ID with an on-use enchant — then that item's
     // CGItem_C::GetEnchantmentSpell — `int __thiscall(item, 0)`; with no such
-    // item, FUN_ITEM_GET_ONUSE_SPELL.
+    // item, FUN_ITEM_GET_ONUSE_SPELL. Its argument is a spell effect: the
+    // item's first spell with that effect (any for 0), else its enchantment's.
     FUN_ITEM_FIND_USE_ENCHANT = 0x005A86B0,
     FUN_ITEM_GET_ENCHANTMENT_SPELL = 0x00707C60,
     // CGTooltip::GetItemQualityColor — `const CImVector *__cdecl(uint quality)`
@@ -1370,6 +1373,140 @@ enum Offsets {
     // inventory slot is bagID + 19, a bank bag's bagID + 63.
     EQUIPPED_BAG_INVENTORY_SLOT_OFFSET = 19,
     BANK_BAG_INVENTORY_SLOT_OFFSET = 63,
+
+    // --- C_Container's item actions (src/container/Pickup.cpp, Use.cpp) ---
+    //
+    // What 3.3.5's Script_PickupContainerItem (0x005D7FF0),
+    // Script_SplitContainerItem (0x005D84F0), Script_UseContainerItem
+    // (0x005D8650), Script_SocketContainerItem (0x005D8B10) and
+    // Script_ShowContainerSellCursor (0x005D8BD0) read and call.
+    //
+    // Set to 1 by 0x0052B550 and when the client takes control of the active
+    // player's mover (0x00513880); nothing writes 0. The bag scripts and
+    // CGGameUI::SetCursorItem do nothing while it is clear, unless the player
+    // is on a taxi.
+    VAR_PLAYER_HAS_CONTROL = 0x00BCFB8C,
+    UNIT_FLAG_TAXI_FLIGHT = 0x100000,
+    // A slot list's owner (the player for the CInventoryMgr, the bag for a
+    // bag's list): the container GUID the inventory packets name a slot by.
+    OFF_INVMGR_OWNER_GUID = 0x08,
+    // The cursor's bag item (VAR_CURSOR_ITEM_GUID_*): its container's GUID,
+    // its linear slot there, and the count split off it (0 for the stack).
+    VAR_CURSOR_ITEM_CONTAINER_GUID = 0x00BD0760,
+    VAR_CURSOR_ITEM_SLOT = 0x00BD075C,
+    VAR_CURSOR_ITEM_SPLIT = 0x00BD0770,
+    CURSOR_TYPE_MERCHANT_ITEM = 5,
+    CURSOR_TYPE_LOOT_ITEM = 6,
+    CURSOR_TYPE_GUILD_BANK_ITEM = 11,
+    // CGGameUI::SetCursorItem — `void __cdecl(WOWGUID item, WOWGUID container,
+    // uint32 slot, int clearUnlock, int split, int lock)`: clears the cursor
+    // (ClearCursor(clearUnlock, 1)), then holds the item.
+    FUN_SET_CURSOR_ITEM = 0x00520770,
+    // The world cursor's mode (CursorGetMode 0x00616260 returns it); 3 is the
+    // "Buy" image a sellable item shows over a merchant, 17 "Repair".
+    VAR_CURSOR_MODE = 0x00C25DE4,
+    CURSOR_MODE_BUY = 3,
+    CURSOR_MODE_REPAIR = 17,
+    // The repair cursor's click: CGMerchantInfo::CanRepair — `int __cdecl()`,
+    // the open merchant repairs; CGPlayer_C::GetMoney — `uint32 __thiscall
+    // (player)`; then CMSG_REPAIR_ITEM (merchant, item, uint8 fromGuildBank)
+    // after SI2::PlaySoundByName — `int __cdecl(const char *, const C3Vector *,
+    // void *, void *)` — "ITEM_REPAIR"; ERR_NOT_ENOUGH_MONEY short.
+    FUN_MERCHANT_CAN_REPAIR = 0x005845B0,
+    FUN_PLAYER_GET_MONEY = 0x0051A2B0,
+    FUN_SI2_PLAY_SOUND_BY_NAME = 0x004C74A0,
+    CMSG_REPAIR_ITEM = 0x2A8,
+    ERR_NOT_ENOUGH_MONEY = 0x28,
+    // Gift wrapping: the wrap in hand (its GUID, 0 when none), and
+    // CGPlayer_C::WrapItem — `void __thiscall(player, CGItem_C *)` — which
+    // wraps the item with it (CMSG_WRAP_ITEM).
+    VAR_WRAP_ITEM_GUID = 0x00C9EAD0,
+    FUN_PLAYER_WRAP_ITEM = 0x006DCF20,
+    // Drops onto a bag slot, all naming it by (container GUID, linear slot):
+    //   CGPlayer_C::GetBagIndex — `uint8 __thiscall(player, WOWGUID
+    //     container)`: the container's bag number on the wire, 0xFF for none.
+    //   CGPlayer_C::StoreLootInSlot — `__thiscall(player, WOWGUID container,
+    //     uint8 slot, uint8 lootSlot)`: the cursor's loot item.
+    //   CGMerchantInfo::GetItem — `void *__cdecl(int index)`: the open
+    //     merchant's item, null for none; BuyItemInSlot — `__cdecl(WOWGUID
+    //     merchant, void *item, int count, WOWGUID container, uint8 slot)`.
+    //   CGPlayer_C::GuildBankToBag — `__thiscall(player, int itemID, uint32
+    //     guildBankSlot, uint8 bag, uint8 slot, int count)`, count 0 for the
+    //     whole stack. GetGuildBankItemCount — `int __cdecl(int itemID, uint32
+    //     guildBankSlot, 0)` — and UnlockGuildBankItem — `__cdecl(int itemID,
+    //     uint32 guildBankSlot, 0)` — read and release the slot the cursor
+    //     took it from. VAR_GUILD_BANK_GUID: the open guild vault, 0 for none.
+    FUN_PLAYER_GET_BAG_INDEX = 0x006D29F0,
+    FUN_PLAYER_STORE_LOOT_IN_SLOT = 0x006D2CA0,
+    FUN_MERCHANT_GET_ITEM = 0x00584080,
+    FUN_MERCHANT_BUY_ITEM_IN_SLOT = 0x006D2EA0,
+    FUN_PLAYER_GUILD_BANK_TO_BAG = 0x006DB880,
+    FUN_GUILD_BANK_ITEM_COUNT = 0x00513830,
+    FUN_GUILD_BANK_UNLOCK_ITEM = 0x00513800,
+    VAR_GUILD_BANK_GUID = 0x00C1DC10,
+    // A bag item used where it goes, in Script_UseContainerItem's order:
+    //   Spell_C_CanTargetItem — `bool __cdecl()`: the spell being aimed
+    //     takes an item; otherwise aiming stops.
+    //   CGPlayer_C::AutoStoreBankItem / AutoBankItem — `__thiscall(player,
+    //     WOWGUID container, uint32 slot)`: from the bank to the bags, and
+    //     into the bank while a banker is open.
+    //   CGMerchantInfo::SellItem — `__cdecl(WOWGUID merchant, WOWGUID item,
+    //     int count)`, count 0 for the stack.
+    //   The send-mail tab (SetSendMailShowing) at an open mailbox:
+    //     CGMailInfo::AttachItem — `bool __cdecl(int index, WOWGUID item,
+    //     WOWGUID container, uint8 slot)`, index -1 for the first free one.
+    //   The auctions tab (SetAuctionsTabShowing) at an auctioneer:
+    //     CGAuctionInfo::CanAuctionItem — `bool __cdecl(CGItem_C *, bool
+    //     showError)` — then the sell slot's item, read by GetSellItem
+    //     `__cdecl(WOWGUID *item, WOWGUID *container, uint8 *slot)` and set
+    //     by SetSellItem `__cdecl(WOWGUID item, WOWGUID container, uint8
+    //     slot)`, and NEW_AUCTION_UPDATE.
+    //   A trade: an enchanting item (a spell effect in kTradeEnchantEffects,
+    //     FUN_ITEM_GET_ENCHANTMENT_SPELL) goes on the other player's item in
+    //     the will-not-be-traded slot (VAR_TRADE_TARGET_ITEM_ID, 0 for none)
+    //     through CGTradeInfo::UseItemOnTarget — `__cdecl(CGItem_C *)`;
+    //     anything else is added by AddItem — `bool __cdecl(WOWGUID item,
+    //     WOWGUID container, uint8 slot)`.
+    //   An open guild vault: CGGuildBank::DepositItem — `__cdecl(WOWGUID
+    //     item, WOWGUID container, uint32 slot)`.
+    //   An item Item.dbc gives an inventory type (FUN_ITEM_DBC_INVENTORY_TYPE
+    //     `int __fastcall(CGItem_C *)`) that starts no quest is equipped;
+    //     anything else is used, a glyph after USE_GLYPH.
+    // Each move to or from the bank and the guild vault ends in
+    // CGGameUI::SetLastUsedItem — `__cdecl(WOWGUID item, int itemID)`.
+    FUN_SPELL_CAN_TARGET_ITEM = 0x007FD760,
+    FUN_PLAYER_AUTO_STORE_BANK_ITEM = 0x006D2A40,
+    FUN_PLAYER_AUTO_BANK_ITEM = 0x006D2B30,
+    FUN_MERCHANT_SELL_ITEM = 0x006D2D40,
+    VAR_SEND_MAIL_SHOWING = 0x00BEB1B9, // uint8
+    VAR_MAILBOX_GUID = 0x00BEB030,
+    FUN_MAIL_ATTACH_ITEM = 0x0056FFF0,
+    VAR_AUCTIONS_TAB_SHOWING = 0x00C0F3F5, // uint8
+    VAR_AUCTIONEER_GUID = 0x00C0F3E8,
+    FUN_AUCTION_CAN_AUCTION_ITEM = 0x0059D0B0,
+    FUN_AUCTION_GET_SELL_ITEM = 0x0059A2B0,
+    FUN_AUCTION_SET_SELL_ITEM = 0x0059A280,
+    EVENT_NEW_AUCTION_UPDATE = 0x1A1,
+    VAR_TRADE_TARGET_ITEM_ID = 0x00BFA5D8,
+    FUN_TRADE_USE_ITEM_ON_TARGET = 0x00586C00,
+    FUN_TRADE_ADD_ITEM = 0x005877B0,
+    FUN_GUILD_BANK_DEPOSIT_ITEM = 0x005A56B0,
+    FUN_ITEM_DBC_INVENTORY_TYPE = 0x00707280,
+    ITEM_CLASS_GLYPH = 16,
+    EVENT_USE_GLYPH = 0x268,
+    FUN_UI_SET_LAST_USED_ITEM = 0x005A4780,
+    // Socketing: CGItem_C::GetSocketCount — `int __fastcall(CGItem_C *)`, its
+    // sockets and prismatic ones — and CGItemSocketInfo::SocketItem —
+    // `__cdecl(WOWGUID item)` — which opens the socketing window on it.
+    FUN_ITEM_GET_SOCKET_COUNT = 0x007094E0,
+    FUN_ITEM_SOCKET_ITEM = 0x005C4680,
+    // Script_SetBagPortraitTexture (0x005D7180): CSimpleTexture's script type id, and
+    // CSimpleTexture::SetTexture — `int __thiscall(texture, HTEXTURE)`, null
+    // to clear — before SetPortraitToTexture — `void __cdecl(CSimpleTexture *,
+    // const char *path)` — puts the round portrait of the bag's icon on it.
+    VAR_TEXTURE_OBJECT_TYPE = 0x00B4793C,
+    FUN_TEXTURE_SET_TEXTURE = 0x00481520,
+    FUN_SET_PORTRAIT_TO_TEXTURE = 0x00619330,
 
     // CGContainer (bag) layout. First dword is the slot count —
     // verified at `Script_GetContainerNumSlots` (FUN_005D74A0): after
@@ -2901,7 +3038,7 @@ enum Offsets {
     //    3 spell                    10 stabled pet (stable index)
     //    4 pet action               11 guild bank item
     //    5 merchant item            12 guild bank money
-    //                               13 equipment set (setID)
+    //    6 loot item                13 equipment set (setID)
     // Types 5/7/9/11 keep the itemID in `VAR_CURSOR_VIRTUAL_ID` and their
     // source slot in `VAR_CURSOR_VIRTUAL_SLOT` (0-based merchant index for 5).
     VAR_CURSOR_TYPE = 0x00BD0748,

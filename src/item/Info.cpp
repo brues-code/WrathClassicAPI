@@ -491,9 +491,7 @@ int __cdecl Script_C_Item_GetItemInfo(void *L) {
 int __cdecl Script_C_Item_IsLocked(void *L) {
     const uint8_t *item = Item::Location::RequireItem(
         L, 1, "Usage: local isLocked = C_Item.IsLocked(itemLocation)");
-    const uint32_t flags =
-        *reinterpret_cast<const uint32_t *>(item + Offsets::OFF_ITEM_CLIENT_FLAGS);
-    Game::Lua::PushBool(L, (flags & Offsets::ITEM_CLIENT_FLAG_LOCKED) != 0);
+    Game::Lua::PushBool(L, Item::Instance::IsLocked(item));
     return 1;
 }
 

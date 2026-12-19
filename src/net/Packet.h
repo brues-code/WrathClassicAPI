@@ -17,12 +17,29 @@
 
 namespace Net::Packet {
 
-// Sends a client packet whose payload is one uint32, through the
-// engine's own packet buffer and world connection.
+// A client packet built field by field in the engine's own packet buffer
+// (CDataStore), sent on its world connection.
+class Writer {
+public:
+    explicit Writer(uint32_t opcode);
+    ~Writer();
+    Writer(const Writer &) = delete;
+    Writer &operator=(const Writer &) = delete;
+
+    Writer &U8(uint8_t value);
+    Writer &U32(uint32_t value);
+    // Low dword first, as CDataStore::Put(uint64) writes it.
+    Writer &U64(uint64_t value);
+    void Send();
+
+private:
+    alignas(4) uint8_t store_[0x18];
+};
+
+// Sends a client packet whose payload is one uint32.
 void SendUint32(uint32_t opcode, uint32_t value);
 
-// The same with one uint64 (a GUID), low dword first as the engine's
-// CDataStore::Put(uint64) writes it.
+// The same with one uint64 (a GUID).
 void SendUint64(uint32_t opcode, uint64_t value);
 
 } // namespace Net::Packet

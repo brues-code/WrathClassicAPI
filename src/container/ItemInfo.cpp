@@ -67,9 +67,7 @@ int __cdecl Script_GetContainerItemInfo(void *L) {
     Item::Instance::IconPath(item, text, sizeof text);
     Game::Lua::SetFieldString(L, "iconFileID", text);
     Game::Lua::SetFieldNumber(L, "stackCount", static_cast<double>(Item::ID::StackCount(item)));
-    Game::Lua::SetFieldBool(
-        L, "isLocked",
-        (Object::Read<uint32_t>(item, Offsets::OFF_ITEM_CLIENT_FLAGS) & Offsets::ITEM_CLIENT_FLAG_LOCKED) != 0);
+    Game::Lua::SetFieldBool(L, "isLocked", Item::Instance::IsLocked(item));
     if (record != nullptr)
         Game::Lua::SetFieldNumber(L, "quality",
                                   static_cast<double>(Object::Read<uint32_t>(record, Offsets::OFF_ITEMSTATS_QUALITY)));

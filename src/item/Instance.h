@@ -31,4 +31,7 @@ void Name(const uint8_t *item, const uint8_t *record, char *out, size_t size);
 // while its record is cached.
 bool IsBound(const uint8_t *item);
 
+// Locked by a move, trade or mail still in flight (the client's own flag).
+bool IsLocked(const uint8_t *item);
+
 } // namespace Item::Instance

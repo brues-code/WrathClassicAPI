@@ -68,4 +68,8 @@ bool IsBound(const uint8_t *item) {
            (Object::Read<uint32_t>(record, Offsets::OFF_ITEMSTATS_FLAGS) & Offsets::ITEM_PROTO_FLAG_ACCOUNT_BOUND) != 0;
 }
 
+bool IsLocked(const uint8_t *item) {
+    return (Object::Read<uint32_t>(item, Offsets::OFF_ITEM_CLIENT_FLAGS) & Offsets::ITEM_CLIENT_FLAG_LOCKED) != 0;
+}
+
 } // namespace Item::Instance

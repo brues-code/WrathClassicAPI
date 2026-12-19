@@ -38,6 +38,20 @@ bool ViewFor(int bagID, View &out);
 // Whether a banker's window is open.
 bool BankerOpen();
 
+// Whether `bagID` is the bank or one of its bags.
+bool IsBank(int bagID);
+
+// Whether 0-based `slot0` is one of `view`'s slots.
+bool HasSlot(const View &view, uint32_t slot0);
+
+// The slot's index in `view.list`: with ContainerGuid, how the engine's
+// inventory calls name a slot.
+inline uint32_t Linear(const View &view, uint32_t slot0) { return static_cast<uint32_t>(view.first) + slot0; }
+
+// The GUID of the container that owns `view.list`: the player's for the
+// backpack, bank and keyring, the bag's own otherwise.
+uint64_t ContainerGuid(const View &view);
+
 // The GUID in 0-based slot `slot0`, 0 when the slot is empty or out of range.
 uint64_t SlotGuid(const View &view, uint32_t slot0);
 

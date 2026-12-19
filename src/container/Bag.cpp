@@ -68,24 +68,26 @@ bool BankerOpen() {
     return Object::ReadGlobal<uint64_t>(Offsets::VAR_BANKER_GUID) != 0;
 }
 
+bool IsBank(int bagID) { return bagID == Offsets::BAG_INDEX_BANK || bagID >= Offsets::FIRST_BANK_BAG_ID; }
+
+bool HasSlot(const View &view, uint32_t slot0) {
+    return slot0 < static_cast<uint32_t>(view.count) && Linear(view, slot0) < ListCount(view.list);
+}
+
+uint64_t ContainerGuid(const View &view) { return Object::Read<uint64_t>(view.list, Offsets::OFF_INVMGR_OWNER_GUID); }
+
 uint64_t SlotGuid(const View &view, uint32_t slot0) {
-    if (slot0 >= static_cast<uint32_t>(view.count))
-        return 0;
-    const uint32_t linear = static_cast<uint32_t>(view.first) + slot0;
-    if (linear >= ListCount(view.list))
+    if (!HasSlot(view, slot0))
         return 0;
     auto *guids = Object::Read<const uint64_t *>(view.list, Offsets::OFF_INVMGR_GUID_ARRAY);
-    return guids != nullptr ? guids[linear] : 0;
+    return guids != nullptr ? guids[Linear(view, slot0)] : 0;
 }
 
 const uint8_t *ItemAt(const View &view, uint32_t slot0) {
-    if (slot0 >= static_cast<uint32_t>(view.count))
+    if (!HasSlot(view, slot0))
         return nullptr;
-    const uint32_t linear = static_cast<uint32_t>(view.first) + slot0;
-    if (linear >= ListCount(view.list))
-        return nullptr;
-    return reinterpret_cast<GetItemBySlot_t>(Offsets::FUN_ITEMMGR_GET_ITEM_BY_SLOT)(view.list,
-                                                                                   static_cast<int>(linear));
+    return reinterpret_cast<GetItemBySlot_t>(Offsets::FUN_ITEMMGR_GET_ITEM_BY_SLOT)(
+        view.list, static_cast<int>(Linear(view, slot0)));
 }
 
 const uint8_t *ItemAt(int bagID, uint32_t slot0) {
