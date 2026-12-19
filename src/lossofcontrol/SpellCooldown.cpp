@@ -40,6 +40,7 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "action/Slot.h"
 #include "duration/Object.h"
 #include "spell/Arg.h"
 #include "spell/Lookup.h"
@@ -139,10 +140,9 @@ bool ActionSpell(void *L, const char *usage, int &spellID) {
     const int slot = static_cast<int>(Game::Lua::ToNumber(L, 1));
     if (slot < 1 || slot > Offsets::NUM_ACTION_SLOTS)
         return false;
-    int pet = 0;
-    const int id = reinterpret_cast<int(__cdecl *)(uint32_t, int *)>(Offsets::FUN_ACTIONBAR_GET_SPELL)(
-        static_cast<uint32_t>(slot - 1), &pet);
-    spellID = pet != 0 ? 0 : id;
+    bool pet = false;
+    const int id = Action::Slot::Spell(static_cast<uint32_t>(slot - 1), &pet);
+    spellID = pet ? 0 : id;
     return true;
 }
 

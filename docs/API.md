@@ -21,6 +21,9 @@ Conventions:
 
 ## Contents
 
+- [Action Bar](#action-bar)
+  - [`C_ActionBar` action reads](#c_actionbar-action-reads)
+  - [`C_ActionBar` pages and bonus bars](#c_actionbar-pages-and-bonus-bars)
 - [AddOns](#addons)
   - [`C_AddOns.GetAddOnLocalTable(name)`](#c_addonsgetaddonlocaltablename)
   - [`C_AddOns.IsAddOnLoaded(name)`](#c_addonsisaddonloadedname)
@@ -358,6 +361,77 @@ Conventions:
   - [Copy and paste keep every character](#copy-and-paste-keep-every-character)
 - [Argument shapes](#argument-shapes)
   - [`itemLocation`](#itemlocation)
+
+---
+
+## Action Bar
+
+An action slot is a number from `1` to `144`. Slots `1` to `120` are the
+six pages of the main bar and the bonus bars, `121` to `132` are the bar a
+vehicle, a possessed unit or a special form gives you, and `133` to `144`
+are the totem bar.
+
+### `C_ActionBar` action reads
+
+Each function below takes the slot as `actionID`. A missing argument, or
+one that is not a number from `0` to `4294967295`, raises the usage error.
+For a slot outside `1` to `144`, a function returns nothing unless its
+row says otherwise.
+
+| Function | Returns |
+|---|---|
+| `C_ActionBar.HasAction(actionID)` | `true` when the slot holds an action. A macro that was deleted does not count |
+| `C_ActionBar.GetActionTexture(actionID)` | the icon's texture path; `nil` for an empty slot |
+| `C_ActionBar.GetActionText(actionID)` | the name of the slot's macro or equipment set; nothing for any other action |
+| `C_ActionBar.UsesActionText(actionID)` | `true` when the slot holds a macro or an equipment set |
+| `C_ActionBar.GetSpell(actionID)` | the spell the slot casts: its spell, its macro's spell, its item's use spell or its pet spell. `0` for none, and for a slot outside `1` to `144` |
+| `C_ActionBar.IsItemAction(actionID)` | `true` when the slot holds an item, or a macro that shows an item |
+| `C_ActionBar.GetItemActionOnEquipSpellID(actionID)` | the first spell the slot's item gives while you wear it; `nil` when there is none, the item is not cached yet, or the slot is outside `1` to `144` |
+| `C_ActionBar.GetActionUseCount(actionID)` | how many of the slot's item you carry; `0` when the slot has no item |
+| `C_ActionBar.GetActionDisplayCount(actionID [, maxDisplayCount, replacementString])` | the count text an action button shows (see below) |
+| `C_ActionBar.GetActionCharges(actionID)` | a `SpellChargeInfo` table. No action has charges: `currentCharges`, `maxCharges`, `cooldownStartTime` and `cooldownDuration` are `0`, `chargeModRate` is `1`, `isActive` is `false` |
+| `C_ActionBar.GetActionChargeDuration(actionID)` | a [duration object](#duration) of zero length |
+| `C_ActionBar.IsUsableAction(actionID)` | `isUsable, isLackingResources`. `isUsable` is `true` when you can use the action now. `isLackingResources` is `true` when only your mana, rage, energy or runic power stops you |
+| `C_ActionBar.IsActionInRange(actionID [, target])` | `true` or `false` for whether `target` is in range of the action. Without `target`, the macro's unit or your target is used. `nil` when there is no answer, for example with no target or an action that has no range. `target` is a unit token; any type but a string or a number raises the usage error |
+| `C_ActionBar.HasRangeRequirements(actionID)` | `true` when the action's spell has a minimum or a maximum range |
+| `C_ActionBar.IsCurrentAction(actionID)` | `true` while the action is in progress: its spell is cast or waits for a target, its item is in use, auto attack is on, or its pet mode or order is set |
+| `C_ActionBar.IsAutoRepeatAction(actionID)` | `true` while the action's spell repeats, for example Auto Shot |
+| `C_ActionBar.IsAttackAction(actionID)` | `true` when the action is the melee Attack |
+| `C_ActionBar.IsEquippedAction(actionID)` | `true` when you wear the action's item |
+| `C_ActionBar.IsConsumableAction(actionID)` | `true` when using the action uses up something: ammunition, a thrown weapon, an item's last charge, or a reagent |
+| `C_ActionBar.IsStackableAction(actionID)` | `true` when the action's item stacks |
+| `C_ActionBar.GetActionAutocast(actionID)` | `autocastAllowed, autocastEnabled` for a pet spell on the slot; `false, false` for any other action |
+| `C_ActionBar.IsHelpfulAction(actionID, useNeutral)`, `C_ActionBar.IsHarmfulAction(actionID, useNeutral)` | `true` when the spell of a spell or item action is cast at friends (helpful) or at enemies (harmful). `IsHarmfulAction` also counts the Attack action and the repeating ranged attacks (Auto Shot, Shoot). When `useNeutral` is `true`, a spell that is neither also counts. `useNeutral` is required. `false` for a slot outside `1` to `144` |
+
+`GetActionDisplayCount` shows a count for a consumable action, a stacking
+item, or an action with no item that has a count. Above `maxDisplayCount`
+(default `9999`) it shows `replacementString` (default `"*"`) instead. Any
+other action shows `""`. `maxDisplayCount` must be a whole number and
+`replacementString` a string or a number, else the call raises the usage
+error.
+
+```lua
+local actionID = 1
+if C_ActionBar.HasAction(actionID) then
+    icon:SetTexture(C_ActionBar.GetActionTexture(actionID))
+    count:SetText(C_ActionBar.GetActionDisplayCount(actionID))
+    local isUsable, isLackingResources = C_ActionBar.IsUsableAction(actionID)
+    icon:SetVertexColor(isUsable and 1 or 0.4, isUsable and 1 or 0.4, isLackingResources and 1 or 0.4)
+end
+```
+
+The loss-of-control cooldown of an action is in
+[Loss of Control](#loss-of-control-on-a-spell-or-action).
+
+### `C_ActionBar` pages and bonus bars
+
+| Function | Returns |
+|---|---|
+| `C_ActionBar.GetActionBarPage()` | the main bar page you chose, `1` to `6`. A bonus bar or the vehicle bar does not change it |
+| `C_ActionBar.SetActionBarPage(pageIndex)` | nothing. Shows page `pageIndex` and fires `ACTIONBAR_PAGE_CHANGED` when the page changes. A page outside `1` to `6` raises an error. Addon code cannot change the page in combat |
+| `C_ActionBar.GetBonusBarOffset()` | `0` with no bonus bar, `1` to `4` for a stance or form bar, `5` for the vehicle or possess bar |
+| `C_ActionBar.HasBonusActionBar()` | `true` when `GetBonusBarOffset()` is not `0` |
+| `C_ActionBar.IsPossessBarVisible()` | `true` while you possess a unit, other than by entering a vehicle |
 
 ---
 

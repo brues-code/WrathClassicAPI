@@ -29,6 +29,7 @@ Per-function reference with shape, semantics, and edge cases is in
 
 | Namespace | Calls |
 |-----------|-------|
+| Action Bar | `C_ActionBar.HasAction`, `C_ActionBar.GetActionTexture`, `C_ActionBar.GetActionText`, `C_ActionBar.UsesActionText`, `C_ActionBar.GetSpell`, `C_ActionBar.IsItemAction`, `C_ActionBar.GetItemActionOnEquipSpellID`, `C_ActionBar.GetActionUseCount`, `C_ActionBar.GetActionDisplayCount`, `C_ActionBar.GetActionCharges`, `C_ActionBar.GetActionChargeDuration`, `C_ActionBar.IsUsableAction`, `C_ActionBar.IsActionInRange`, `C_ActionBar.HasRangeRequirements`, `C_ActionBar.IsCurrentAction`, `C_ActionBar.IsAutoRepeatAction`, `C_ActionBar.IsAttackAction`, `C_ActionBar.IsEquippedAction`, `C_ActionBar.IsConsumableAction`, `C_ActionBar.IsStackableAction`, `C_ActionBar.GetActionAutocast`, `C_ActionBar.IsHelpfulAction`, `C_ActionBar.IsHarmfulAction`, `C_ActionBar.GetActionBarPage`, `C_ActionBar.SetActionBarPage`, `C_ActionBar.GetBonusBarOffset`, `C_ActionBar.HasBonusActionBar`, `C_ActionBar.IsPossessBarVisible` |
 | AddOns    | `C_AddOns.GetAddOnLocalTable`, `C_AddOns.IsAddOnLoaded`, `C_AddOns.GetAddOnOptionalDependencies` |
 | Camera    | the `cameraFov`, `cameraIndirectVisibility` and `cameraIndirectOffset` cvars |
 | Character List | `SaveCharacterOrder` |

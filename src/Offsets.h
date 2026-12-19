@@ -4934,6 +4934,99 @@ enum Offsets {
     NUM_ACTION_SLOTS = 144,
     FUN_SPELL_GET_COOLDOWN = 0x00809000,
 
+    // ---- C_ActionBar (src/action/) -----------------------------------------
+    //
+    // CGActionBar's per-slot state, 0-based slots under NUM_ACTION_SLOTS
+    // (1..120 the bars, 121..132 the temporary page, 133..144 multicast):
+    // the slot's action word (the tag in the top nibble, ACTION_TAG_*), and
+    // the caches UpdateUsable (0x005AA470) and UpdateItem (0x005AA5C0) keep
+    // for IsUsableAction (0x005A7E60) and GetActionCount (0x005A7D10).
+    VAR_ACTIONBAR_SLOTS = 0x00C1E358,          // uint32[144]
+    VAR_ACTIONBAR_SLOT_USABLE = 0x00C1DED8,    // int[144]
+    VAR_ACTIONBAR_SLOT_NO_MANA = 0x00C1DC98,   // int[144]
+    VAR_ACTIONBAR_SLOT_ITEM_COUNT = 0x00C1E118, // int[144]
+    ACTION_TAG_MASK = 0xF0000000,
+    ACTION_TAG_SPELL = 0x00000000,
+    ACTION_TAG_PET_ACTION = 0x10000000,
+    ACTION_TAG_EQUIPMENT_SET = 0x20000000,
+    ACTION_TAG_MACRO = 0x40000000,
+    ACTION_TAG_ITEM = 0x80000000,
+    // The macro ID and set ID of a word: the word with its tag bit cleared.
+    ACTION_MASK_MACRO_ID = 0xBFFFFFFF,
+    // The 0-based action bar page ChangeActionBarPage (0x005A7F60) sets, and
+    // the bonus bar offset UpdateBonusBar (0x005A83C0) sets: 0 none, 1..4 a
+    // stance or form bar, 5 the temporary page.
+    VAR_ACTIONBAR_CURRENT_PAGE = 0x00C1E598,
+    VAR_ACTIONBAR_BONUS_BAR_OFFSET = 0x00C1E59C,
+    NUM_ACTIONBAR_PAGES = 6,
+    EVENT_ACTIONBAR_PAGE_CHANGED = 0xAF,
+    // CGActionBar functions, all `__cdecl(uint slot)` on a 0-based slot.
+    // BOOLs set all of EAX (the Script_ callers test EAX). Every one but
+    // HasAction bounds the slot itself.
+    //   GetItem: the item ID of an item action, or of the item a macro's
+    //     #showtooltip shows; 0 otherwise.
+    //   HasAction: the word is set, a macro's macro still exists, and a pet
+    //     action has a mode, order or spell.
+    //   GetTexture: `const char *`, the icon path, null for an empty slot
+    //     (a static buffer for an item).
+    //   ActionHasRange: the slot's spell has a minimum or maximum range for
+    //     its caster (the pet for a pet spell).
+    //   IsAttackAction: the spell's first effect is ATTACK.
+    //   IsRangedAttackAction: the spell uses the ranged slot and repeats.
+    //   IsAutoRepeatAction: the spell is the one repeating now.
+    //   IsCurrentAction: the item is in use, attack is on, the pet's mode or
+    //     order is the one set, or the spell is cast or awaits a target.
+    //   IsEquippedAction: the item is equipped.
+    //   IsConsumableAction: the item is ammo, thrown or runs out of charges,
+    //     or the spell takes reagents.
+    //   IsStackableAucItem: the item stacks past 1.
+    //   GetEquipmentSetID: the set ID of an equipment set word.
+    FUN_ACTIONBAR_GET_ITEM = 0x005A8070,
+    FUN_ACTIONBAR_HAS_ACTION = 0x005A8160,
+    FUN_ACTIONBAR_GET_TEXTURE = 0x005A97F0,
+    FUN_ACTIONBAR_HAS_RANGE = 0x005A95E0,
+    FUN_ACTIONBAR_IS_ATTACK = 0x005A96D0,
+    FUN_ACTIONBAR_IS_RANGED_ATTACK = 0x005A9760,
+    FUN_ACTIONBAR_IS_AUTO_REPEAT = 0x005A9470,
+    FUN_ACTIONBAR_IS_CURRENT = 0x005AA240,
+    FUN_ACTIONBAR_IS_EQUIPPED = 0x005A88B0,
+    FUN_ACTIONBAR_IS_CONSUMABLE = 0x005A9360,
+    FUN_ACTIONBAR_IS_STACKABLE = 0x005A8470,
+    FUN_ACTIONBAR_GET_EQUIPMENT_SET_ID = 0x005A7950,
+    // CGUIMacros::GetMacroByID — `MACRONODE *__cdecl(uint macroID)`, null for
+    // a deleted macro; the name is char[64] at +0x20. CGEquipmentManager::
+    // GetSetByID — `const EQUIPMENT_SET *__cdecl(int setID)`, null for none;
+    // the name is char[128] at +0x114. Both as Script_GetActionText
+    // (0x005A7D90) reads them.
+    FUN_MACRO_BY_ID = 0x00566AA0,
+    OFF_MACRO_NAME = 0x20,
+    FUN_EQUIPMENT_SET_BY_ID = 0x005AE5C0,
+    OFF_EQUIPMENT_SET_NAME = 0x114,
+    // CGPetInfo::GetPetSpellAction — `uint32 *__cdecl(int spellID)`: the pet
+    // bar's PetAction word for a pet spell, null when the bar has none. Its
+    // top bit says autocast is allowed, the next that it is on
+    // (Script_GetActionAutocast 0x005A9290).
+    FUN_PET_SPELL_ACTION = 0x005D3410,
+    PET_ACTION_AUTOCAST_ALLOWED = 0x80000000,
+    PET_ACTION_AUTOCAST_ENABLED = 0x40000000,
+    // CGPetInfo::m_possessSpell: the spell you possess a unit with, 0 for
+    // none. Script_IsPossessBarVisible (0x005A8820) shows the possess bar for
+    // one that does not have SPELL_AURA_CONTROL_VEHICLE, tested on a copied
+    // Spell.dbc record by SpellRec::HasAura — `bool __cdecl(record, aura)` (AL).
+    VAR_PET_POSSESS_SPELL = 0x00C234E0,
+    FUN_SPELL_RECORD_HAS_AURA = 0x007FDE50,
+    SPELL_AURA_CONTROL_VEHICLE = 236,
+    // CGGameUI::CanPerformAction — `BOOL __cdecl(uint action)`: false, after
+    // the blocked-action feedback, when tainted code asks for a protected
+    // action it may not take now. UI_ACTION_ACTION_MANIPULATION is blocked in
+    // combat (ChangeActionBarPage's check).
+    FUN_GAMEUI_CAN_PERFORM_ACTION = 0x005191C0,
+    UI_ACTION_ACTION_MANIPULATION = 14,
+    // ItemStats_C spell slots (OFF_ITEMSTATS_SPELL_ID / _TRIGGER) and the
+    // trigger of a spell the item gives while equipped.
+    ITEMSTATS_SPELL_SLOTS = 5,
+    ITEM_SPELLTRIGGER_ON_EQUIP = 1,
+
     // ---- Camera field of view (src/camera/Fov.cpp) --------------------------
     //
     // CGCamera::CGCamera — `CGCamera *__thiscall(CGCamera *)`: the world

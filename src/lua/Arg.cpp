@@ -14,6 +14,7 @@
 #include "lua/Arg.h"
 
 #include "Game.h"
+#include "unit/Resolve.h"
 
 #include <cfloat>
 #include <cmath>
@@ -145,8 +146,45 @@ bool Fail(void *L, int arg, const char *what, const char *usage, Error *error, c
     return Record(L, Slot{arg, field}, what, usage, error);
 }
 
+bool String(void *L, int arg, const char *usage, const char *&out, bool optional, Error *error) {
+    const Slot at{arg, nullptr};
+    const int present = Present(L, at, usage, optional, error);
+    if (present <= 0)
+        return present == 0;
+    if (!IsString(L, arg))
+        return Record(L, at, nullptr, usage, error);
+    out = ToString(L, arg);
+    return true;
+}
+
 bool FiniteNumber(void *L, int arg, const char *usage, double &out, bool optional, Error *error) {
     return ReadFiniteNumber(L, Slot{arg, nullptr}, usage, out, optional, error);
+}
+
+bool Int32(void *L, int arg, const char *usage, int32_t &out, bool optional, Error *error) {
+    const Slot at{arg, nullptr};
+    const int present = Present(L, at, usage, optional, error);
+    if (present <= 0)
+        return present == 0;
+    const double v = IsNumber(L, arg) ? ToNumber(L, arg) : NAN;
+    if (!(v >= -2147483648.0 && v <= 2147483647.0))
+        return Record(L, at, "outside of expected range -2147483648 to 2147483647", usage, error);
+    out = static_cast<int32_t>(v);
+    return true;
+}
+
+bool UnitToken(void *L, int arg, const char *usage, uint64_t &guid, bool optional, Error *error) {
+    const Slot at{arg, nullptr};
+    guid = 0;
+    const int present = Present(L, at, usage, optional, error);
+    if (present <= 0)
+        return present == 0;
+    const int type = Type(L, arg);
+    if (type != TYPE_NUMBER && type != TYPE_STRING)
+        return Record(L, at, nullptr, usage, error);
+    if (type == TYPE_STRING)
+        guid = Unit::GuidForToken(ToString(L, arg));
+    return true;
 }
 
 bool FiniteFloat(void *L, int arg, const char *usage, float &out, bool optional, Error *error) {

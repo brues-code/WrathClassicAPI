@@ -154,13 +154,10 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       `SendAddonMessage`, `SendAddonMessageLogged`, `SendChatMessage`,
       `PerformEmote`, `GetChannelShortcut`, `GetNumActiveChannels`,
       `GetChatTypeName` and the rest of 3.80's list. S.
-- [ ] **`C_ActionBar`**: `HasAction`, `GetActionTexture`, `GetActionText`,
-      `GetActionCooldown`, `IsUsableAction`, `IsActionInRange`,
-      `IsCurrentAction`, `IsAttackAction`, `IsAutoRepeatAction`,
-      `IsConsumableAction`, `IsEquippedAction`, `IsStackableAction`,
-      `IsItemAction`, `HasBonusActionBar`, `GetActionBarPage`/`SetActionBarPage`,
-      `GetBonusBarOffset`, `IsPossessBarVisible`,
-      `GetItemActionOnEquipSpellID`. `[C]` `action/*`. S.
+- [ ] **`C_ActionBar`**: `GetActionCooldown`, `GetActionCooldownDuration`
+      (a shared `SpellCooldownInfo` builder; `C_Spell.GetSpellCooldown` needs
+      it too). The per-slot reads, pages and bonus bar calls are done:
+      `src/action/BarReads.cpp`, `src/action/Page.cpp`. `[C]` `action/*`. S.
 - [ ] ★ **`C_Item`**: `GetItemCount`, `GetItemFamily`, `GetItemUniqueness(ByID)`,
       `IsConsumableItem`, `IsEquippableItem`, `IsUsableItem`,
       `IsEquippedItemType`, `IsCurrentItem`, `IsDressableItem`, `IsHelpfulItem`,
