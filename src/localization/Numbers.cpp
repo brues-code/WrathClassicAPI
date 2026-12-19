@@ -81,10 +81,11 @@
 // has all five fields. A string naming no locale is "Invalid locale name
 // '<locale>'." in front of the usage.
 
+#include "localization/Numbers.h"
+
 #include "Game.h"
 #include "cvar/CVar.h"
 #include "localization/Locale.h"
-#include "lua/Arg.h"
 
 #include <cmath>
 #include <cstdint>
@@ -308,13 +309,7 @@ std::string Natural(void *L, int64_t n) {
 
 // ---- breakpoints --------------------------------------------------------------------
 
-struct Breakpoint {
-    double breakpoint = 0.0;
-    std::string abbreviation;
-    double significandDivisor = 0.0;
-    double fractionDivisor = 0.0;
-    bool abbreviationIsGlobal = true;
-};
+using Breakpoint = AbbreviationBreakpoint;
 
 struct Default {
     double breakpoint;
@@ -387,39 +382,6 @@ struct Options {
     int locale = kNoLocale; // options.locale's id
 };
 
-bool ReadBreakpoint(void *L, int entry, const char *usage, Breakpoint &b, Arg::Error &e) {
-    const char *abbreviation = nullptr;
-    if (!Arg::FieldFiniteNumber(L, entry, "breakpoint", usage, b.breakpoint, false, &e,
-                                "breakpointData,breakpoint") ||
-        !Arg::FieldString(L, entry, "abbreviation", usage, abbreviation, false, &e, "breakpointData,abbreviation"))
-        return false;
-    b.abbreviation = abbreviation;
-    return Arg::FieldFiniteNumber(L, entry, "significandDivisor", usage, b.significandDivisor, false, &e,
-                                  "breakpointData,significandDivisor") &&
-           Arg::FieldFiniteNumber(L, entry, "fractionDivisor", usage, b.fractionDivisor, false, &e,
-                                  "breakpointData,fractionDivisor") &&
-           Arg::FieldBool(L, entry, "abbreviationIsGlobal", usage, b.abbreviationIsGlobal, true, &e,
-                          "breakpointData,abbreviationIsGlobal");
-}
-
-bool ReadBreakpoints(void *L, int list, const char *usage, std::vector<Breakpoint> &out, Arg::Error &e) {
-    const unsigned int count = Lua::ObjLen(L, list);
-    for (unsigned int i = 1; i <= count; ++i) {
-        Lua::PushNumber(L, i);
-        Lua::GetTable(L, list);
-        const int entry = Lua::GetTop(L);
-        Breakpoint b;
-        const bool ok = Lua::Type(L, entry) == Lua::TYPE_TABLE
-                            ? ReadBreakpoint(L, entry, usage, b, e)
-                            : Arg::Usage(L, entry, usage, &e, "breakpointData");
-        Lua::SetTop(L, entry - 1);
-        if (!ok)
-            return false;
-        out.push_back(std::move(b));
-    }
-    return true;
-}
-
 // Reads the options at stack 2 (0x140D19EF0).
 bool ReadOptions(void *L, const char *usage, Options &o, Arg::Error &e) {
     const int type = Lua::Type(L, 2);
@@ -435,7 +397,7 @@ bool ReadOptions(void *L, const char *usage, Options &o, Arg::Error &e) {
     bool ok = true;
     if (Lua::Type(L, list) == Lua::TYPE_TABLE) {
         o.hasBreakpoints = true;
-        ok = ReadBreakpoints(L, list, usage, o.breakpoints, e);
+        ok = ReadBreakpoints(L, list, usage, o.breakpoints, e, true);
     } else if (Lua::Type(L, list) > Lua::TYPE_NIL) {
         ok = Arg::Usage(L, list, usage, &e, "breakpointData");
     }
@@ -499,9 +461,7 @@ bool AbbreviateNumbersImpl(void *L, Arg::Error &e) {
         return false;
     const std::vector<Breakpoint> list =
         o.hasBreakpoints ? std::move(o.breakpoints) : OptionsAsian(o) ? List(kNumberAsian) : List(kNumber);
-    const Breakpoint *b = Reached(list, number);
-    PushText(L, b != nullptr ? Format("%.14g", Quotient(*b, number) / b->fractionDivisor) + Label(L, *b)
-                             : Format("%.14g", number));
+    PushText(L, Abbreviate(L, list, number));
     return true;
 }
 
@@ -514,13 +474,14 @@ bool AbbreviateLargeNumbersImpl(void *L, Arg::Error &e) {
     const bool asian = OptionsAsian(o);
     const std::vector<Breakpoint> list =
         o.hasBreakpoints ? std::move(o.breakpoints) : asian ? List(kLargeAsian) : List(kLarge);
-    const Breakpoint *b = Reached(list, number);
-    if (b == nullptr) {
+    const Breakpoint *found = Reached(list, number);
+    if (found == nullptr) {
         PushText(L, BreakUp(L, number));
         return true;
     }
-    const char *format = b->fractionDivisor > 1.0 && asian ? "%.2f" : "%.0f";
-    PushText(L, Format(format, Quotient(*b, number) / b->fractionDivisor) + Label(L, *b));
+    const Breakpoint b = *found;
+    const char *format = b.fractionDivisor > 1.0 && asian ? "%.2f" : "%.0f";
+    PushText(L, Format(format, Quotient(b, number) / b.fractionDivisor) + Label(L, b));
     return true;
 }
 
@@ -568,5 +529,52 @@ void RegisterLuaFunctions() {
 const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};
 
 } // namespace
+
+std::vector<AbbreviationBreakpoint> DefaultAbbreviationBreakpoints() {
+    return IsAsian(ClientLocaleId()) ? List(kNumberAsian) : List(kNumber);
+}
+
+std::string Abbreviate(void *L, const std::vector<AbbreviationBreakpoint> &list, double number) {
+    const AbbreviationBreakpoint *found = Reached(list, number);
+    if (found == nullptr)
+        return Format("%.14g", number);
+    const AbbreviationBreakpoint b = *found;
+    return Format("%.14g", Quotient(b, number) / b.fractionDivisor) + Label(L, b);
+}
+
+bool ReadBreakpoint(void *L, int entry, const char *usage, AbbreviationBreakpoint &b, Arg::Error &e, bool nested) {
+    const char *abbreviation = nullptr;
+    if (!Arg::FieldFiniteNumber(L, entry, "breakpoint", usage, b.breakpoint, false, &e,
+                                nested ? "breakpointData,breakpoint" : nullptr) ||
+        !Arg::FieldString(L, entry, "abbreviation", usage, abbreviation, false, &e,
+                          nested ? "breakpointData,abbreviation" : nullptr))
+        return false;
+    b.abbreviation = abbreviation;
+    return Arg::FieldFiniteNumber(L, entry, "significandDivisor", usage, b.significandDivisor, false, &e,
+                                  nested ? "breakpointData,significandDivisor" : nullptr) &&
+           Arg::FieldFiniteNumber(L, entry, "fractionDivisor", usage, b.fractionDivisor, false, &e,
+                                  nested ? "breakpointData,fractionDivisor" : nullptr) &&
+           Arg::FieldBool(L, entry, "abbreviationIsGlobal", usage, b.abbreviationIsGlobal, true, &e,
+                          nested ? "breakpointData,abbreviationIsGlobal" : nullptr);
+}
+
+bool ReadBreakpoints(void *L, int list, const char *usage, std::vector<AbbreviationBreakpoint> &out, Arg::Error &e,
+                     bool nested) {
+    const unsigned int count = Lua::ObjLen(L, list);
+    for (unsigned int i = 1; i <= count; ++i) {
+        Lua::PushNumber(L, i);
+        Lua::GetTable(L, list);
+        const int entry = Lua::GetTop(L);
+        AbbreviationBreakpoint b;
+        const bool ok = Lua::Type(L, entry) == Lua::TYPE_TABLE
+                            ? ReadBreakpoint(L, entry, usage, b, e, nested)
+                            : Arg::Usage(L, entry, usage, &e, nested ? "breakpointData" : nullptr);
+        Lua::SetTop(L, entry - 1);
+        if (!ok)
+            return false;
+        out.push_back(std::move(b));
+    }
+    return true;
+}
 
 } // namespace Localization::Numbers

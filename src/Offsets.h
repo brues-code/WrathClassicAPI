@@ -1692,9 +1692,6 @@ enum Offsets {
     // Table* of a table value is what lua_topointer returns.
     OFF_LUA_TABLE_LSIZENODE = 0x0B, // uint8: log2 of the hash part's size
     OFF_LUA_TABLE_SIZEARRAY = 0x20, // int: the array part's size
-    // str_format (lstrlib.c) — string.format's C function, called directly
-    // so a replaced string.format cannot change what it writes.
-    FUN_LUA_STR_FORMAT = 0x00853C50,
 
     // `FrameScript_FireOnUpdate` — engine's per-frame dispatcher that
     // fires every Lua-bound `OnUpdate` handler.

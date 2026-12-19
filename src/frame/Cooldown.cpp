@@ -1069,14 +1069,15 @@ int __cdecl Script_SetCountdownFormatter(void *L) {
     return 0;
 }
 
-// A new Lua object for the formatter each call, as retail's (probe:
-// rawequal(GetCountdownFormatter(), formatter) is false).
+// A new Lua object for the formatter each call, of the base class
+// NumericFormatter (FormatNumber only) whatever the formatter's own class, as
+// 3.80.2's getter pushes it (0x140C13520).
 int __cdecl Script_GetCountdownFormatter(void *L) {
     void *frame = Self(L);
     if (frame == nullptr)
         return 0;
     if (Text::NumericFormatter::Formatter *formatter = F(frame).countdownFormatter)
-        Text::NumericFormatter::Push(L, formatter);
+        Text::NumericFormatter::PushBase(L, formatter);
     else
         Game::Lua::PushNil(L);
     return 1;

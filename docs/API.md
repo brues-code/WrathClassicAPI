@@ -325,6 +325,7 @@ Conventions:
   - [`StatusBar` timer](#statusbar-timer)
 - [String Util](#string-util)
   - [`C_StringUtil.CreateNumericRuleFormatter()`](#c_stringutilcreatenumericruleformatter)
+  - [`C_StringUtil.CreateAbbreviatedNumberFormatter()`](#c_stringutilcreateabbreviatednumberformatter)
   - [`C_StringUtil.EscapeDecimalNonPrintables(text)`](#c_stringutilescapedecimalnonprintablestext)
   - [`C_StringUtil.EscapeLuaFormatString(text)`](#c_stringutilescapeluaformatstringtext)
   - [`C_StringUtil.EscapeLuaPatterns(text)`](#c_stringutilescapeluapatternstext)
@@ -1467,7 +1468,7 @@ no argument, they turn the flag off. `SetPaused` needs its argument.
 | `SetCountdownAbbrevThreshold(seconds)` / `GetCountdownAbbrevThreshold()` | Between one minute and one hour, time left under this shows as `m:ss`, and above it as whole minutes. Default `120`. |
 | `SetCountdownMillisecondsThreshold(seconds)` / `GetCountdownMillisecondsThreshold()` | Time left under this shows tenths, such as `4.3`. Default `0`. |
 | `SetMinimumCountdownDuration(milliseconds)` / `GetMinimumCountdownDuration()` | Only a cooldown longer than this shows numbers. It is compared with the whole duration, not the time left. Default `2000`. |
-| `SetCountdownFormatter([formatter])` / `GetCountdownFormatter()` | Lets a [`NumericRuleFormatter`](#c_stringutilcreatenumericruleformatter) write the numbers from the seconds left. `nil` goes back to the built-in numbers. |
+| `SetCountdownFormatter([formatter])` / `GetCountdownFormatter()` | Lets a formatter from [`C_StringUtil.CreateNumericRuleFormatter`](#c_stringutilcreatenumericruleformatter) or [`CreateAbbreviatedNumberFormatter`](#c_stringutilcreateabbreviatednumberformatter) write the numbers from the seconds left. `nil` goes back to the built-in numbers. |
 
 The three texture setters take a file path, or `""` for a solid colour.
 Without `r, g, b` the colour stays as it was. A file that does not load
@@ -1505,7 +1506,8 @@ A countdown formatter gets the seconds left without rounding, and writes
 the whole text. The frame shares the formatter, so later changes to its
 breakpoints show. A format error shows no numbers.
 `GetCountdownFormatter()` returns a new object for the same formatter
-each time.
+each time. The object is a `NumericFormatter`, which has only
+`FormatNumber`.
 
 ```lua
 local tenths = C_StringUtil.CreateNumericRuleFormatter()
@@ -1863,7 +1865,7 @@ d:GetElapsedPercent()      -- 0 to 1
 | `HasStarted([modifier])` / `HasExpired([modifier])` / `IsActive([modifier])` | Returns `true` at or after the start, at or after the end, and between the two. A zero span has started and expired. |
 | `IsZero()` | Returns `true` when the length is `0`. |
 | `GetModRate()` | Returns the mod rate. |
-| `FormatElapsedDuration(formatter [, modifier])` / `FormatRemainingDuration(...)` / `FormatTotalDuration(...)` | Returns the time gone, the time left or the length as text, made by a `NumericRuleFormatter` (see [`C_StringUtil.CreateNumericRuleFormatter`](#c_stringutilcreatenumericruleformatter)). |
+| `FormatElapsedDuration(formatter [, modifier])` / `FormatRemainingDuration(...)` / `FormatTotalDuration(...)` | Returns the time gone, the time left or the length as text, made by a formatter from [`C_StringUtil.CreateNumericRuleFormatter`](#c_stringutilcreatenumericruleformatter) or [`CreateAbbreviatedNumberFormatter`](#c_stringutilcreateabbreviatednumberformatter). |
 | `EvaluateElapsedDuration(curve [, modifier])` / `EvaluateRemainingDuration(...)` / `EvaluateTotalDuration(...)` / `EvaluateElapsedPercent(...)` / `EvaluateRemainingPercent(...)` | Returns the value of `curve` (from [`C_CurveUtil`](#curve)) at the time gone, the time left, the length, or the part gone or left (`0` to `1`). A curve of numbers gives a number, and a curve of colors gives a new `ColorMixin`. The curve is necessary. |
 | `GetClock()` | Returns `nil`: the span runs on `GetTime()`. |
 | `GetClockTime()` | Returns `GetTime()`. |
@@ -6147,7 +6149,7 @@ end
 Returns a `NumericRuleFormatter`, which turns numbers into text by rules
 for ranges of values. Each rule is a breakpoint, and
 `formatter:FormatNumber(value)` uses the breakpoint with the largest
-`threshold` that `value` reaches.
+`threshold` that is equal to or less than `value`.
 
 ```lua
 local f = C_StringUtil.CreateNumericRuleFormatter()
@@ -6168,39 +6170,99 @@ A breakpoint is a table:
 
 | Field | Description |
 |---|---|
-| `threshold` | Required. The smallest value the breakpoint applies to. |
-| `format` | Required. A `string.format` format, with one specifier, or one for each component. |
+| `threshold` | Required. The smallest value that the breakpoint applies to. |
+| `format` | Required. A format, with one specifier, or one for each component. See the notes on the format below. |
 | `step` | Rounds the value to a multiple of this first. `0` or less rounds nothing. |
 | `rounding` | How `step` rounds: an `Enum.NumericRuleFormatRounding`. Default `Nearest`. |
 | `min` / `max` | Then raise a smaller value to `min`, and lower a larger one to `max`. |
 | `components` | A list of components. Each one makes one format argument from the value. Without components, the value is the one argument. |
 
 A component is a table of `div` (divide by this), then `mod` (take the
-remainder of a division by this), then `step` and `rounding`, as above.
-Each field is optional. A `div` or `mod` of `0` does nothing.
+remainder of a division by this, with the sign of the value: `-65` with
+`mod = 60` gives `-5`), then `step` and `rounding`, as above. Each field is
+optional. A `div` or `mod` of `0` or less does nothing. Each component starts
+from the value after the `step`, `min` and `max` of its breakpoint.
 
-`Enum.NumericRuleFormatRounding`: `Nearest` (0, a half rounds up), `Up`
-(1), `Down` (2).
+Each number field must be a finite number. `rounding` cuts a fraction to a
+whole number, so `1.7` is `Up`.
+
+`Enum.NumericRuleFormatRounding`:
+
+| Name | Value | Description |
+|---|---|---|
+| `Nearest` | `0` | To the nearest multiple. A positive value halfway between two multiples goes up: `2.5` gives `3`. A negative value goes to the multiple nearer to zero: `-2.5` and `-2.6` give `-2`. |
+| `Up` | `1` | To the next larger multiple. |
+| `Down` | `2` | To the next multiple nearer to zero: `2.5` gives `2`, and `-2.5` gives `-2`. |
+
+The formatter selects the breakpoint before it rounds: with breakpoints at
+`0` (`step = 1`, `Up`) and at `60`, `59.5` uses the first one and gives
+`"60"`.
+
+Notes on the format:
+
+- It takes `%d`, `%i`, `%o`, `%u`, `%x`, `%X`, `%c`, `%e`, `%E`, `%f`, `%g`,
+  `%G`, `%s` and `%%`. `%t`, `%F` and `%T` are the same as `%f`. Any other
+  option is an error.
+- `%1$` to `%9$` select a value by its position, for example `"%2$d %1$d"`.
+- `%d` cuts a fraction: `4.7` gives `"4"`. `%s` writes a number as
+  `tostring` does. Color codes such as `"|cffff3333%d|r"` pass through.
+- The text stops at 1023 characters, and at a zero byte from `%c`.
 
 | Method | Description |
 |---|---|
-| `AddBreakpoint(breakpoint)` | Adds a breakpoint. Breakpoints with equal thresholds keep the order you add them in. |
-| `SetBreakpoints(breakpoints)` | Replaces every breakpoint with the list. If any entry is wrong, none change. |
-| `GetBreakpoints()` | Returns new tables for the breakpoints, largest threshold first, with every field filled in. `min` and `max` are there only when set. |
+| `AddBreakpoint(breakpoint)` | Adds a breakpoint, after every breakpoint with the same or a larger threshold. |
+| `SetBreakpoints(breakpoints)` | Replaces every breakpoint with the list, sorted from the largest threshold to the smallest. If any entry is wrong, none change. With more than 32 breakpoints, the order of equal thresholds is not known. |
+| `GetBreakpoints()` | Returns new tables for the breakpoints, largest threshold first. `step` and `rounding` are `0` when not set, and `components` is an empty table. `min` and `max` are there only when set. |
 | `ClearBreakpoints()` | Removes every breakpoint. |
 | `Copy()` | Returns a new formatter with the same breakpoints. |
 | `FormatNumber(value)` | Returns the text for `value`, which must be a finite number. Below every threshold, `value` is written as `tostring` writes it. |
 
-A wrong breakpoint field raises an error that names the field. A format
-that asks for more arguments than there are raises an error that starts
-`NumericFormatter:FormatNumber(): `. `tostring(formatter)` gives
-`"NumericRuleFormatter: <address>"`, and `getmetatable(formatter)` is
-`false`. You can store your own values on a formatter, except under its
-method names, which are read-only. `Copy` does not copy them. Two values of
-the same formatter are equal (`==`), so the formatter that
-`Cooldown:GetCountdownFormatter` returns is equal to the one you set.
+A wrong breakpoint field raises an error that names the field, such as
+`Current Field: [components,div]`. A format that asks for more values than
+the breakpoint gives, or has an option that is not in the list, raises an
+error that starts `NumericFormatter:FormatNumber(): `.
+`tostring(formatter)` gives `"NumericRuleFormatter: <address>"`, and
+`getmetatable(formatter)` is `false`. You can store your own values on a
+formatter, except under its method names, which are read-only. `Copy` does
+not copy them. Two values of the same formatter are equal (`==`).
 `Cooldown:SetCountdownFormatter` takes a formatter; see
 [Countdown numbers](#countdown-numbers).
+
+### `C_StringUtil.CreateAbbreviatedNumberFormatter()`
+
+Returns an `AbbreviatedNumberFormatter`, which shortens numbers with an
+abbreviation as [`AbbreviateNumbers`](#abbreviatenumbersnumber-options)
+does. Its breakpoints are tables of the same five fields. A new formatter
+has the default breakpoints for the client's language.
+
+```lua
+local formatter = C_StringUtil.CreateAbbreviatedNumberFormatter()
+formatter:FormatNumber(1234)    -- "1.2K"
+formatter:FormatNumber(12345)   -- "12K"
+formatter:FormatNumber(999)     -- "999"
+formatter:SetBreakpoints({
+    { breakpoint = 100, abbreviation = "h", significandDivisor = 10, fractionDivisor = 10,
+      abbreviationIsGlobal = false },
+})
+formatter:FormatNumber(1234)    -- "12.3h"
+```
+
+| Method | Description |
+|---|---|
+| `AddBreakpoint(breakpoint)` | Adds a breakpoint, after every breakpoint with the same or a larger `breakpoint`. |
+| `SetBreakpoints(breakpoints)` | Replaces every breakpoint with the list, sorted from the largest `breakpoint` to the smallest. If any entry is wrong, none change. |
+| `GetBreakpoints()` | Returns new tables for the breakpoints, largest first, with all five fields. |
+| `ClearBreakpoints()` | Removes every breakpoint. |
+| `ResetBreakpoints()` | Puts back the default breakpoints for the client's language. |
+| `Copy()` | Returns a new formatter with the same breakpoints. |
+| `FormatNumber(value)` | Returns the text for `value`, which must be a finite number, as `AbbreviateNumbers` writes it. |
+
+`breakpoint`, `significandDivisor` and `fractionDivisor` must be more than
+`0`. If one is not, `AddBreakpoint` and `SetBreakpoints` raise an error
+that starts `AbbreviatedNumberFormatter:`. You can store your own values on
+the formatter, as on a `NumericRuleFormatter`. Two values of the same
+formatter are equal (`==`). `Cooldown:SetCountdownFormatter` takes this
+formatter too.
 
 The functions that follow change text and write numbers as text. Each
 function raises an error when an argument has the wrong type. A `text`
