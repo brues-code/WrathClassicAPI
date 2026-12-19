@@ -3080,12 +3080,17 @@ conditionals as well. Each takes the `no` prefix, like the others.
 | `[resting]` | You are resting (in an inn or a city). |
 | `[canexitvehicle]` | You can leave the vehicle seat you are in. |
 | `[petbattle]` | You are in a pet battle. This is never true. |
+| `[possessbar]` | The action bar shows the abilities of a unit you control: a possessed unit, or a vehicle seat that shows its abilities. |
+| `[shapeshift]` | The action bar shows the spells of your form (a form that brings its own spells). |
+| `[overridebar]` | The action bar shows a set of spells that replaces yours for an encounter or a quest. |
+| `[extrabar]` | An extra action button is shown. This is never true. |
 
 ```lua
 /cast [known:Frostfire Bolt] Frostfire Bolt; Frostbolt
 /cast [known:48785/48784] Flash of Light
 /use [resting] Hearthstone
 /click [canexitvehicle] VehicleMenuBarLeaveButton
+/run RegisterStateDriver(MyBar, "visibility", "[overridebar][possessbar] hide; show")
 ```
 
 ---

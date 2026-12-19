@@ -4845,6 +4845,17 @@ enum Offsets {
     // CGPlayerData flags (OFF_PLAYER_DATA_FLAGS), as Script_IsResting
     // (0x0060DD40) reads it.
     PLAYER_FLAG_RESTING = 0x20,
+    // CGActionBar::m_tempPageActiveFlags: the temporary pages that put the
+    // action bar on bonus bar 5 (CGActionBar::UpdateBonusBar 0x005A83C0).
+    // ACTIONBAR_TEMP_PAGE_PET: you control a possessed unit or a vehicle seat
+    // that shows its abilities (CGPetInfo::UpdatePetTempBar 0x005D4AD0);
+    // _SHAPESHIFT: your form has preset spells (UpdateShapeShiftBar
+    // 0x005ABAC0); _OVERRIDE_SPELLS: an OverrideSpellData set is active
+    // (UpdateOverrideSpellBar 0x005ABB40).
+    VAR_ACTIONBAR_TEMP_PAGES = 0x00C1E5A0,
+    ACTIONBAR_TEMP_PAGE_PET = 0x1,
+    ACTIONBAR_TEMP_PAGE_SHAPESHIFT = 0x2,
+    ACTIONBAR_TEMP_PAGE_OVERRIDE_SPELLS = 0x4,
 
     // CGPlayer_C::GetLanguageSkill — `int __thiscall(player, uint language,
     // uint *skill)`: the active player's skill in a Languages.dbc language

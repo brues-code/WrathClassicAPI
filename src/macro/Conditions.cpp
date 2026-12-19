@@ -21,10 +21,21 @@
 //                      the seat's can-exit flag, or a taxi, which 3.3.5
 //                      cannot leave early, so not here);
 //   [petbattle]        you are in a pet battle (FUN_141AB3020): never, here.
+//   [possessbar], [shapeshift], [overridebar], [extrabar]
+//                      the action bar shows a temporary page: 3.80.2 keeps
+//                      them as bits 0..3 of one word (DAT_1468CFC48), set
+//                      with HasVehicleActionBar, HasTempShapeshiftActionBar
+//                      and HasOverrideActionBar, the extra bar being an
+//                      override set flagged 0x8. 3.3.5 keeps the first three
+//                      on the same terms in CGActionBar's temporary-page
+//                      flags (see Offsets.h); no 3.3.5 OverrideSpellData
+//                      record carries 0x8, so [extrabar] is never true.
+// Not ported: [talent:row/column] (talent rows, which Wrath's trees lack)
+// and [pvpcombat].
 //
 // 3.3.5's parser and evaluator are table driven (see Offsets.h): the
 // engine's 33 names and evaluators are copied into longer tables with these
-// appended, and the three code sites that read the tables, and the two that
+// appended, and the two code sites that read the tables, and the two that
 // hold their count, are pointed at them. The engine then parses "no", the
 // ':' arguments and the '/' alternatives, and evaluates, as it does its own.
 
@@ -104,6 +115,24 @@ int __cdecl EvaluateCanExitVehicle(const uint64_t *, const Args *) {
 
 int __cdecl EvaluatePetBattle(const uint64_t *, const Args *) { return 0; }
 
+bool TempPageShown(uint32_t page) {
+    return (*reinterpret_cast<const uint32_t *>(static_cast<uintptr_t>(Offsets::VAR_ACTIONBAR_TEMP_PAGES)) & page) != 0;
+}
+
+int __cdecl EvaluatePossessBar(const uint64_t *, const Args *) {
+    return TempPageShown(Offsets::ACTIONBAR_TEMP_PAGE_PET);
+}
+
+int __cdecl EvaluateShapeshift(const uint64_t *, const Args *) {
+    return TempPageShown(Offsets::ACTIONBAR_TEMP_PAGE_SHAPESHIFT);
+}
+
+int __cdecl EvaluateOverrideBar(const uint64_t *, const Args *) {
+    return TempPageShown(Offsets::ACTIONBAR_TEMP_PAGE_OVERRIDE_SPELLS);
+}
+
+int __cdecl EvaluateExtraBar(const uint64_t *, const Args *) { return 0; }
+
 struct Condition {
     const char *name;
     Evaluate_t evaluate;
@@ -114,6 +143,10 @@ constexpr Condition kAdded[] = {
     {"resting", &EvaluateResting},
     {"canexitvehicle", &EvaluateCanExitVehicle},
     {"petbattle", &EvaluatePetBattle},
+    {"possessbar", &EvaluatePossessBar},
+    {"overridebar", &EvaluateOverrideBar},
+    {"extrabar", &EvaluateExtraBar},
+    {"shapeshift", &EvaluateShapeshift},
 };
 
 constexpr size_t kEngineCount = Offsets::MACRO_CONDITION_COUNT;
