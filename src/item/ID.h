@@ -22,4 +22,9 @@ namespace Item::ID {
 // null/unpopulated items so callers can short-circuit to a nil push.
 int FromCGItem(const uint8_t *item);
 
+// A held item's live stack count (ITEM_FIELD_STACK_COUNT) — what
+// `GetContainerItemInfo` reports as its count, not the item's max stack.
+// 0 for null/unpopulated items.
+int StackCount(const uint8_t *item);
+
 } // namespace Item::ID

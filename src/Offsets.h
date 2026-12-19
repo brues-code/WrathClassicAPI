@@ -1073,6 +1073,64 @@ enum Offsets {
     FUN_ITEM_QUALITY_COLOR_STRING = 0x0061A530,
     ITEM_QUALITY_ENGINE_COUNT = 8,
 
+    // What the C_Item player-state queries call (src/item/Count.cpp,
+    // Equipped.cpp, Usable.cpp), as 3.3.5's own Script_GetItemCount
+    // (0x0051C2E0), Script_IsUsableItem (0x0051C450), Script_IsEquippedItem
+    // (0x0051C690), Script_IsEquippedItemType (0x0051C740), Script_IsCurrentItem
+    // (0x005110D0) and Script_IsItemInRange (0x0051C9C0) call them. The bag
+    // functions are __thiscall on the player's CGBag_C (player +
+    // OFF_PLAYER_INVENTORY_MANAGER).
+    //   CGBag_C::GetItemTypeCount(int itemID, uint flags) -> int
+    //   CGBag_C::GetItemTypeCharges(int itemID, uint flags) -> int
+    //   CGBag_C::FindItemOfType(int itemID, uint flags) -> CGItem_C *
+    //   CGBag_C::FindItem(callback, void *param, WOWGUID *container,
+    //                     uint *slot, uint flags) -> CGItem_C *
+    FUN_BAG_GET_ITEM_TYPE_COUNT = 0x00754D00,
+    FUN_BAG_GET_ITEM_TYPE_CHARGES = 0x00754D50,
+    FUN_BAG_FIND_ITEM_OF_TYPE = 0x00754A20,
+    FUN_BAG_FIND_ITEM = 0x007546F0,
+    BAG_SEARCH_EQUIPMENT = 0x1,
+    BAG_SEARCH_BANK = 0x8,
+    BAG_SEARCH_CHARGES = 0x80,
+    // FindItem callbacks Script_IsEquippedItemType passes: an item that fits
+    // inventory type *param, and an item whose class or subclass name is the
+    // string param.
+    FUN_BAG_MATCH_INVENTORY_TYPE = 0x005176F0,
+    FUN_BAG_MATCH_CLASS_NAME = 0x00517740,
+    // CGItem_C::GetUsableSpellCharges — `int __thiscall(item)`;
+    // CGItem_C::NumBaseCharges — `int __cdecl(int itemID)`;
+    // CGItem_C::GetSpellCooldownInfo — `void __thiscall(item, uint *cooldown,
+    // uint *categoryCooldown, uint *category)`; CGItem_C::GetCooldowns — `void
+    // __cdecl(int itemID, uint *cooldown, uint *categoryCooldown, uint
+    // *category)`.
+    FUN_ITEM_GET_USABLE_SPELL_CHARGES = 0x00706F40,
+    FUN_ITEM_NUM_BASE_CHARGES = 0x00706BF0,
+    FUN_ITEM_GET_SPELL_COOLDOWN_INFO = 0x00707E90,
+    FUN_ITEM_GET_COOLDOWNS = 0x00706C50,
+    // ItemStats flag: the item ignores the arena's ban on long-cooldown and
+    // charge-limited items.
+    ITEM_FLAG_IGNORE_DEFAULT_ARENA_RESTRICTIONS = 0x200000,
+    ITEM_ARENA_MAX_COOLDOWN_MS = 900000,
+    // Spell_C_GetSpellReagentUses — `int __cdecl(int spellID)`: how many casts
+    // the carried reagents allow, 0 when the spell takes none.
+    // Spell_C_NeedsCooldownEvent — `int __cdecl(int itemID)`: the item's
+    // cooldown waits on an event (and its data is requested).
+    // Spell_C_IsUsableAction — `bool __cdecl(CGUnit_C *, const SpellRec *,
+    // const WOWGUID &target, const ItemStats_C *item, bool ignoreControl)`.
+    // Spell_C_HaveSpellPower — `bool __cdecl(CGUnit_C *, const SpellRec *)`.
+    // Spell_C_IsCurrentItem — `bool __cdecl(int itemID)`: a pending cast came
+    // from that item. IsItemInRange also calls FUN_SPELL_RANGE_CHECK_SELECTED.
+    FUN_SPELL_REAGENT_USES = 0x00801770,
+    FUN_SPELL_NEEDS_COOLDOWN_EVENT = 0x0080AC10,
+    FUN_SPELL_IS_USABLE_ACTION = 0x0080B5D0,
+    FUN_SPELL_HAVE_SPELL_POWER = 0x008017E0,
+    FUN_SPELL_IS_CURRENT_ITEM = 0x00805FC0,
+    // SStrCmpI / SStrCmpUTF8I — `int __stdcall(const char *, const char *,
+    // uint maxChars)`, 0 for equal ignoring case.
+    FUN_SSTR_CMP_I = 0x0076E780,
+    FUN_SSTR_CMP_UTF8_I = 0x0076EA40,
+    STORM_MAX_STR = 0x7FFFFFFF,
+
     // `const char *__cdecl CGTooltip::GetItemHyperlinkString(CGItem_C *item)`:
     // the full link of a held item instance (enchant, gems, random suffix,
     // seed, player level) — what stock `GetContainerItemLink` returns. Writes a

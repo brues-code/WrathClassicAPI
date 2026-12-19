@@ -167,6 +167,12 @@ Conventions:
   - [`C_Item.GetItemClassInfo(classID)` / `GetItemSubClassInfo(classID, subClassID)`](#c_itemgetitemclassinfoclassid--getitemsubclassinfoclassid-subclassid)
   - [`C_Item.GetItemInventorySlotInfo(inventoryType)` / `GetItemInventorySlotKey(inventoryType)`](#c_itemgetiteminventoryslotinfoinventorytype--getiteminventoryslotkeyinventorytype)
   - [`C_Item.GetItemSetInfo(setID)`](#c_itemgetitemsetinfosetid)
+  - [`C_Item.GetItemCount(item [, includeBank, includeUses])`](#c_itemgetitemcountitem--includebank-includeuses)
+  - [`C_Item.GetStackCount(itemLocation)`](#c_itemgetstackcountitemlocation)
+  - [`C_Item.IsEquippedItem(item)` / `IsEquippedItemType(type)`](#c_itemisequippeditemitem--isequippeditemtypetype)
+  - [`C_Item.IsUsableItem(item)`](#c_itemisusableitemitem)
+  - [`C_Item.IsCurrentItem(item)`](#c_itemiscurrentitemitem)
+  - [`C_Item.IsItemInRange(item, unit)`](#c_itemisiteminrangeitem-unit)
   - [Item globals](#item-globals)
   - [`GetInventoryItemRepairCost(invSlot)`](#getinventoryitemrepaircostinvslot)
   - [`ContinuableContainer`](#continuablecontainer)
@@ -2981,6 +2987,69 @@ Returns the name of an item set, or `nil` for an unknown set.
 
 ```lua
 C_Item.GetItemSetInfo(209)  -- "Battlegear of Might"
+```
+
+### `C_Item.GetItemCount(item [, includeBank, includeUses])`
+
+Returns how many of the item you have in your bags and equipment.
+
+- `includeBank`: also count the bank.
+- `includeUses`: for an item that doesn't stack, count the uses left instead.
+  An item whose charges run out counts its charges. An item whose spell takes
+  reagents counts how many casts your reagents allow.
+
+`C_Item.GetItemCount` also accepts the two flags `includeReagentBank` and
+`includeAccountBank` after these. They change nothing, because the game has no
+reagent bank or account bank. Each flag counts as set for any value except
+`false` and `nil`.
+
+```lua
+C_Item.GetItemCount(6948)          -- 1 (Hearthstone)
+C_Item.GetItemCount(2589, true)    -- Linen Cloth in bags and bank
+```
+
+### `C_Item.GetStackCount(itemLocation)`
+
+Returns the stack size of the item at `itemLocation`. An empty or invalid
+location raises a usage error.
+
+```lua
+C_Item.GetStackCount({bagID = 0, slotIndex = 1})
+```
+
+### `C_Item.IsEquippedItem(item)` / `IsEquippedItemType(type)`
+
+`IsEquippedItem` returns `true` when you wear an item with the itemID that
+`item` names.
+
+`IsEquippedItemType` returns `true` when you wear an item of type `type`. The
+type can be:
+
+- An inventory type, by its global string name (`"INVTYPE_HEAD"`) or its text
+  (`"Head"`).
+- An item class or subclass name (`"Mail"`, `"Shields"`).
+
+Case is ignored.
+
+### `C_Item.IsUsableItem(item)`
+
+Returns `usable, noMana`. `usable` is `true` when you carry the item and can
+use it now. `noMana` is `true` when only the spell's cost is missing. An item
+that has no spell is usable when you carry it. In an arena, items with limited
+charges or a cooldown of more than 15 minutes are not usable.
+
+### `C_Item.IsCurrentItem(item)`
+
+Returns `true` while a cast you started with the item is in progress.
+
+### `C_Item.IsItemInRange(item, unit)`
+
+Returns `true` when `unit` is in range of the item's spell, `false` when it is
+not. It returns `nil` when there is no answer: the item has no spell, `unit`
+names no unit, or the spell has no range check.
+
+```lua
+C_Item.IsItemInRange(6450, "target")  -- Silk Bandage: true, false, or nil with no target
 ```
 
 ### Item globals

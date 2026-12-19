@@ -135,19 +135,6 @@ bool Encode(int bagID, int slotInBag, Endpoint *out) {
     return out->container.valid();
 }
 
-// Live stack count of an item — what `GetContainerItemInfo` reports as its
-// count, not the item's max stack.
-int StackCount(const uint8_t *item) {
-    if (item == nullptr)
-        return 0;
-    auto *fields = *reinterpret_cast<const uint8_t *const *>(
-        item + Offsets::OFF_ITEM_FIELD_BLOCK);
-    if (fields == nullptr)
-        return 0;
-    return *reinterpret_cast<const int *>(
-        fields + Offsets::OFF_ITEM_FIELD_STACK_COUNT);
-}
-
 // The item's max stack, from its cached item-stats record; 0 if not cached.
 int MaxStack(int itemID) {
     const uint8_t *record = Cache::Record(Cache::KIND_ITEM, static_cast<uint32_t>(itemID));
@@ -213,7 +200,7 @@ bool MoveCount(int srcBag, int srcSlot, int dstBag, int dstSlot, int count) {
     if (!Prepare(srcBag, srcSlot, dstBag, dstSlot, &r))
         return false;
 
-    const int stack = StackCount(r.srcItem);
+    const int stack = Item::ID::StackCount(r.srcItem);
     if (count > stack)
         return false; // the server would refuse it; fail locally instead
     if (count == stack) {
@@ -226,7 +213,7 @@ bool MoveCount(int srcBag, int srcSlot, int dstBag, int dstSlot, int count) {
         if (dstItem != nullptr) {
             const int itemID = Item::ID::FromCGItem(r.srcItem);
             if (Item::ID::FromCGItem(dstItem) != itemID ||
-                StackCount(dstItem) + count > MaxStack(itemID))
+                Item::ID::StackCount(dstItem) + count > MaxStack(itemID))
                 return false;
         }
         return Containers(srcBag, srcSlot, dstBag, dstSlot);

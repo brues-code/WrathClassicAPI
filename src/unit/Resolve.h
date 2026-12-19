@@ -36,15 +36,23 @@ inline void *ResolveToken(const char *token) {
     return reinterpret_cast<Fn>(Offsets::FUN_RESOLVE_UNIT_TOKEN)(token);
 }
 
+// The engine's Script_GetGUIDFromToken: false when `token` names no unit, else
+// the GUID in `out`. `defaultToTarget` is the engine's own flag, which
+// IsItemInRange passes.
+inline bool TokenToGuid(const char *token, uint64_t &out, bool defaultToTarget) {
+    out = 0;
+    if (token == nullptr)
+        return false;
+    using Fn = char(__cdecl *)(const char *token, uint64_t *out, char defaultToTarget);
+    return reinterpret_cast<Fn>(Offsets::FUN_TOKEN_TO_GUID)(token, &out, defaultToTarget ? 1 : 0) != 0;
+}
+
 // The GUID a unit token names, or 0 — the engine's Script_GetGUIDFromToken.
 // Unlike ResolveToken it also names a group member outside the client's
 // object-sync range, from the group roster.
 inline uint64_t GuidForToken(const char *token) {
-    if (token == nullptr)
-        return 0;
-    using Fn = char(__cdecl *)(const char *token, uint64_t *out, char defaultToTarget);
     uint64_t guid = 0;
-    reinterpret_cast<Fn>(Offsets::FUN_TOKEN_TO_GUID)(token, &guid, 0);
+    TokenToGuid(token, guid, false);
     return guid;
 }
 

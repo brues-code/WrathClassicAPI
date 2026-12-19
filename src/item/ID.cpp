@@ -33,6 +33,15 @@ int FromCGItem(const uint8_t *item) {
         instance + Offsets::OFF_INSTANCE_BLOCK_ITEM_ID));
 }
 
+int StackCount(const uint8_t *item) {
+    if (item == nullptr)
+        return 0;
+    auto *fields = *reinterpret_cast<const uint8_t *const *>(item + Offsets::OFF_ITEM_FIELD_BLOCK);
+    if (fields == nullptr)
+        return 0;
+    return *reinterpret_cast<const int *>(fields + Offsets::OFF_ITEM_FIELD_STACK_COUNT);
+}
+
 namespace {
 
 // `C_Item.GetItemID(itemLocation)` — itemID of the item at the given

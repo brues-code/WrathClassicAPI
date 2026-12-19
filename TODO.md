@@ -157,13 +157,12 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
 - [x] **`C_ActionBar`**: the per-slot reads, cooldowns, pages and bonus bar
       calls. `src/action/BarReads.cpp`, `src/action/Page.cpp`,
       `src/spell/Cooldown.cpp`. `[C]` `action/*`. S.
-- [ ] ★ **`C_Item`**: the item data lookups are done (`src/item/Traits.cpp`,
-      `Gem.cpp`, `Uniqueness.cpp`, `Class.cpp`, `QualityColor.cpp`,
-      `InventorySlot.cpp`, `Set.cpp`, `FrameXML/Deprecated_Item.lua`). Left:
-      `GetItemCount`, `GetStackCount`, `IsUsableItem`, `IsEquippedItemType`,
-      `IsCurrentItem`, `IsEquippedItem`, `IsItemInRange`; `PickupItem`,
-      `EquipItemByName`, `UseItemByName`, `DropItemOnUnit`, the lock calls;
-      the confirmations (`ConfirmBindOnUse`, `BindEnchant`, `ReplaceEnchant`,
+- [ ] ★ **`C_Item`**: the item data lookups and the player-state queries are
+      done (`src/item/Traits.cpp`, `Gem.cpp`, `Uniqueness.cpp`, `Class.cpp`,
+      `QualityColor.cpp`, `InventorySlot.cpp`, `Set.cpp`, `Count.cpp`,
+      `Equipped.cpp`, `Usable.cpp`, `FrameXML/Deprecated_Item.lua`). Left:
+      `PickupItem`, `EquipItemByName`, `UseItemByName`, `DropItemOnUnit`, the
+      lock calls; the confirmations (`ConfirmBindOnUse`, `BindEnchant`, `ReplaceEnchant`,
       `ReplaceTradeEnchant`, `EndRefund`, `EndBoundTradeable`, …).
       `[C]` `item/*`. S each.
 - [ ] ★ **`C_Spell`**: `IsSpellUsable`, `IsCurrentSpell`,
