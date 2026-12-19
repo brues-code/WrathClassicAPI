@@ -49,6 +49,7 @@ FrameXML\BindingStrings.lua
 FrameXML\SlashCommands.lua
 FrameXML\Deprecated_ActionBar.lua
 FrameXML\Deprecated_Item.lua
+FrameXML\ContainerFrame.lua
 FrameXML\ActionButtonUseKeyDown.lua
 Options\Choices.lua
 Options\Panel.lua

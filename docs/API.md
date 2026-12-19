@@ -59,6 +59,17 @@ Conventions:
   - [`C_Container.MoveItem(srcBag, srcSlot, dstBag, dstSlot, count)`](#c_containermoveitemsrcbag-srcslot-dstbag-dstslot-count)
   - [`C_Container.GetContainerItemRepairCost(bagID, slot)`](#c_containergetcontaineritemrepaircostbagid-slot)
   - [`C_Container.CalculateTotalNumberOfFreeBagSlots()`](#c_containercalculatetotalnumberoffreebagslots)
+  - [`Enum.BagIndex`](#enumbagindex)
+  - [`C_Container.GetContainerNumSlots(bagID)`](#c_containergetcontainernumslotsbagid)
+  - [`C_Container.GetContainerItemInfo(bagID, slot)`](#c_containergetcontaineriteminfobagid-slot)
+  - [`C_Container.GetContainerItemID` / `HasContainerItem` / `GetContainerItemLink`](#c_containergetcontaineritemidbagid-slot--hascontaineritembagid-slot--getcontaineritemlinkbagid-slot)
+  - [`C_Container.GetContainerItemDurability(bagID, slot)`](#c_containergetcontaineritemdurabilitybagid-slot)
+  - [`C_Container.GetContainerItemGems(bagID, slot)`](#c_containergetcontaineritemgemsbagid-slot)
+  - [`C_Container.GetContainerItemQuestInfo(bagID, slot)`](#c_containergetcontaineritemquestinfobagid-slot)
+  - [`C_Container.GetContainerItemCooldown` / `GetItemCooldown`](#c_containergetcontaineritemcooldownbagid-slot--getitemcooldownitemid)
+  - [`C_Container.GetContainerNumFreeSlots` / `GetContainerFreeSlots`](#c_containergetcontainernumfreeslotsbagid--getcontainerfreeslotsbagid)
+  - [`C_Container.ContainerIDToInventoryID(bagID)`](#c_containercontaineridtoinventoryidbagid)
+  - [`C_Container.GetBagName(bagID)`](#c_containergetbagnamebagid)
 - [Cooldown](#cooldown)
   - [`Cooldown` frame methods](#cooldown-frame-methods)
   - [Countdown numbers](#countdown-numbers)
@@ -1043,6 +1054,157 @@ end
 Only general-purpose bags count. Profession bags (herb, mining, soul
 shard, quiver, ammo pouch and so on) are left out, since most items can't
 go in them. The bank isn't included.
+
+### `Enum.BagIndex`
+
+The numbers the bag functions use for each container:
+
+| Field | Value | Container |
+|---|---|---|
+| `Keyring` | `-2` | Keyring |
+| `Bank` | `-1` | Bank, main window |
+| `Backpack` | `0` | Backpack |
+| `Bag_1` – `Bag_4` | `1` – `4` | Equipped bags |
+| `BankBag_1` – `BankBag_7` | `5` – `11` | Bank bags |
+
+Bank bags are only visible while the bank window is open. Until then they read
+as empty bag slots.
+
+### `C_Container.GetContainerNumSlots(bagID)`
+
+Returns how many slots a container has: 16 for the backpack, 28 for the bank,
+32 for the keyring, and the bag's own size for a bag. Returns `0` for an empty
+bag slot and for a number that names no container.
+
+```lua
+for bag = Enum.BagIndex.Backpack, NUM_TOTAL_BAG_FRAMES do
+    for slot = 1, C_Container.GetContainerNumSlots(bag) do
+        -- ...
+    end
+end
+```
+
+`NUM_TOTAL_BAG_FRAMES` is the number of equipped bags (4), and
+`ContainerFrame_GetContainerNumSlots(bagID)` returns the same as
+`C_Container.GetContainerNumSlots`.
+
+### `C_Container.GetContainerItemInfo(bagID, slot)`
+
+Returns a table describing the item in a bag slot, or nothing for an empty
+slot:
+
+| Field | Meaning |
+|---|---|
+| `iconFileID` | The item's icon texture |
+| `stackCount` | How many items are in the stack |
+| `isLocked` | The item is locked by a move, trade or mail in progress |
+| `quality` | The item's quality (`Enum.ItemQuality`); `nil` while the item isn't cached |
+| `isReadable` | The item has text to read |
+| `hasLoot` | The item can be opened to loot it |
+| `hyperlink` | The item's link, with its enchant, gems and suffix |
+| `isFiltered` | Always `false` |
+| `hasNoValue` | The item has no sell price |
+| `itemID` | The item's ID |
+| `isBound` | The item is soulbound or bound to your account |
+| `itemName` | The item's name, with its random suffix; `""` while the item isn't cached |
+
+An item that isn't cached yet is requested, so `GET_ITEM_INFO_RECEIVED` follows.
+
+```lua
+local info = C_Container.GetContainerItemInfo(0, 1)
+if info then
+    print(info.hyperlink, info.stackCount)
+end
+```
+
+### `C_Container.GetContainerItemID(bagID, slot)` / `HasContainerItem(bagID, slot)` / `GetContainerItemLink(bagID, slot)`
+
+- `GetContainerItemID` returns the item's ID, or nothing for an empty slot.
+- `HasContainerItem` returns `true` when the slot holds an item.
+- `GetContainerItemLink` returns the item's link, with its enchant, gems and
+  suffix, or `nil` for an empty slot.
+
+### `C_Container.GetContainerItemDurability(bagID, slot)`
+
+Returns `durability, maxDurability` for the item in a bag slot. Returns nothing
+for an empty slot and for an item without durability.
+
+### `C_Container.GetContainerItemGems(bagID, slot)`
+
+Returns a table of the gems socketed into the item in a bag slot: keys `1` to
+`3` are the sockets, each holding the gem's itemID, or `nil` when that socket
+is empty. The table is empty for an empty slot.
+
+```lua
+local gems = C_Container.GetContainerItemGems(0, 1)
+for socket = 1, 3 do
+    if gems[socket] then
+        print(socket, GetItemInfo(gems[socket]))
+    end
+end
+```
+
+### `C_Container.GetContainerItemQuestInfo(bagID, slot)`
+
+Returns a table with the quest state of the item in a bag slot:
+
+| Field | Meaning |
+|---|---|
+| `isQuestItem` | The item is a quest item |
+| `questID` | The quest the item starts, or `nil` |
+| `isActive` | That quest is already in your quest log |
+
+The table is always returned. An empty slot, or an item that isn't cached yet,
+gives `false`, `nil`, `false`; the item is requested.
+
+### `C_Container.GetContainerItemCooldown(bagID, slot)` / `GetItemCooldown(itemID)`
+
+Both return `startTime, duration, enable`, the same values as
+`GetSpellCooldown`: `startTime` and `duration` are in seconds on `GetTime()`'s
+clock, and `enable` is `0` while the cooldown waits for something to end. They
+return `0, 0, 0` when there is no cooldown.
+
+`GetContainerItemCooldown` reads the item in a bag slot. An item whose charges
+have run out has no cooldown. `GetItemCooldown` takes an itemID: it uses an
+equipped item of that ID if it has an on-use enchant, and otherwise the item's
+own spell.
+
+### `C_Container.GetContainerNumFreeSlots(bagID)` / `GetContainerFreeSlots(bagID)`
+
+`GetContainerNumFreeSlots` returns `numFreeSlots, bagFamily`. `bagFamily` is
+the bag's item family (`0` for a general-purpose bag, the backpack, the bank
+and the keyring). For a container that isn't there, it returns `0, nil`.
+
+`GetContainerFreeSlots` returns a table of the empty slots' numbers, in order.
+The table is empty for an empty bag slot.
+
+```lua
+local free = C_Container.GetContainerFreeSlots(0)
+if #free > 0 then
+    C_Container.SwapItems(1, 1, 0, free[1])
+end
+```
+
+The bank counts only while the bank window is open: until then
+`GetContainerNumFreeSlots(-1)` returns `0, nil` and `GetContainerFreeSlots(-1)`
+returns nothing.
+
+### `C_Container.ContainerIDToInventoryID(bagID)`
+
+Returns the inventory slot an equipped bag or bank bag sits in, for use with
+the `*InventoryItem*` functions: `20`–`23` for bags `1`–`4`, and `68`–`74` for
+bank bags `5`–`11`. Returns nothing for any other container.
+
+```lua
+local slot = C_Container.ContainerIDToInventoryID(1)
+print(GetInventoryItemLink("player", slot))  -- your first bag
+```
+
+### `C_Container.GetBagName(bagID)`
+
+Returns the name of a container: "Backpack" for the backpack, and the bag
+item's name for an equipped bag or bank bag. Returns `nil` for the bank, the
+keyring, an empty bag slot, and a bag that isn't cached yet.
 
 ---
 

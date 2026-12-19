@@ -17,85 +17,21 @@
 // account-bound (heirloom). Modern `C_Item.IsBound` semantically
 // is "the item can no longer leave the player's account," and
 // heirlooms satisfy that even though they can still mail between
-// the player's own characters.
-//
-// Two-part check:
-//   1. Engine `CGItem::IsSoulbound` (`FUN_ITEM_IS_SOULBOUND`)
-//      handles per-instance soulbound state, including the
-//      uncommon case where an applied enchantment carries the
-//      bind-on-apply flag. This is the same predicate the
-//      tooltip builder uses to gate the bind-label line.
-//   2. The proto flag at `stats_record + OFF_ITEMSTATS_FLAGS`
-//      bit 27 (`ITEM_PROTO_FLAG_ACCOUNT_BOUND`) identifies
-//      heirlooms. The engine consults this separately in its
-//      tooltip path to decide between the "Soulbound" and
-//      "Binds to Account" labels — but for our purposes, either
-//      condition counts as `IsBound = true`.
-//
-// The pure-Lua compat layer in !!!ClassicAPI does this via a
-// tooltip text scan ("Soulbound" / "Binds to Account" line
-// detection). Going native lets us skip the tooltip frame
-// allocation, text matching, and locale-sensitive string
-// lookups.
+// the player's own characters. The test is Item::Instance::IsBound,
+// which C_Container.GetContainerItemInfo's isBound shares.
 
 #include "Game.h"
-#include "Offsets.h"
-#include "cache/Cache.h"
+#include "item/Instance.h"
 #include "item/Location.h"
-
-#include <cstdint>
 
 namespace Item::IsBound {
 
 namespace {
 
-// `__thiscall(CGItem)` — Ghidra inferred fastcall (same register
-// layout — ECX = this, no EDX). We mirror that here.
-using IsSoulbound_t = bool(__fastcall *)(const uint8_t *item, void *edx);
-
-bool CallIsSoulbound(const uint8_t *item) {
-    auto fn = reinterpret_cast<IsSoulbound_t>(
-        static_cast<uintptr_t>(Offsets::FUN_ITEM_IS_SOULBOUND));
-    return fn(item, nullptr);
-}
-
-// Returns the itemID for the CGItem, or 0 if the instance block
-// is unset / the item is in a half-loaded state.
-uint32_t ItemIDFromCGItem(const uint8_t *item) {
-    if (item == nullptr)
-        return 0;
-    const uint8_t *instance = *reinterpret_cast<const uint8_t *const *>(
-        item + Offsets::OFF_ITEM_INSTANCE_BLOCK);
-    if (instance == nullptr)
-        return 0;
-    return *reinterpret_cast<const uint32_t *>(
-        instance + Offsets::OFF_INSTANCE_BLOCK_ITEM_ID);
-}
-
-// True if the item TYPE is heirloom (proto flags bit 27). Only looks in
-// the item-stats cache — if the record isn't loaded yet, returns false
-// without a network request. Heirloom protos are core game
-// data that's loaded early, so this almost never matters in
-// practice; addons calling IsBound on uncached items can pair
-// with `C_Item.RequestLoadItemData` and retry.
-bool IsHeirloomByItemID(uint32_t itemID) {
-    const uint8_t *record = Cache::Record(Cache::KIND_ITEM, itemID);
-    if (record == nullptr)
-        return false;
-    const uint32_t flags = *reinterpret_cast<const uint32_t *>(
-        record + Offsets::OFF_ITEMSTATS_FLAGS);
-    return (flags & Offsets::ITEM_PROTO_FLAG_ACCOUNT_BOUND) != 0;
-}
-
 int __cdecl Script_IsBound(void *L) {
     const uint8_t *item = Item::Location::RequireItem(
         L, 1, "Usage: local isBound = C_Item.IsBound(itemLocation)");
-
-    bool bound = CallIsSoulbound(item);
-    if (!bound)
-        bound = IsHeirloomByItemID(ItemIDFromCGItem(item));
-
-    Game::Lua::PushBool(L, bound);
+    Game::Lua::PushBool(L, Item::Instance::IsBound(item));
     return 1;
 }
 

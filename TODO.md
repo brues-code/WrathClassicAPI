@@ -135,17 +135,11 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       `Enum.AddOnEnableState`, `Enum.AddOnSecurityStatus`. Also the extra
       `GetAddOnMetadata` keys (`IconTexture`, `IconAtlas`,
       `AddonCompartmentFunc`, `Category`, `Group`). `[C]` `addons/*`. S–M.
-- [ ] ★ **`C_Container`**: `GetContainerItemInfo` (table), `GetContainerNumSlots`,
-      `GetContainerItemID`, `GetContainerItemLink`, `PickupContainerItem`,
-      `GetContainerItemDurability`, `GetContainerNumFreeSlots`,
-      `GetContainerFreeSlots`, `GetContainerItemQuestInfo` (table),
-      `GetItemCooldown`, `GetContainerItemCooldown`, `SetBagPortraitTexture`,
-      `ContainerIDToInventoryID`, `GetBagName`, `GetContainerItemGems`,
+- [ ] ★ **`C_Container`**: the slot reads are done. Left:
       `GetContainerItemPurchaseInfo/Item/Currency`, `ContainerRefundItemPurchase`,
-      `ShowContainerSellCursor`, `SocketContainerItem`, `SplitContainerItem`,
-      `UseContainerItem`, `Get/SetInsertItemsLeftToRight`. Also `Enum.BagIndex`,
-      `NUM_TOTAL_BAG_FRAMES`, `ContainerFrame_GetContainerNumSlots`.
-      `[C]` `container/ItemInfo.cpp` and others. S.
+      `PickupContainerItem`, `SplitContainerItem`, `UseContainerItem`,
+      `SocketContainerItem`, `ShowContainerSellCursor`, `SetBagPortraitTexture`,
+      `SetItemSearch`, `IsContainerFiltered`. `[C]` `container/*`. S.
 - [ ] ★ **`C_ChatInfo`**: `RegisterAddonMessagePrefix`,
       `IsAddonMessagePrefixRegistered`, `GetRegisteredAddonMessagePrefixes`,
       `SendAddonMessage`, `SendAddonMessageLogged`, `SendChatMessage`,

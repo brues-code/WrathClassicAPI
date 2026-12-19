@@ -41,6 +41,7 @@
 #include "dbc/Store.h"
 #include "item/Arg.h"
 #include "item/Data.h"
+#include "item/Gem.h"
 #include "lua/Arg.h"
 #include "unit/Player.h"
 
@@ -68,7 +69,8 @@ int32_t EnchantField(const uint8_t *record, int offset, int index = 0) {
     return *reinterpret_cast<const int32_t *>(record + offset + index * 4);
 }
 
-// The gem item a socket enchant comes from, 0 for none.
+} // namespace
+
 uint32_t GemForEnchant(int enchantID) {
     const uint8_t *record = EnchantRecord(enchantID);
     if (record == nullptr)
@@ -76,6 +78,8 @@ uint32_t GemForEnchant(int enchantID) {
     const int32_t gemID = EnchantField(record, Offsets::OFF_SPELLITEMENCHANTMENT_SRC_ITEM_ID);
     return gemID > 0 ? static_cast<uint32_t>(gemID) : 0;
 }
+
+namespace {
 
 // The sockets an enchant adds: its first prismatic-socket effect's amount.
 int AddedSockets(int enchantID) {

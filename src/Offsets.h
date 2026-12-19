@@ -724,6 +724,8 @@ enum Offsets {
     // bags are TYPEID_CONTAINER but every `C_Item.*` accessor that
     // takes an `itemLocation` should still work on them.
     OBJ_FLAGS_ITEM = 0x02 | 0x04,
+    // TYPEMASK_CONTAINER — a bag only, as 3.3.5's bag scripts resolve one.
+    OBJ_FLAGS_CONTAINER = 0x04,
     // TYPEMASK_UNIT — resolves a GUID to its in-world CGUnit (player or creature)
     // only, or null. Used by UnitNameFromGUID.
     OBJ_FLAGS_UNIT = 0x08,
@@ -1006,12 +1008,52 @@ enum Offsets {
     ITEM_FIELD_FLAG_WRAPPED = 0x8,
     OFF_ITEM_FIELD_PROPERTY_SEED = 0xD0,
     OFF_ITEM_FIELD_RANDOM_PROPERTIES_ID = 0xD4,
+    // ITEM_FIELD_DURABILITY / ITEM_FIELD_MAXDURABILITY. Script_GetContainerItemDurability
+    // (0x005D7EF0) reads both as 0 for a wrapped item and answers nothing when
+    // the maximum is 0.
+    OFF_ITEM_FIELD_DURABILITY = 0xD8,
+    OFF_ITEM_FIELD_MAX_DURABILITY = 0xDC,
 
     // CGItem_C::m_itemFlags — client-side state. Bit 0 (ITEM_CLIENT_LOCKED) is
     // the "locked by a pending move/trade/mail" flag stock
     // `GetContainerItemInfo` returns as `locked`.
     OFF_ITEM_CLIENT_FLAGS = 0x394,
     ITEM_CLIENT_FLAG_LOCKED = 0x1,
+
+    // Script_GetContainerItemInfo (0x005D7A90)'s `readable` and `lootable`.
+    // Readable: the item's own test, the CGItem_C virtual at +0xDC (`int
+    // __thiscall(this, 0)`), or ITEM_FIELD_FLAGS bit 9. Lootable: bit 2 of the
+    // flags its CGItemData (item + OFF_ITEM_DATA) answers from its virtual at
+    // +0 (`uint32_t __thiscall(this, 0)`), the call
+    // FUN_ITEM_DATA_GET_ENCHANTMENT_ID makes too.
+    VTBL_ITEM_IS_READABLE = 0xDC,
+    ITEM_FIELD_FLAG_READABLE = 0x200,
+    VTBL_ITEM_DATA_FLAGS = 0,
+    ITEM_DATA_FLAG_LOOTABLE = 0x4,
+    // `const char *__thiscall(CGItem_C *)`: the item's icon name, from its
+    // Item.dbc display through FUN_ICON_BASENAME_BY_DISPLAY_ID.
+    FUN_ITEM_ICON_NAME = 0x0070AA00,
+    // `const char *__cdecl(int id)`: StringLookups.dbc's path `id`; 3 is
+    // "Interface\Icons", the directory Script_GetContainerItemInfo puts in
+    // front of the icon name.
+    FUN_STRING_LOOKUP = 0x00634910,
+    STRING_LOOKUP_ICONS = 3,
+    // Script_GetContainerItemQuestInfo (0x005D9400): a quest item is one with
+    // bonding 4; the quest it starts is at +0x18C; isActive is
+    // `int __cdecl(int questID)`, 1 when that quest is in the quest log.
+    OFF_ITEMSTATS_START_QUEST = 0x18C,
+    ITEM_BONDING_QUEST = 4,
+    FUN_QUEST_LOG_HAS_QUEST = 0x005E11D0,
+    // CGItem_C::GetSpellCharges — `int __thiscall(this)`: the charges the item
+    // has left. With FUN_ITEM_GET_USABLE_SPELL_CHARGES above 0 and none left,
+    // Script_GetContainerItemCooldown (0x005D7D90) reports no cooldown.
+    FUN_ITEM_GET_SPELL_CHARGES = 0x00707DC0,
+    // Spell_C_GetItemCooldown — `bool __cdecl(CGItem_C *item, int *duration,
+    // uint *start, uint *enable)`, in ms — and the same by itemID.
+    // Script_GetItemCooldown (0x00510FC0) asks the first for an equipped item
+    // with an on-use enchant (FUN_ITEM_FIND_USE_ENCHANT), the second otherwise.
+    FUN_SPELL_GET_ITEM_COOLDOWN = 0x008090C0,
+    FUN_SPELL_GET_ITEM_ID_COOLDOWN = 0x00809030,
 
     // What the C_Item item queries read (src/item/Traits.cpp, Gem.cpp,
     // Uniqueness.cpp, Set.cpp), from ItemStats_C in the order the
@@ -1270,6 +1312,32 @@ enum Offsets {
     // numbers them: 1..4 are the equipped bags, 5..11 the bank's seven.
     FIRST_BANK_BAG_ID = 5,
     LAST_BANK_BAG_ID = 11,
+    LAST_EQUIPPED_BAG_ID = 4,
+    BAG_INDEX_KEYRING = -2,
+    BAG_INDEX_BANK = -1,
+    BAG_INDEX_BACKPACK = 0,
+
+    // A CInventoryMgr's second dword, and a bag's slot list's: its slot GUIDs,
+    // a uint64 per linear slot, 0 for an empty one. Script_GetContainerNumFreeSlots
+    // (0x005D7590) and Script_GetContainerFreeSlots (0x005D7820) count a slot
+    // free when its GUID is 0.
+    OFF_INVMGR_GUID_ARRAY = 0x04,
+    // CGItem_C::GetContainer, the virtual at +0x28: a bag's slot list (the
+    // CInventoryMgr layout), null for an item that is not a bag.
+    VTBL_ITEM_GET_CONTAINER = 0x28,
+    // `uint64_t __cdecl(uint32_t bagIndex0)`: the GUID of the bag in bag slot
+    // `bagIndex0` (bagID - 1: 0..3 the equipped bags, 4..10 the bank's); 0 for
+    // an empty slot, and for a bank bag while no banker is open. 3.3.5's bag
+    // scripts reach every bag through it (0x005D7380, their bagID encoder).
+    FUN_CONTAINER_BAG_GUID = 0x005D6F20,
+    // CGBankInfo::m_banker: the open banker's GUID, 0 while the bank is
+    // closed. Script_GetContainerNumFreeSlots and Script_GetContainerFreeSlots
+    // see the main bank only while it is set.
+    VAR_BANKER_GUID = 0x00BEB9A0,
+    // Script_ContainerIDToInventoryID (0x005D6F60): an equipped bag's
+    // inventory slot is bagID + 19, a bank bag's bagID + 63.
+    EQUIPPED_BAG_INVENTORY_SLOT_OFFSET = 19,
+    BANK_BAG_INVENTORY_SLOT_OFFSET = 63,
 
     // CGContainer (bag) layout. First dword is the slot count —
     // verified at `Script_GetContainerNumSlots` (FUN_005D74A0): after

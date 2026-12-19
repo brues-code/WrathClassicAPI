@@ -16,6 +16,7 @@
 #include "Game.h"
 #include "Guid.h"
 #include "Offsets.h"
+#include "object/Object.h"
 #include "unit/Resolve.h"
 
 #include <cstdint>
@@ -31,12 +32,11 @@ namespace {
 // EDX unused, remaining args on the stack). Same pattern we use for
 // other engine class methods.
 using GetItemBySlot_t = void *(__fastcall *)(void *invMgr, void *edx, int slot0Based);
-// `CGItem::GetContainer` — vtable slot 10 (byte offset 0x28). Returns
+// `CGItem::GetContainer` (Offsets::VTBL_ITEM_GET_CONTAINER). Returns
 // the item's CGContainer if it's a bag, else NULL. Called by the
 // engine in `PackBagSlot` at FUN_005D7380 as
 // `(**(code **)(*bagItem + 0x28))()`.
 using GetContainer_t = void *(__fastcall *)(void *bagItem, void *edx);
-constexpr int kGetContainerVtableSlot = 10;
 
 void *ResolvePlayerInvMgr() {
     auto *player = static_cast<uint8_t *>(Unit::ResolveToken("player"));
@@ -107,11 +107,8 @@ void *ResolveEquippedBagContainer(int bagID) {
     if (bagItem == nullptr)
         return nullptr;
 
-    // CGItem::GetContainer via vtable slot 10 (byte offset 0x28).
     // Returns the bag's CGContainer if it's a container, else NULL.
-    auto vtable = *reinterpret_cast<void *const *const *>(bagItem);
-    auto getContainer =
-        reinterpret_cast<GetContainer_t>(vtable[kGetContainerVtableSlot]);
+    auto getContainer = Object::Virtual<GetContainer_t>(bagItem, Offsets::VTBL_ITEM_GET_CONTAINER);
     return getContainer(const_cast<uint8_t *>(bagItem), nullptr);
 }
 

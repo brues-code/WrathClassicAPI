@@ -38,6 +38,7 @@
 #include "item/Data.h"
 #include "item/Dbc.h"
 #include "item/ID.h"
+#include "item/Instance.h"
 #include "item/Location.h"
 
 #include <cstdint>
@@ -187,20 +188,6 @@ const uint8_t *FetchByLuaLocation(void *L, const char *usage) {
     if (itemID <= 0)
         return nullptr;
     return Cache::Record(Cache::KIND_ITEM, static_cast<uint32_t>(itemID));
-}
-
-// A held item's ITEM_FIELD_* value (relative to the item's field block).
-uint32_t ItemField(const uint8_t *item, int offset) {
-    auto *fields = *reinterpret_cast<const uint8_t *const *>(item + Offsets::OFF_ITEM_FIELD_BLOCK);
-    return *reinterpret_cast<const uint32_t *>(fields + offset);
-}
-
-// A held item's random-properties/suffix ID; 0 for a wrapped item, whose
-// name and link show the wrapping instead (CGItem_C::GetName).
-int ItemRandomPropertiesID(const uint8_t *item) {
-    if ((ItemField(item, Offsets::OFF_ITEM_FIELD_FLAGS) & Offsets::ITEM_FIELD_FLAG_WRAPPED) != 0)
-        return 0;
-    return static_cast<int>(ItemField(item, Offsets::OFF_ITEM_FIELD_RANDOM_PROPERTIES_ID));
 }
 
 int PushUint32FromRecord(void *L, const uint8_t *record, int offset) {
@@ -376,16 +363,12 @@ int __cdecl Script_C_Item_GetItemName(void *L) {
     const uint8_t *item = Item::Location::RequireItem(
         L, 1, "Usage: local itemName = C_Item.GetItemName(itemLocation)");
     const int itemID = Item::ID::FromCGItem(item);
-    const uint8_t *record = Cache::Record(Cache::KIND_ITEM, static_cast<uint32_t>(itemID));
-    if (record == nullptr)
-        return 0;
     char name[128];
-    const int suffix = ItemRandomPropertiesID(item);
-    if (suffix != 0 && NameWithSuffix(static_cast<uint32_t>(itemID), suffix, name, sizeof(name))) {
-        Game::Lua::PushString(L, name);
-        return 1;
-    }
-    return PushNameFromRecord(L, record);
+    Item::Instance::Name(item, Cache::Record(Cache::KIND_ITEM, static_cast<uint32_t>(itemID)), name, sizeof name);
+    if (name[0] == '\0')
+        return 0;
+    Game::Lua::PushString(L, name);
+    return 1;
 }
 
 // -----------------------------------------------------------------------------
