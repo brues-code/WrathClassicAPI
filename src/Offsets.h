@@ -3037,6 +3037,20 @@ enum Offsets {
     VAR_SFILE_DATA_PATH = 0x00B32258,
     VAR_SFILE_DATA_PATH2 = 0x00B32150,
 
+    // System_SFile2::FindFile — `bool __cdecl(const char *name, char *path,
+    // uint32_t size, uint32_t flags, SFILE_TYPE *type, ARCHIVEREC **archive)`,
+    // the resolve SFile::OpenEx (0x00424B50) opens by. The index above first
+    // when `flags & 3`: a hit is a disk file (SFILE_PLAIN 0, or 1/2 for .bz and
+    // .MPQ). Then the MPQs, as SFILE_OLD_SFILE (3), with `flags & 3` dropped
+    // while s_checkDisk (0x00AB7B7C) is false, which SetPaths (0x00402B20)
+    // makes it. A name with a drive or a "\\\\" prefix goes to OldFindFile
+    // (0x00421CC0) instead, the same types. `archive` may be null.
+    // CSimpleTexture::SetTexture's load (TextureCreate, flags 0x17) opens its
+    // BLP and TGA with FLAGS 1 (CreateBlpSync 0x004B8910: (flags >> 1) & 1).
+    FUN_SFILE_FIND_FILE = 0x00424780,
+    SFILE_FIND_ON_DISK = 1,
+    SFILE_TYPE_OLD_SFILE = 3,
+
     // --- BAG_UPDATE_DELAYED (src/bag/UpdateDelayed.cpp) ---
     //
     // "BAG_UPDATE" is event ID 0x13A (slot 0x13A in the event-name array at

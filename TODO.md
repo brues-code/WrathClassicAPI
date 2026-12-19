@@ -241,7 +241,6 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       `C_StringUtil.GetDefaultAbbreviationBreakpoints`,
       `CreateAbbreviatedNumberFormatter` (S–M), `CreateSecondsFormatter` + 3 enums
       (M; uses C_CurveUtil). `[C]` `text/*`.
-- [ ] `C_StringUtil`, its 11 string functions. `[C]` `text/StringUtil.cpp`. S.
 - [ ] Lua extras: `xpcall` passing extra arguments, `table.count`, `table.create`,
       `C_TableUtil.FindIndexedMismatch`, `mapvalues`, `strsplittable`,
       `strcmputf8i`, `GetCallstackHeight`, `GetErrorCallstackHeight`,

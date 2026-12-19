@@ -32,4 +32,11 @@ void *CreateSolid(uint32_t bgra);
 // Drops one reference; null is ignored.
 void ReleaseHandle(void *handle);
 
+// Whether texture:SetTexture(path) would load a loose file on disk rather
+// than one from the game's archives: its candidates in TextureCreate's
+// order (`X.blp`, then `X.tga`, in place of any extension), each resolved
+// as the load opens it (FUN_SFILE_FIND_FILE with SFILE_FIND_ON_DISK), the
+// first that resolves deciding. False when none resolves.
+bool IsLooseFile(const char *path);
+
 } // namespace Texture

@@ -81,6 +81,16 @@ bool Fail(void *L, int arg, const char *what, const char *usage, Error *error = 
 bool String(void *L, int arg, const char *usage, const char *&out, bool optional = false,
             Error *error = nullptr);
 
+struct Text {
+    const char *data = nullptr;
+    std::size_t size = 0;
+};
+
+// A stringView argument (FUN_140B27EE0): what String takes, kept whole with
+// any NUL in it.
+bool StringView(void *L, int arg, const char *usage, Text &out, bool optional = false,
+                Error *error = nullptr);
+
 // A number argument (FUN_140ACEB10): a number, or a string that reads as one,
 // that is finite. Otherwise "must be a finite number - <usage>".
 bool FiniteNumber(void *L, int arg, const char *usage, double &out, bool optional = false,

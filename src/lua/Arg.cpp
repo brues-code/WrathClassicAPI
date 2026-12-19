@@ -157,6 +157,19 @@ bool String(void *L, int arg, const char *usage, const char *&out, bool optional
     return true;
 }
 
+bool StringView(void *L, int arg, const char *usage, Text &out, bool optional, Error *error) {
+    const Slot at{arg, nullptr};
+    const int present = Present(L, at, usage, optional, error);
+    if (present <= 0)
+        return present == 0;
+    if (!IsString(L, arg))
+        return Record(L, at, nullptr, usage, error);
+    unsigned int size = 0;
+    out.data = ToLString(L, arg, &size); // converts a number in place, as lua_tolstring does
+    out.size = size;
+    return true;
+}
+
 bool FiniteNumber(void *L, int arg, const char *usage, double &out, bool optional, Error *error) {
     return ReadFiniteNumber(L, Slot{arg, nullptr}, usage, out, optional, error);
 }

@@ -15,6 +15,9 @@
 
 #include "Offsets.h"
 
+#include <cstdio>
+#include <cstring>
+
 namespace Texture {
 
 namespace {
@@ -27,8 +30,46 @@ using LoadByPath_t = void *(__cdecl *)(const char *path, uint32_t flags, void *d
 using DescDtor_t = void(__fastcall *)(void *desc);
 using CreateSolid_t = void *(__cdecl *)(const uint32_t &bgra);
 using Release_t = void(__cdecl *)(void *handle);
+using FindFile_t = bool(__cdecl *)(const char *name, char *path, uint32_t size, uint32_t flags,
+                                   uint32_t *type, void **archive);
+
+// TextureCreate's name buffer (0x004B9760, SStrCopy to 260).
+constexpr std::size_t kNameBuffer = 260;
+
+// Where TextureCreate puts its extension (OsPathFindExtensionWithDot,
+// 0x004B51C0): the last '.' after the last '\' (or '/' when there is no
+// '\'), else the end.
+char *ExtensionAt(char *name) {
+    const char *slash = std::strrchr(name, '\\');
+    if (slash == nullptr)
+        slash = std::strrchr(name, '/');
+    char *dot = std::strrchr(name, '.');
+    if (dot != nullptr && (slash == nullptr || slash < dot))
+        return dot;
+    return name + std::strlen(name);
+}
 
 } // namespace
+
+bool IsLooseFile(const char *path) {
+    if (path == nullptr || *path == '\0')
+        return false;
+    // The slack keeps a name of the full length from running its extension
+    // past the end.
+    char name[kNameBuffer + 8] = {};
+    std::snprintf(name, kNameBuffer, "%s", path);
+    char *extension = ExtensionAt(name);
+    static const char *const kCandidates[] = {".blp", ".tga"};
+    for (const char *candidate : kCandidates) {
+        std::memcpy(extension, candidate, 5);
+        char resolved[kNameBuffer];
+        uint32_t type = 0;
+        if (reinterpret_cast<FindFile_t>(Offsets::FUN_SFILE_FIND_FILE)(
+                name, resolved, sizeof resolved, Offsets::SFILE_FIND_ON_DISK, &type, nullptr))
+            return type != Offsets::SFILE_TYPE_OLD_SFILE;
+    }
+    return false;
+}
 
 void *LoadFile(const char *path, uint32_t cacheKeyBits) {
     if (path == nullptr || *path == '\0')
