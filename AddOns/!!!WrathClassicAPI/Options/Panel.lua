@@ -263,13 +263,17 @@ function Page:AddLabel(label, enabledIf)
 	return text;
 end
 
--- `choices` is a list of { value, text }.
+-- `choices` is a list of { value, text }. The label goes above the dropdown,
+-- as on the game's own option pages: the page is too narrow for both on one
+-- line.
 function Page:AddDropdown(cvar, label, tooltip, choices, enabledIf)
 	local page = self;
-	local text = self:AddLabel(label, enabledIf);
 	local dropdown = CreateFrame("Frame", NextName(), self.content, "UIDropDownMenuTemplate");
-	dropdown:SetPoint("TOPLEFT", VALUE_X - 16, self.y);
+	dropdown:SetPoint("TOPLEFT", ROW_INDENT + (enabledIf and CHILD_INDENT or 0) - 13, self.y - 18);
 	UIDropDownMenu_SetWidth(dropdown, 200);
+	local text = self.content:CreateFontString(nil, "ARTWORK", "GameFontHighlight");
+	text:SetPoint("BOTTOMLEFT", dropdown, "TOPLEFT", 16, 3);
+	text:SetText(label);
 	dropdown.tooltipText = tooltip;
 	dropdown:EnableMouse(true);
 	dropdown:SetScript("OnEnter", ShowTooltip);
@@ -301,7 +305,7 @@ function Page:AddDropdown(cvar, label, tooltip, choices, enabledIf)
 		end
 	end);
 
-	self.y = self.y - 34;
+	self.y = self.y - 52;
 	return self:Track({
 		Refresh = function()
 			UIDropDownMenu_SetText(dropdown, TextFor(CVarNumber(cvar)));
