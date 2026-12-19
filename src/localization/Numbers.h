@@ -18,8 +18,9 @@
 #include <string>
 #include <vector>
 
-// What AbbreviateNumbers shares with C_StringUtil's AbbreviatedNumberFormatter
-// (3.80.2 builds both on one breakpoint record, reader and format).
+// What AbbreviateNumbers shares with C_StringUtil's formatters: the global
+// strings, and the breakpoint record, reader and format that
+// AbbreviatedNumberFormatter is built on, as 3.80.2 shares them.
 namespace Localization::Numbers {
 
 // A NumberAbbreviationBreakpoint.
@@ -30,6 +31,10 @@ struct AbbreviationBreakpoint {
     double fractionDivisor = 0.0;
     bool abbreviationIsGlobal = true;
 };
+
+// A global string, as 3.80.2's lookup (0x1405B9EB0) gives it: _G[name] read
+// raw when it is a string, else "".
+std::string GlobalString(void *L, const char *name);
 
 // C_StringUtil.GetDefaultAbbreviationBreakpoints() for the client's locale,
 // largest first.

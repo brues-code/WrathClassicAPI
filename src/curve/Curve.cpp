@@ -664,4 +664,8 @@ Base *ToAny(void *L, int idx) {
     return nullptr;
 }
 
+Scalar *ToScalar(void *L, int idx) { return static_cast<Scalar *>(FU::To(L, idx, kScalarKey)); }
+
+void Push(void *L, Scalar *c) { FU::Push(L, kScalarKey, c); }
+
 } // namespace Curve

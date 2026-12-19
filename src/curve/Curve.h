@@ -73,4 +73,10 @@ struct Color : Base {
 // reader 0x140D28350), else null.
 Base *ToAny(void *L, int idx);
 
+// The curve at `idx` when the value is a LuaCurveObject, else null.
+Scalar *ToScalar(void *L, int idx);
+
+// Pushes a new LuaCurveObject value for `c`, which gains a reference.
+void Push(void *L, Scalar *c);
+
 } // namespace Curve

@@ -326,6 +326,7 @@ Conventions:
 - [String Util](#string-util)
   - [`C_StringUtil.CreateNumericRuleFormatter()`](#c_stringutilcreatenumericruleformatter)
   - [`C_StringUtil.CreateAbbreviatedNumberFormatter()`](#c_stringutilcreateabbreviatednumberformatter)
+  - [`C_StringUtil.CreateSecondsFormatter()`](#c_stringutilcreatesecondsformatter)
   - [`C_StringUtil.EscapeDecimalNonPrintables(text)`](#c_stringutilescapedecimalnonprintablestext)
   - [`C_StringUtil.EscapeLuaFormatString(text)`](#c_stringutilescapeluaformatstringtext)
   - [`C_StringUtil.EscapeLuaPatterns(text)`](#c_stringutilescapeluapatternstext)
@@ -1468,7 +1469,7 @@ no argument, they turn the flag off. `SetPaused` needs its argument.
 | `SetCountdownAbbrevThreshold(seconds)` / `GetCountdownAbbrevThreshold()` | Between one minute and one hour, time left under this shows as `m:ss`, and above it as whole minutes. Default `120`. |
 | `SetCountdownMillisecondsThreshold(seconds)` / `GetCountdownMillisecondsThreshold()` | Time left under this shows tenths, such as `4.3`. Default `0`. |
 | `SetMinimumCountdownDuration(milliseconds)` / `GetMinimumCountdownDuration()` | Only a cooldown longer than this shows numbers. It is compared with the whole duration, not the time left. Default `2000`. |
-| `SetCountdownFormatter([formatter])` / `GetCountdownFormatter()` | Lets a formatter from [`C_StringUtil.CreateNumericRuleFormatter`](#c_stringutilcreatenumericruleformatter) or [`CreateAbbreviatedNumberFormatter`](#c_stringutilcreateabbreviatednumberformatter) write the numbers from the seconds left. `nil` goes back to the built-in numbers. |
+| `SetCountdownFormatter([formatter])` / `GetCountdownFormatter()` | Lets a formatter from [`C_StringUtil.CreateNumericRuleFormatter`](#c_stringutilcreatenumericruleformatter), [`CreateAbbreviatedNumberFormatter`](#c_stringutilcreateabbreviatednumberformatter) or [`CreateSecondsFormatter`](#c_stringutilcreatesecondsformatter) write the numbers from the seconds left. `nil` goes back to the built-in numbers. |
 
 The three texture setters take a file path, or `""` for a solid colour.
 Without `r, g, b` the colour stays as it was. A file that does not load
@@ -1865,7 +1866,7 @@ d:GetElapsedPercent()      -- 0 to 1
 | `HasStarted([modifier])` / `HasExpired([modifier])` / `IsActive([modifier])` | Returns `true` at or after the start, at or after the end, and between the two. A zero span has started and expired. |
 | `IsZero()` | Returns `true` when the length is `0`. |
 | `GetModRate()` | Returns the mod rate. |
-| `FormatElapsedDuration(formatter [, modifier])` / `FormatRemainingDuration(...)` / `FormatTotalDuration(...)` | Returns the time gone, the time left or the length as text, made by a formatter from [`C_StringUtil.CreateNumericRuleFormatter`](#c_stringutilcreatenumericruleformatter) or [`CreateAbbreviatedNumberFormatter`](#c_stringutilcreateabbreviatednumberformatter). |
+| `FormatElapsedDuration(formatter [, modifier])` / `FormatRemainingDuration(...)` / `FormatTotalDuration(...)` | Returns the time gone, the time left or the length as text, made by a formatter from [`C_StringUtil.CreateNumericRuleFormatter`](#c_stringutilcreatenumericruleformatter), [`CreateAbbreviatedNumberFormatter`](#c_stringutilcreateabbreviatednumberformatter) or [`CreateSecondsFormatter`](#c_stringutilcreatesecondsformatter). |
 | `EvaluateElapsedDuration(curve [, modifier])` / `EvaluateRemainingDuration(...)` / `EvaluateTotalDuration(...)` / `EvaluateElapsedPercent(...)` / `EvaluateRemainingPercent(...)` | Returns the value of `curve` (from [`C_CurveUtil`](#curve)) at the time gone, the time left, the length, or the part gone or left (`0` to `1`). A curve of numbers gives a number, and a curve of colors gives a new `ColorMixin`. The curve is necessary. |
 | `GetClock()` | Returns `nil`: the span runs on `GetTime()`. |
 | `GetClockTime()` | Returns `GetTime()`. |
@@ -6263,6 +6264,93 @@ that starts `AbbreviatedNumberFormatter:`. You can store your own values on
 the formatter, as on a `NumericRuleFormatter`. Two values of the same
 formatter are equal (`==`). `Cooldown:SetCountdownFormatter` takes this
 formatter too.
+
+### `C_StringUtil.CreateSecondsFormatter()`
+
+Returns a `SecondsFormatter`, which writes a number of seconds as a
+duration. In a font string, `93` shows as `"1 Minute 33 Seconds"`.
+
+```lua
+local A = Enum.SecondsFormatterAbbreviation
+local formatter = C_StringUtil.CreateSecondsFormatter()
+formatter:Format(93)                 -- "1 |4Minute:Minutes; 33 |4Second:Seconds;"
+formatter:Format(93, A.Truncate)     -- "1 |4Min:Min; 33 |4Sec:Sec;"
+formatter:Format(93, A.OneLetter)    -- "1 m 33 s"
+formatter:Format(3661)               -- 1 hour 1 minute: two units by default
+formatter:SetApproximationSeconds(60)
+formatter:Format(30)                 -- "< 1 |4Minute:Minutes;"
+```
+
+The text comes from the global strings `D_SECONDS`, `D_MINUTES`, `D_HOURS`
+and `D_DAYS`, and for the abbreviations from `SECONDS_ABBR` and
+`SECOND_ONELETTER_ABBR` and the related strings. Their `|4` codes select
+the singular or the plural when the text shows.
+
+How `Format` works:
+
+1. If `seconds` is less than the milliseconds threshold, the text is the
+   number with one decimal, for example `"3.1"`. The default threshold is
+   `0`, so a negative number gives text such as `"-5.0"`.
+2. Otherwise the formatter rounds `seconds` up to a whole number.
+3. If the result is `0`, the text is the zero text: `0` of the minimum
+   interval.
+4. If the result is less than the approximation seconds, the text is
+   `"< "` and the count of one unit, rounded up. The unit is minutes or
+   larger.
+5. Otherwise the formatter writes units from the maximum interval down to
+   the minimum interval, and stops after the desired unit count. It rounds
+   each count down. With `CanRoundUpLastUnit`, it rounds the last count up.
+
+With `CanRoundUpIntervals`, a count equal to the number of seconds in its
+own unit changes to one more of the next unit. As a result, 60 minutes
+change to 1 hour, but 1 second also changes to 1 more minute: `61` gives
+`"2 Minutes"`.
+
+| Method | Description |
+|---|---|
+| `Format(seconds [, abbreviation])` | Returns the text. Without `abbreviation`, the formatter uses its default abbreviation. |
+| `FormatZero([abbreviation])` | Returns the zero text. |
+| `FormatNumber(seconds)` | The same as `Format` with the default abbreviation. |
+| `SetDefaultAbbreviation(abbreviation)` / `GetDefaultAbbreviation()` | An `Enum.SecondsFormatterAbbreviation`. The default is `None`. |
+| `SetMinInterval(interval)` / `GetMinInterval()` | The smallest unit, an `Enum.SecondsFormatterInterval`. The default is `Seconds`. |
+| `SetMaxInterval(interval)` / `GetMaxInterval()` | The largest unit. The default is `Days`. When the minimum interval is larger, the formatter uses the minimum interval. |
+| `SetDesiredUnitCount(count)` / `GetDesiredUnitCount()` | The number of units, from `0` to `255`. The default is `2`. |
+| `SetMinIntervalCurve(curve)` / `GetMinIntervalCurve()` | Gets the minimum interval from a curve. See below. |
+| `SetMaxIntervalCurve(curve)` / `GetMaxIntervalCurve()` | Gets the maximum interval from a curve. |
+| `SetDesiredUnitCountCurve(curve)` / `GetDesiredUnitCountCurve()` | Gets the unit count from a curve. |
+| `EvaluateMinInterval(seconds)` / `EvaluateMaxInterval(seconds)` / `EvaluateDesiredUnitCount(seconds)` | Return the value that the formatter uses for `seconds`. |
+| `SetApproximationSeconds(seconds)` / `GetApproximationSeconds()` | Below this number, the text is `"< "` and one unit. The default is `0`. |
+| `CanApproximate(seconds)` | Returns `true` when `seconds` is more than `0` and less than the approximation seconds. |
+| `SetMillisecondsThreshold(threshold)` / `GetMillisecondsThreshold()` | Below this number, the text is the number with one decimal. The default is `0`. |
+| `SetCanRoundUpLastUnit(canRound)` / `CanRoundUpLastUnit()` | Rounds the last count up. The default is `false`. |
+| `SetCanRoundUpIntervals(canRound)` / `CanRoundUpIntervals()` | Changes a full unit to the next unit. The default is `false`. |
+| `SetConvertToLower(convert)` / `GetConvertToLower()` | Writes the unit text in lowercase. The default is `false`. |
+| `SetStripIntervalWhitespace(strip)` / `GetStripIntervalWhitespace()` | An `Enum.SecondsFormatterIntervalWhitespace`. The default is `Preserve`. |
+| `Reset()` | Sets all values to their defaults. |
+
+A setter that ends in `Curve` takes a
+[`LuaCurveObject`](#c_curveutilcreatecurve). The formatter keeps the curve
+itself, not a copy, so a change to the curve changes the formatter. For each
+duration, the formatter gets the value of the curve at the number of seconds
+and cuts the fraction. An interval past `Days` changes to `Seconds`. While a
+curve is set, the getter without `Curve` returns `nil`. A setter without
+`Curve` removes the curve. The getter with `Curve` returns a new object of
+the same curve, which is equal (`==`) to the curve that you set.
+
+`Strip` removes the spaces in the unit text, but not on German and Russian
+clients. `StripIgnoreLocale` always removes them. The spaces between units
+stay.
+
+`Enum.SecondsFormatterAbbreviation`: `None` (`0`), `Truncate` (`1`),
+`OneLetter` (`2`).
+`Enum.SecondsFormatterInterval`: `Seconds` (`0`), `Minutes` (`1`), `Hours`
+(`2`), `Days` (`3`).
+`Enum.SecondsFormatterIntervalWhitespace`: `Preserve` (`0`), `Strip`
+(`1`), `StripIgnoreLocale` (`2`).
+
+You can store your own values on the formatter, as on a
+`NumericRuleFormatter`. Two values of the same formatter are equal (`==`).
+`Cooldown:SetCountdownFormatter` takes this formatter too.
 
 The functions that follow change text and write numbers as text. Each
 function raises an error when an argument has the wrong type. A `text`

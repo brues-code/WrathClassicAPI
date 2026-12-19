@@ -135,17 +135,6 @@ int ClientLocaleId() { return LocaleId(Localization::Locale::Client(), false); }
 
 // ---- text ---------------------------------------------------------------------------
 
-// _G[name] read raw when it is a string, else "".
-std::string GlobalString(void *L, const char *name) {
-    Lua::PushString(L, name);
-    Lua::RawGet(L, Lua::GLOBALS_INDEX);
-    std::string s;
-    if (Lua::Type(L, -1) == Lua::TYPE_STRING)
-        s.assign(Lua::ToString(L, -1), Lua::StrLen(L, -1));
-    Lua::SetTop(L, -2);
-    return s;
-}
-
 template <typename... Args>
 std::string Format(const char *format, Args... args) {
     char text[512];
@@ -529,6 +518,16 @@ void RegisterLuaFunctions() {
 const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};
 
 } // namespace
+
+std::string GlobalString(void *L, const char *name) {
+    Lua::PushString(L, name);
+    Lua::RawGet(L, Lua::GLOBALS_INDEX);
+    std::string s;
+    if (Lua::Type(L, -1) == Lua::TYPE_STRING)
+        s.assign(Lua::ToString(L, -1), Lua::StrLen(L, -1));
+    Lua::SetTop(L, -2);
+    return s;
+}
 
 std::vector<AbbreviationBreakpoint> DefaultAbbreviationBreakpoints() {
     return IsAsian(ClientLocaleId()) ? List(kNumberAsian) : List(kNumber);

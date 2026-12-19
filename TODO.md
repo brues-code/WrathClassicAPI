@@ -236,8 +236,6 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
 
 ### 2.4 Global functions and Lua
 
-- [ ] ★ `CreateSecondsFormatter` + 3 enums (M; uses C_CurveUtil). `[C]`
-      `text/SecondsFormatter.cpp`.
 - [ ] Lua extras: `xpcall` passing extra arguments, `table.count`, `table.create`,
       `C_TableUtil.FindIndexedMismatch`, `mapvalues`, `strsplittable`,
       `strcmputf8i`, `GetCallstackHeight`, `GetErrorCallstackHeight`,
