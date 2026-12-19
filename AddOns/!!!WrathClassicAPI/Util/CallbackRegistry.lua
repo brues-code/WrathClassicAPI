@@ -1,15 +1,16 @@
 -- Backport of FrameXML/CallbackRegistryMixin.lua to 3.3.5a / Lua 5.1.
 --
 -- Implementation differences from the modern source:
---   - 3.3.5 has no taint or Secure-Templates system, so the
---     AttributeDelegate/SetForbidden machinery for inserting event keys
---     and creating deferred-callback tables is unnecessary; the tables are
---     created directly.
---   - securecallfunction/secureexecuterange don't exist. ExecuteRange
---     below reproduces secureexecuterange: each callback runs protected,
---     an error goes to the error handler, and the walk continues.
+--   - No AttributeDelegate. The modern source inserts event keys and creates
+--     deferred-callback tables through a forbidden frame's
+--     OnAttributeChanged, as a taint barrier. 3.3.5 has no SetForbidden, so
+--     SecureInsertEvent and GetMutableCallbacksByEvent create the tables
+--     directly.
 --   - EnumUtil.MakeEnum is inlined as a plain string table.
 --   - GenerateClosure is a local that binds any number of varargs.
+
+local secureexecuterange = secureexecuterange
+local securecallfunction = securecallfunction
 
 local generateOwnerID = CreateCounter()
 
@@ -27,16 +28,6 @@ local function GenerateClosure(func, ...)
         for i = 1, boundN do merged[i] = bound[i] end
         for i = 1, callN do merged[boundN + i] = (select(i, ...)) end
         return func(unpack(merged, 1, boundN + callN))
-    end
-end
-
--- secureexecuterange(tbl, func, ...): calls func(key, value, ...) for every
--- pair, each in its own protected call.
-local function ExecuteRange(tbl, func, ...)
-    local n = select("#", ...)
-    local args = { ... }
-    for key, value in pairs(tbl) do
-        xpcall(function() func(key, value, unpack(args, 1, n)) end, CallErrorHandler)
     end
 end
 
@@ -84,7 +75,7 @@ end
 -- temporary table are merged into the underlying callback table after the
 -- dispatch is complete.
 function CallbackRegistryMixin:GetMutableCallbacksByEvent(callbackType, event)
-    if self.executingEvents[event] == nil then
+    if securecallfunction(rawget, self.executingEvents, event) == nil then
         return self:GetCallbacksByEvent(callbackType, event)
     end
 
@@ -95,7 +86,7 @@ end
 function CallbackRegistryMixin:HasRegistrantsForEvent(event)
     for _, callbackTable in pairs(self:GetCallbackTables()) do
         local callbacks = callbackTable[event]
-        if callbacks and next(callbacks) then
+        if callbacks and securecallfunction(next, callbacks) then
             return true
         end
     end
@@ -172,17 +163,11 @@ function CallbackRegistryMixin:CopyDeferredCallbacks(callbackType, event, target
         return
     end
 
-    for owner, callback in pairs(callbacks) do
+    local function ExecuteAssignCallback(owner, callback)
         target[owner] = callback
     end
-end
 
-local function ExecuteClosurePair(owner, closure, ...)
-    closure(...)
-end
-
-local function ExecuteOwnerPair(owner, func, ...)
-    func(owner, ...)
+    secureexecuterange(callbacks, ExecuteAssignCallback)
 end
 
 function CallbackRegistryMixin:TriggerEvent(event, ...)
@@ -198,12 +183,20 @@ function CallbackRegistryMixin:TriggerEvent(event, ...)
 
     local closures = self:GetCallbacksByEvent(CallbackType.Closure, event)
     if closures then
-        ExecuteRange(closures, ExecuteClosurePair, ...)
+        local function ExecuteClosurePair(owner, closure, ...)
+            securecallfunction(closure, ...)
+        end
+
+        secureexecuterange(closures, ExecuteClosurePair, ...)
     end
 
     local funcs = self:GetCallbacksByEvent(CallbackType.Function, event)
     if funcs then
-        ExecuteRange(funcs, ExecuteOwnerPair, ...)
+        local function ExecuteOwnerPair(owner, func, ...)
+            securecallfunction(func, owner, ...)
+        end
+
+        secureexecuterange(funcs, ExecuteOwnerPair, ...)
     end
 
     if count == 1 then
@@ -222,7 +215,7 @@ function CallbackRegistryMixin:UnregisterCallback(event, owner)
 
     for _, callbackTable in pairs(self:GetCallbackTables()) do
         -- Only assign nil if the owner is present in the table, otherwise
-        -- its insertion could cause a rehash during a dispatch.
+        -- its insertion could cause a rehash during iteration by secureexecuterange.
         local callbacks = callbackTable[event]
         if callbacks and callbacks[owner] then
             callbacks[owner] = nil

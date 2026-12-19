@@ -81,6 +81,9 @@ using lua_type_t = int(__cdecl *)(void *L, int idx);
 using lua_typename_t = const char *(__cdecl *)(void *L, int type);
 // Raises the engine's own "bad argument" error for a non-string; `len` may be null.
 using luaL_checklstring_t = const char *(__cdecl *)(void *L, int narg, unsigned int *len);
+// Raises the engine's own "bad argument #narg to 'f' (<t> expected, got <x>)"
+// when the value at `narg` is not of type `t`.
+using luaL_checktype_t = void(__cdecl *)(void *L, int narg, int t);
 using lua_touserdata_t = void *(__cdecl *)(void *L, int idx);
 using lua_toboolean_t = int(__cdecl *)(void *L, int idx);
 // luaL_error is variadic — the typedef stops at the format string;
@@ -162,6 +165,7 @@ extern const lua_settop_t SetTop;
 extern const lua_type_t Type;
 extern const lua_typename_t TypeName;
 extern const luaL_checklstring_t CheckLString;
+extern const luaL_checktype_t CheckType;
 extern const lua_touserdata_t ToUserdata;
 extern const lua_toboolean_t ToBoolean;
 extern const luaL_error_t Error;
@@ -222,8 +226,10 @@ inline unsigned int StrLen(void *L, int idx) {
     return len;
 }
 
-// Pushes the error handler seterrorhandler set and returns its stack index,
-// for lua_pcall's `errfunc`; pushes nothing and returns 0 when there is none.
+// Pushes the engine's script error function, the one it passes to every script
+// it runs, and returns its stack index, for lua_pcall's `errfunc`. It reports
+// the error through the seterrorhandler function. Pushes nothing and returns 0
+// before FrameScript has made it.
 int PushErrorHandler(void *L);
 
 // Returns the global `lua_State *` (read on demand from the engine's global).

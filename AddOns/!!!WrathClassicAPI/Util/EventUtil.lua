@@ -1,8 +1,6 @@
 -- Backport of FrameXML/EventUtil.lua to 3.3.5a / Lua 5.1.
 --
 -- Implementation differences from the modern source:
---   - 3.3.5 has no secureexecuterange; each queued callback runs in its
---     own protected call, so an error is reported and the rest still run.
 --   - AreVariablesLoaded in the modern source sniffs GlueParent /
 --     UIParent.firstTimeLoaded. 3.3.5's UIParent.firstTimeLoaded isn't
 --     reliable here, so we track a private flag flipped on
@@ -67,6 +65,7 @@ function EventUtil.ContinueOnVariablesLoaded(callback)
     table.insert(eventUtilVariablesLoadedCallbacks, callback)
 end
 
+local secureexecuterange = secureexecuterange
 local eventUtilContinueOnVariablesLoadedTriggered = false
 function EventUtil.TriggerOnVariablesLoaded()
     if eventUtilContinueOnVariablesLoadedTriggered then
@@ -75,9 +74,9 @@ function EventUtil.TriggerOnVariablesLoaded()
     eventUtilContinueOnVariablesLoadedTriggered = true
     variablesLoaded = true
 
-    for _, callback in ipairs(eventUtilVariablesLoadedCallbacks) do
-        xpcall(callback, CallErrorHandler)
-    end
+    secureexecuterange(eventUtilVariablesLoadedCallbacks, function(_, callback)
+        callback()
+    end)
 end
 
 function EventUtil.ContinueOnAddOnLoaded(addOnName, callback)

@@ -45,6 +45,7 @@ namespace Lua {
     F(Type,        lua_type,        LUA_TYPE)         \
     F(TypeName,    lua_typename,    LUA_TYPE_NAME)    \
     F(CheckLString,luaL_checklstring,LUAL_CHECK_LSTRING)\
+    F(CheckType,   luaL_checktype,  LUAL_CHECK_TYPE)  \
     F(ToUserdata,  lua_touserdata,  LUA_TO_USERDATA)  \
     F(ToBoolean,   lua_toboolean,   LUA_TO_BOOLEAN)   \
     F(Error,       luaL_error,      LUAL_ERROR)       \
@@ -86,7 +87,7 @@ void *State() {
 
 int PushErrorHandler(void *L) {
     const int ref = *reinterpret_cast<const int *>(
-        static_cast<uintptr_t>(Offsets::VAR_FRAMESCRIPT_ERROR_HANDLER_REF));
+        static_cast<uintptr_t>(Offsets::VAR_FRAMESCRIPT_ERROR_FUNCTION_REF));
     if (ref <= 0)
         return 0;
     RawGetI(L, REGISTRY_INDEX, ref);

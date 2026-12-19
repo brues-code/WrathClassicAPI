@@ -15,6 +15,7 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "lua/Taint.h"
 #include "storm/List.h"
 
 #include <cstdint>
@@ -110,8 +111,6 @@ uint8_t *EventObject(int eventID) {
     return arrayBase != nullptr ? arrayBase[eventID] : nullptr;
 }
 
-template <typename T> T &Global(uintptr_t address) { return *reinterpret_cast<T *>(address); }
-
 } // namespace
 
 bool HasListeners(int eventID) {
@@ -129,22 +128,14 @@ void FireStack(int eventID, void *L, int nargs) {
     }
     const uint8_t *event = EventObject(eventID);
     // vFireEvent's taint steps around the dispatch.
-    auto &tainted = Global<const char *>(Offsets::VAR_LUA_TAINTED);
-    auto &expected = Global<int>(Offsets::VAR_LUA_TAINT_EXPECTED);
-    const auto &closure = Global<int>(Offsets::VAR_LUA_TAINTED_CLOSURE);
-    const char *const savedTaint = tainted;
-    if (++expected != 0 && closure == 0)
-        tainted = nullptr;
+    const char *const savedTaint = Game::Lua::Taint::Enter(true);
     Game::Lua::PushString(L, *reinterpret_cast<const char *const *>(event + Offsets::OFF_EVENT_ENTRY_NAME_IN_ENTRY));
     Game::Lua::Insert(L, -nargs - 1);
     using SignalEvent_t = void(__cdecl *)(uint32_t index, void *L, int argCount);
     reinterpret_cast<SignalEvent_t>(Offsets::FUN_FRAMESCRIPT_SIGNAL_EVENT)(static_cast<uint32_t>(eventID), L,
                                                                          nargs + 1);
     Game::Lua::SetTop(L, -nargs - 2);
-    if (expected != 0 && closure == 0)
-        tainted = savedTaint;
-    if (--expected <= 0)
-        expected = 0;
+    Game::Lua::Taint::Leave(savedTaint);
 }
 
 void RegisterReservedEvents() {

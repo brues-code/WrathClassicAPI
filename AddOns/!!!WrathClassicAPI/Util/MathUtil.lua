@@ -1,6 +1,5 @@
 -- Backport of FrameXML/MathUtil.lua. Lua 5.1 ships math.huge natively
--- (no `1/0` workaround needed) and the modern source's securecallfunction
--- in CreateCounter still has no analogue on 3.3.5 — drop to a plain call.
+-- (no `1/0` workaround needed).
 
 MathUtil =
 {
@@ -16,12 +15,16 @@ local random = math.random
 local atan2 = math.atan2
 local sqrt = math.sqrt
 
+local securecallfunction = securecallfunction
 function CreateCounter(initialCount, step)
     local count = initialCount or 0
     step = step or 1
-    return function()
+    local counter = function()
         count = count + step
         return count
+    end
+    return function()
+        return securecallfunction(counter)
     end
 end
 

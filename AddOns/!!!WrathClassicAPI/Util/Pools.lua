@@ -1,12 +1,12 @@
 -- Backport of FrameXML/Pools.lua to 3.3.5a / Lua 5.1.
 --
 -- Implementation differences from the modern source:
---   - 3.3.5 has no taint/secure system, so the Proxy machinery
---     (SecureTypes, ProxyUtil, securecallfunction, CreateForbiddenFrame)
---     is dropped. The CreateSecure* functions keep their signatures and
---     defaults (a nil resetFunc on an object pool means `nop`; a frame
---     pool takes forbidden/postCreate) but build the same pools as the
---     Unsecured ones and return them directly. The canonical
+--   - The secure pools' proxy machinery (SecureTypes, ProxyUtil,
+--     CreateForbiddenFrame) is not ported. The CreateSecure* functions
+--     keep their signatures and defaults (a nil resetFunc on an object
+--     pool means `nop`; a frame pool takes forbidden/postCreate) but build
+--     the same pools as the Unsecured ones and return them directly. The
+--     canonical
 --     `CreateObjectPool` / `CreateFramePool` / etc. globals alias the
 --     Secure variants, as in the modern source.
 --   - FrameUtil.SpecializeFrameWithMixins isn't a thing in 3.3.5; the
@@ -361,8 +361,12 @@ end
 
 local FramePoolCollectionConverterMixin = {};
 
-function FramePoolCollectionConverterMixin:CreatePoolKeyFromPoolArgs(args)
+local function SecureCreatePoolKeyFromPoolArgs(args)
 	return GetPoolKey(args.template, args.specialization);
+end
+
+function FramePoolCollectionConverterMixin:CreatePoolKeyFromPoolArgs(args)
+	return securecallfunction(SecureCreatePoolKeyFromPoolArgs, args);
 end
 
 function FramePoolCollectionConverterMixin:GetOrCreatePool(...)

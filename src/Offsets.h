@@ -1646,6 +1646,7 @@ enum Offsets {
     LUA_ERROR         = 0x0084EF30, // int  lua_error(L)
     LUAL_ARG_ERROR    = 0x0084F8B0, // int  luaL_argerror(L, narg, extramsg) — "bad argument #n to 'f' (msg)"
     LUAL_CHECK_LSTRING = 0x0084F9F0, // const char *luaL_checklstring(L, narg, len*) — "string expected, got x"
+    LUAL_CHECK_TYPE   = 0x0084F960, // void luaL_checktype(L, narg, t) — "<t> expected, got x"
     LUA_TO_USERDATA   = 0x0084E1C0, // void *lua_touserdata(L, idx) — returns NULL for non-userdata
     LUA_TO_BOOLEAN    = 0x0084E0B0, // int   lua_toboolean(L, idx) — returns 0 for nil/false/missing, 1 otherwise
     LUA_PCALL         = 0x0084EC50, // int   lua_pcall(L, nargs, nresults, errfunc) — protected call
@@ -1678,6 +1679,9 @@ enum Offsets {
     // returns its name ("" for a C function's); null, nothing pushed, past
     // the last. Pushing a tainted value taints the running code.
     LUA_GET_UPVALUE   = 0x0084F150, // const char *lua_getupvalue(L, funcindex, n)
+    // Sets the taint of the value at idx (the TValue's word at +0x0C).
+    // securecall (0x00816F30) gives each result the caller's taint with it.
+    LUA_SET_VALUE_TAINT = 0x0084F0D0, // void lua_setvaluetaint(L, idx, const char *taint)
 
     // Lua 5.1 `Table` fields in this client. Every field after `marked` sits 4
     // bytes later than stock 5.1 (and than wowdecomp's lobject.h): luaH_getnum
@@ -4013,6 +4017,14 @@ enum Offsets {
     // The registry ref of the function seterrorhandler set (geterrorhandler
     // 0x00817420 pushes registry[ref]).
     VAR_FRAMESCRIPT_ERROR_HANDLER_REF = 0x00AF5770,
+    // The registry ref of FrameScript's own error function (0x00819730), which
+    // FrameScript_Initialize (0x00819BB0) makes. It turns a value that is not
+    // a string into "UNKNOWN ERROR", puts the running script's name
+    // (FUN_00817DE0) in place of the "*" of a "*:", then calls the
+    // seterrorhandler function with the message, when one is set. The engine
+    // passes it to every script it runs: securecall (0x00816F30), HookScript's
+    // wrapper (FUN_FRAMESCRIPT_HOOK_WRAPPER), FrameScript_CompileFunction.
+    VAR_FRAMESCRIPT_ERROR_FUNCTION_REF = 0x00AF576C,
 
     // FrameXML (Engine/Source/FrameXML/FrameXML.cpp).
     // FrameXML_RegisterFactory — `int __cdecl(const char *type, CSimpleFrame
