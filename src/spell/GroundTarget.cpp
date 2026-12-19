@@ -11,12 +11,26 @@
 // You should have received a copy of the GNU General Public License along with
 // WrathClassicAPI. If not, see <https://www.gnu.org/licenses/>.
 
-// The "cursor" target, as 3.80.2's cast and use functions take it
-// (CastSpellByName FUN_141756f10, CastSpellByID FUN_141757490,
-// C_Item.UseItemByName FUN_141ba12e0, UseInventoryItem FUN_1419be400): a
-// target that names no unit is refused, except "cursor" in any case, which
-// casts with no unit and lands a ground spell at the cursor's ground point.
-// So `/cast [@cursor] Blizzard`, a secure button with unit "cursor", and
+// Ground spells placed without a click, as 3.80.2's cast and use functions
+// place them (CastSpellByName FUN_141756f10, CastSpellByID FUN_141757490,
+// C_Item.UseItemByName FUN_141ba12e0, UseInventoryItem FUN_1419be400), at a
+// unit or at the cursor. 3.80.2 marks the cast's options with what the target
+// argument names: "unit given" (+0x1F) when it is a non-empty token that
+// resolves, "at cursor" (+0x20) for "cursor" in any case, which casts with no
+// unit; any other token that does not resolve casts nothing. UseAction
+// (FUN_141760580) marks neither.
+//
+// At a unit: when the cast core (FUN_1413d2af0) leaves a spell waiting for
+// targets and the cast was "unit given", it binds the spell's ground point at
+// the unit (position FUN_140287b80, transport FUN_1402040d0, terrain click
+// FUN_1413d4cd0), set on the floor under it (FUN_141596180: the highest
+// ground from 20 yd below the unit up to 10 yd above it, under any ceiling
+// there). So `/cast [@player] Death and Decay` drops it at your feet and
+// `/cast [@focus] Blizzard` on your focus. A unit the client holds no object
+// for leaves the spell waiting for a click.
+//
+// At the cursor: the cast lands at the cursor's ground point. So
+// `/cast [@cursor] Blizzard`, a secure button with unit "cursor", and
 // `/use [@cursor] item` place the circle without a click. Ported from
 // ClassicAPI's spell/Placement.cpp, which follows 3.80.2's at-cursor cast:
 //   - nothing under the cursor cancels the cast with SPELL_FAILED_NOT_HERE;
@@ -28,26 +42,32 @@
 //     pushed out to it (FUN_1411948b0, FUN_141195430, FUN_141194f10).
 //
 // 3.3.5's four functions read the target with Script_GetGUIDFromToken,
-// which refuses "cursor". Each is hooked: with "cursor" at argument 2, the
-// target is dropped, any spell already waiting for a target is cancelled
-// (as a new cast does), and the engine's own function runs. A ground spell
-// it leaves waiting is bound where a click would bind it: the world frame's
-// default-action pick at the mouse (which tests only the ground while a
-// spell waits for one), handed to Spell_C_HandleTerrainClick. The pick is
+// which refuses "cursor", and cast a ground spell given a unit by waiting for
+// a click like any other. Each is hooked. Any spell already waiting for a
+// target is cancelled first (as a new cast does; without it, a cast of the
+// spell already waiting would only cancel it). With "cursor" at argument 2
+// the target is dropped; with a unit it stays. Then the engine's own function
+// runs, and a ground spell it leaves waiting is bound through
+// Spell_C_HandleTerrainClick: at a unit, its position (in its transport's
+// space while it rides one, as the cast keeps it); at the cursor, where a
+// click would bind it, the world frame's default-action pick at the mouse
+// (which tests only the ground while a spell waits for one). The pick is
 // taken with the cursor counted as shown, so a cast under mouselook lands
 // where the hidden cursor is.
 
 #include "Game.h"
 #include "Offsets.h"
 #include "cvar/CVar.h"
+#include "object/Object.h"
 #include "unit/Player.h"
 #include "unit/Position.h"
+#include "unit/Resolve.h"
 
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 
-namespace Spell::CursorTarget {
+namespace Spell::GroundTarget {
 
 namespace {
 
@@ -85,14 +105,25 @@ float Distance(const float a[3], const float b[3]) {
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-// The ground under `p`: a trace from `p` to 50 yd below it.
-bool GroundBelow(const float p[3], float out[3]) {
+// The first ground on the line from `p` to `drop` yards below it.
+bool GroundBelow(const float p[3], float drop, float out[3]) {
     using Intersect_t = bool(__cdecl *)(const float *start, const float *end, float *hit, float *t, uint32_t flags,
                                         void *debug);
-    const float end[3] = {p[0], p[1], p[2] - 50.0f};
+    const float end[3] = {p[0], p[1], p[2] - drop};
     float t = 1.0f;
     return reinterpret_cast<Intersect_t>(Offsets::FUN_WORLD_INTERSECT)(p, end, out, &t, Offsets::WORLD_TRACE_LOS,
                                                                        nullptr);
+}
+
+// 3.80.2's floor under a unit at `p`, to 20 yd below it. 3.80.2 also takes a
+// floor up to 10 yd above, under any ceiling; a unit stands on its floor, so
+// the trace starts just above its feet, which also keeps a floor overhead
+// (a balcony, a bridge) out.
+void SnapToFloor(float p[3]) {
+    const float above[3] = {p[0], p[1], p[2] + 0.5f};
+    float floor[3];
+    if (GroundBelow(above, 20.5f, floor))
+        std::memcpy(p, floor, sizeof(floor));
 }
 
 // 3.80.2's at-cursor range clamp, from the ray's near point `rayNear`.
@@ -133,7 +164,7 @@ void ClampToRange(const float rayNear[3], float point[3]) {
 
         auto groundAt = [&](float s, float out[3]) {
             const float p[3] = {q[0] + u[0] * s, q[1] + u[1] * s, q[2] + u[2] * s};
-            return GroundBelow(p, out);
+            return GroundBelow(p, 50.0f, out);
         };
         float s = maxRange - 0.001f;
         for (int step = 0; step < 15 && s > 0.0f; ++step) {
@@ -169,7 +200,7 @@ void ClampToRange(const float rayNear[3], float point[3]) {
         const float r = (minRange + 0.001f) / flat;
         const float above[3] = {caster[0] + dx * r, caster[1] + dy * r, point[2] + 25.0f};
         float ground[3];
-        if (GroundBelow(above, ground))
+        if (GroundBelow(above, 50.0f, ground))
             std::memcpy(point, ground, sizeof(ground));
     }
 }
@@ -187,6 +218,15 @@ int PickAtMouse(void *worldFrame) {
         worldFrame);
     mode = saved;
     return kind;
+}
+
+// Hands `click` to the spell waiting for a ground target; a spell that does
+// not take it, or still waits after, is cancelled.
+void Bind(const TerrainClick &click) {
+    using HandleTerrainClick_t = bool(__cdecl *)(const TerrainClick *);
+    const bool bound = reinterpret_cast<HandleTerrainClick_t>(Offsets::FUN_SPELL_HANDLE_TERRAIN_CLICK)(&click);
+    if (!bound || TargetingCast() != nullptr)
+        StopTargeting();
 }
 
 // Binds the spell waiting for a ground target at the cursor's ground point;
@@ -223,29 +263,74 @@ void LandAtCursor() {
     // the world's.
     if (click.transport == 0)
         ClampToRange(reinterpret_cast<const float *>(hit + Offsets::OFF_HIT_RAY_START), click.point);
-
-    using HandleTerrainClick_t = bool(__cdecl *)(const TerrainClick *);
-    const bool bound = reinterpret_cast<HandleTerrainClick_t>(Offsets::FUN_SPELL_HANDLE_TERRAIN_CLICK)(&click);
-    if (!bound || TargetingCast() != nullptr)
-        StopTargeting();
+    Bind(click);
 }
 
-bool IsCursorTarget(void *L) {
-    return Game::Lua::Type(L, 2) == Game::Lua::TYPE_STRING && _stricmp(Game::Lua::ToString(L, 2), "cursor") == 0;
+// Binds the spell waiting for a ground target at `guid`'s unit, on the floor
+// under it. With no object for the unit, or a spell that waits for anything
+// else, the spell waits on for a click, as 3.80.2 leaves it.
+void LandAtUnit(uint64_t guid) {
+    if (TargetingCast() == nullptr ||
+        (Global<uint32_t>(Offsets::VAR_SPELL_NEED_TARGETS) & Offsets::SPELL_NEED_TARGETS_GROUND) == 0)
+        return;
+    void *unit = Object::ByGuid(guid, Offsets::OBJ_FLAGS_UNIT);
+    if (unit == nullptr)
+        return;
+    TerrainClick click{};
+    click.transport = Unit::Position::TransportGuid(unit);
+    click.button = kMouseButtonLeft;
+    // On a transport the unit stands on its deck, and the point is in the
+    // transport's space, as the cast keeps it.
+    if (click.transport != 0) {
+        if (!Unit::Position::ReadLocal(unit, click.point))
+            return;
+    } else {
+        if (!Unit::Position::Read(unit, click.point))
+            return;
+        SnapToFloor(click.point);
+    }
+    Bind(click);
+}
+
+// What argument 2 names, as 3.80.2 reads it: nothing (absent, not a string,
+// or empty), the cursor ("cursor" in any case), or a unit.
+enum class Target { None, Cursor, Unit };
+
+Target TargetOf(void *L) {
+    if (Game::Lua::Type(L, 2) != Game::Lua::TYPE_STRING)
+        return Target::None;
+    const char *token = Game::Lua::ToString(L, 2);
+    if (token == nullptr || *token == '\0')
+        return Target::None;
+    return _stricmp(token, "cursor") == 0 ? Target::Cursor : Target::Unit;
 }
 
 using Script_t = int(__cdecl *)(void *L);
 
-// Runs `original` with no target and lands the spell it leaves waiting at
-// the cursor; any other target goes through untouched.
+// Runs `original` and lands the ground spell it leaves waiting: at the
+// cursor (the target dropped), or at the unit the target names. A target
+// that names no unit goes through untouched.
 int Run(void *L, Script_t original) {
-    if (!IsCursorTarget(L))
+    switch (TargetOf(L)) {
+    case Target::Cursor: {
+        Game::Lua::SetTop(L, 1);
+        StopTargeting();
+        const int results = original(L);
+        LandAtCursor();
+        return results;
+    }
+    case Target::Unit: {
+        const uint64_t guid = Unit::GuidForToken(Game::Lua::ToString(L, 2));
+        if (guid == 0)
+            return original(L);
+        StopTargeting();
+        const int results = original(L);
+        LandAtUnit(guid);
+        return results;
+    }
+    default:
         return original(L);
-    Game::Lua::SetTop(L, 1);
-    StopTargeting();
-    const int results = original(L);
-    LandAtCursor();
-    return results;
+    }
 }
 
 Script_t g_castByName = nullptr;
@@ -280,4 +365,4 @@ const Game::ModuleAutoRegister _autoreg{&Register};
 
 } // namespace
 
-} // namespace Spell::CursorTarget
+} // namespace Spell::GroundTarget

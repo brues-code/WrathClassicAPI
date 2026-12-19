@@ -30,18 +30,14 @@ namespace Unit::Position {
 
 using GetPosition_t = float *(__thiscall *)(void *self, float out[3]);
 
-// Reads `obj`'s world position into `out[3]` — engine C3Vector order
-// {x = north, y = west, z = up}. Calls `obj->vtable[slot](out)`; the returned
-// float* may be `out` (object filled it) or an internal cached field, so copy
-// from whichever it hands back. Returns false for a null object or a unit with
-// no known position yet.
-inline bool Read(void *obj, float out[3]) {
+// Calls the position virtual at vtable byte offset `slot` into `out[3]`; the
+// returned float* may be `out` (object filled it) or an internal cached
+// field, so copy from whichever it hands back.
+inline bool ReadVirtual(void *obj, uintptr_t slot, float out[3]) {
     if (obj == nullptr)
         return false;
     auto **vtable = *reinterpret_cast<void ***>(obj);
-    auto fn = reinterpret_cast<GetPosition_t>(
-        vtable[Offsets::OFF_CGOBJECT_VTBL_GET_POSITION / 4]);
-    float *p = fn(obj, out);
+    const float *p = reinterpret_cast<GetPosition_t>(vtable[slot / 4])(obj, out);
     if (p == nullptr)
         return false;
     if (p != out) {
@@ -50,6 +46,26 @@ inline bool Read(void *obj, float out[3]) {
         out[2] = p[2];
     }
     return true;
+}
+
+// Reads `obj`'s world position into `out[3]` — engine C3Vector order
+// {x = north, y = west, z = up}. Returns false for a null object or a unit
+// with no known position yet.
+inline bool Read(void *obj, float out[3]) { return ReadVirtual(obj, Offsets::OFF_CGOBJECT_VTBL_GET_POSITION, out); }
+
+// Reads `obj`'s position in the space of the transport it rides (its world
+// position when it rides none) into `out[3]`.
+inline bool ReadLocal(void *obj, float out[3]) {
+    return ReadVirtual(obj, Offsets::OFF_CGOBJECT_VTBL_GET_RAW_POSITION, out);
+}
+
+// The GUID of the transport `obj` rides (a ship, a zeppelin, a vehicle), or 0.
+inline uint64_t TransportGuid(void *obj) {
+    if (obj == nullptr)
+        return 0;
+    auto **vtable = *reinterpret_cast<void ***>(obj);
+    using GetTransportGuid_t = uint64_t(__thiscall *)(void *self);
+    return reinterpret_cast<GetTransportGuid_t>(vtable[Offsets::OFF_CGOBJECT_VTBL_GET_TRANSPORT_GUID / 4])(obj);
 }
 
 // Resolves `token` and reads its world position into `out[3]` and its Map.dbc

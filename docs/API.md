@@ -251,7 +251,7 @@ Conventions:
   - [`C_Spell.IsSelfBuff(spellID)`](#c_spellisselfbuffspellid)
   - [`CanDualWield()`](#candualwield)
   - [`GetSpellBaseCooldown(spell)`](#getspellbasecooldownspell)
-  - [The `"cursor"` target](#the-cursor-target)
+  - [Ground spells at a unit or the cursor](#ground-spells-at-a-unit-or-the-cursor)
 - [Status Bar](#status-bar)
   - [`StatusBar` fill methods](#statusbar-fill-methods)
   - [`StatusBar` easing](#statusbar-easing)
@@ -4876,13 +4876,24 @@ GetSpellBaseCooldown(871)    -- 300000, 0     (Shield Wall)
 GetSpellBaseCooldown(133)    -- 0, 1500       (Fireball)
 ```
 
-### The `"cursor"` target
+### Ground spells at a unit or the cursor
 
 `CastSpellByName`, `CastSpellByID`, `UseItemByName` and `UseInventoryItem`
-accept `"cursor"` (any case) as their target. A spell or item that needs a
-place on the ground goes there at once: the place is the ground under the
-mouse cursor, so you do not click to place the circle. Any other spell or
-item is cast or used with no target, as when you give no target.
+can put a spell or item that needs a place on the ground there at once, so
+you do not click to place the circle. The target argument says where.
+
+**At a unit.** When the target is a unit (`"player"`, `"target"`,
+`"focus"`, `"party1"` and so on), the place is the ground under that unit.
+
+- The place is the floor under the unit, also when the unit is in the air
+  (up to 20 yards below it).
+- When the unit is not near enough for your client to see it, the circle
+  stays up for you to click.
+- A spell that needs a unit, not a place, is cast at the unit as before.
+
+**At the cursor.** `"cursor"` (any case) as the target puts the spell or item
+on the ground under the mouse cursor. Any other spell or item is cast or used
+with no target, as when you give no target.
 
 - The place is the ground under the cursor, also when the cursor is
   hidden while you turn the camera with the mouse. Units and interface
@@ -4896,10 +4907,17 @@ item is cast or used with no target, as when you give no target.
   place is at least `spellClampingMinRange` yards away (1.75 yards when the
   CVar is `0`, the default).
 
-Macros and secure buttons get the same result with the `@cursor` target,
-because they call these functions:
+When a circle is already up, a call with a unit or the cursor as the target
+cancels it first, so the new spell or item goes to its place, even when it is
+the spell that was waiting.
+
+Macros and secure buttons get the same result with the `@unit` and
+`@cursor` targets, because they call these functions. `UseAction` does not
+place a ground spell, so action buttons still show the circle.
 
 ```lua
+/cast [@player] Death and Decay
+/cast [@focus] Blizzard
 /cast [@cursor] Blizzard
 /use [@cursor] Saronite Bomb
 ```

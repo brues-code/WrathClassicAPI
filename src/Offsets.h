@@ -501,6 +501,13 @@ enum Offsets {
     // `obj->vtable[0x2C](&buf)` on each, and sums the three squared component
     // deltas. (The 1.12 sibling uses slot 0x14; the WotLK vtable is wider.)
     OFF_CGOBJECT_VTBL_GET_POSITION = 0x2C,
+    // The next CGObject_C virtuals (CGUnit_C vtable 0x00A326C8): GetRawPosition
+    // `float * __thiscall(float out[3])` at 0x30 (CGUnit_C 0x006E6F10, the
+    // movement's own position: in the transport's space while the unit rides
+    // one) and GetTransportGUID `uint64 __thiscall()` at 0x40 (CGUnit_C
+    // 0x006E6F70; 0 when on no transport).
+    OFF_CGOBJECT_VTBL_GET_RAW_POSITION = 0x30,
+    OFF_CGOBJECT_VTBL_GET_TRANSPORT_GUID = 0x40,
 
     // Currently-loaded Map.dbc id (continent / instance) — what modern
     // `UnitPosition` reports as its `mapID`/`instanceID` return. Every unit the
@@ -4757,7 +4764,7 @@ enum Offsets {
     FUN_LAYOUT_RESIZE_PENDING = 0x004898B0,
     VAR_CVAR_NAMEPLATE_ALLOW_OVERLAP = 0x00BD09D8,
 
-    // ---- The "cursor" cast target (src/spell/CursorTarget.cpp) ------------
+    // ---- Ground spells at the cursor or a unit (src/spell/GroundTarget.cpp) -
     //
     // The script functions that take a unit token at argument 2 and read it
     // with Script_GetGUIDFromToken, which refuses "cursor": CastSpellByName,
