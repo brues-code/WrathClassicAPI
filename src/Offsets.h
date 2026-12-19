@@ -444,8 +444,11 @@ enum Offsets {
     //   stride = 0x34 (13 dwords; loop increments `+= 0xd`)
     //   record[+0x00] = classID
     //   record[+0x04] = subClassID
-    //   record[+0x28] = verboseName (preferred if non-empty)
-    //   record[+0x2C] = shortName (fallback when verbose is empty)
+    //   record[+0x10] = flags; 0x200 marks the subclasses the auction house
+    //                   splits by inventory type (Armor's Miscellaneous,
+    //                   Cloth, Leather, Mail and Plate in ItemSubClass.dbc)
+    //   record[+0x28] = displayName (fallback when verbose is empty)
+    //   record[+0x2C] = verboseName (preferred if non-empty)
     // Both name fields are single `const char *` like ItemClass —
     // engine pre-resolves locale.
     VAR_ITEMSUBCLASS_COUNT = 0x00AD3F4C,
@@ -453,6 +456,8 @@ enum Offsets {
     OFF_ITEMSUBCLASS_STRIDE = 0x34,
     OFF_ITEMSUBCLASS_CLASS_ID = 0x00,
     OFF_ITEMSUBCLASS_SUBCLASS_ID = 0x04,
+    OFF_ITEMSUBCLASS_FLAGS = 0x10,
+    ITEMSUBCLASS_FLAG_USES_INVENTORY_TYPE = 0x200,
     OFF_ITEMSUBCLASS_NAME = 0x28,
     OFF_ITEMSUBCLASS_VERBOSE_NAME = 0x2C,
 
@@ -1007,6 +1012,66 @@ enum Offsets {
     // `GetContainerItemInfo` returns as `locked`.
     OFF_ITEM_CLIENT_FLAGS = 0x394,
     ITEM_CLIENT_FLAG_LOCKED = 0x1,
+
+    // What the C_Item item queries read (src/item/Traits.cpp, Gem.cpp,
+    // Uniqueness.cpp, Set.cpp), from ItemStats_C in the order the
+    // SMSG_ITEM_QUERY_SINGLE_RESPONSE parser fills it; +0x1EC verified at
+    // Script_GetItemUniqueness (0x00516FBB).
+    OFF_ITEMSTATS_SPELL_CHARGES = 0x128,         // int[5]; < 0 = the item goes
+    OFF_ITEMSTATS_BAG_FAMILY = 0x1B8,
+    OFF_ITEMSTATS_SOCKET_COLOR = 0x1C0,          // uint[3]; 0 = no socket
+    OFF_ITEMSTATS_ITEM_LIMIT_CATEGORY = 0x1EC,
+    ITEM_FLAG_UNIQUE_EQUIPPABLE = 0x80000,       // in OFF_ITEMSTATS_FLAGS
+    ITEM_SPELL_TRIGGER_ON_USE = 0,
+    ITEM_SPELL_TRIGGER_LEARN_SPELL = 6,
+    ITEM_SPELL_SLOTS = 5,
+    INVTYPE_AMMO = 24,
+    INVTYPE_THROWN = 25,
+    MAX_ITEM_SOCKETS = 3,
+    // ItemLimitCategory.dbc (WowClientDB 0x00AD3E48): name, quantity.
+    VAR_ITEMLIMITCATEGORY_DBC_MAX_INDEX = 0x00AD3E54,
+    VAR_ITEMLIMITCATEGORY_DBC_MIN_INDEX = 0x00AD3E58,
+    VAR_ITEMLIMITCATEGORY_DBC_INDEX_TABLE = 0x00AD3E68,
+    OFF_ITEMLIMITCATEGORY_NAME = 0x04,
+    OFF_ITEMLIMITCATEGORY_QUANTITY = 0x08,
+    // ItemSet.dbc (WowClientDB 0x00AD3EFC), as the tooltip builder reads it.
+    VAR_ITEMSET_DBC_MAX_INDEX = 0x00AD3F08,
+    VAR_ITEMSET_DBC_MIN_INDEX = 0x00AD3F0C,
+    VAR_ITEMSET_DBC_INDEX_TABLE = 0x00AD3F1C,
+    OFF_ITEMSET_NAME = 0x04,
+    // SpellItemEnchantment.dbc columns (the store is VAR_SPELLITEMENCHANTMENT_*):
+    // three effect types, their minimum amounts, and the gem that applies it.
+    OFF_SPELLITEMENCHANTMENT_EFFECT = 0x08,
+    OFF_SPELLITEMENCHANTMENT_EFFECT_POINTS_MIN = 0x14,
+    OFF_SPELLITEMENCHANTMENT_SRC_ITEM_ID = 0x44,
+    ITEM_ENCHANTMENT_EFFECTS = 3,
+    ITEM_ENCHANTMENT_TYPE_PRISMATIC_SOCKET = 8,
+    // CGItemData (a held item + 0xD0)::GetEnchantmentId — `int __thiscall(slot)`:
+    // the enchant in slot `slot` (2..4 are the sockets), 0 when the item's
+    // data flags hide its enchants. Script_GetItemGem calls it.
+    OFF_ITEM_DATA = 0xD0,
+    FUN_ITEM_DATA_GET_ENCHANTMENT_ID = 0x00518B30,
+    ITEM_ENCHANTMENT_SLOT_SOCKET_1 = 2,
+    // CGBag_C::GetItemIdByName — `CGItem_C *__thiscall(bag, const char *name,
+    // WOWGUID *container, uint32_t *slot, int)`: the first carried item named
+    // `name`; the bag is the player + OFF_PLAYER_INVENTORY_MANAGER.
+    // Script_GetItemGem calls it with 0.
+    FUN_BAG_FIND_ITEM_BY_NAME = 0x00754B90,
+    // The engine's GetItemSpell (0x00510EF0, itemID in ESI) behind
+    // IsHelpfulItem, IsHarmfulItem and ItemHasRange, as its two calls:
+    // CGActionBar::FindUseEnchantItemPtr — `CGItem_C *__cdecl(int itemID)`, an
+    // equipped item of that ID with an on-use enchant — then that item's
+    // CGItem_C::GetEnchantmentSpell — `int __thiscall(item, 0)`; with no such
+    // item, FUN_ITEM_GET_ONUSE_SPELL.
+    FUN_ITEM_FIND_USE_ENCHANT = 0x005A86B0,
+    FUN_ITEM_GET_ENCHANTMENT_SPELL = 0x00707C60,
+    // CGTooltip::GetItemQualityColor — `const CImVector *__cdecl(uint quality)`
+    // (BGRA bytes) — and GetItemQualityColorString — `const char *__cdecl(uint
+    // quality)`, "|cffRRGGBB". Both index 8 entries (0..7) and treat any other
+    // quality as 1.
+    FUN_ITEM_QUALITY_COLOR = 0x0061A510,
+    FUN_ITEM_QUALITY_COLOR_STRING = 0x0061A530,
+    ITEM_QUALITY_ENGINE_COUNT = 8,
 
     // `const char *__cdecl CGTooltip::GetItemHyperlinkString(CGItem_C *item)`:
     // the full link of a held item instance (enchant, gems, random suffix,
@@ -1736,6 +1801,10 @@ enum Offsets {
     // target pair verified inside the classifier (TargetA[i] read as
     // `puVar1[-3]` relative to the TargetB cursor at +0x164).
     OFF_SPELL_EFFECT                     = 0x11C,
+    // Reagent[8] and ReagentCount[8], as Script_IsConsumableItem reads them.
+    OFF_SPELL_REAGENT                    = 0x0D0,
+    OFF_SPELL_REAGENT_COUNT              = 0x0F0,
+    SPELL_REAGENT_SLOTS                  = 8,
     OFF_SPELL_EFFECT_IMPLICIT_TARGET_A   = 0x158,
     OFF_SPELL_EFFECT_IMPLICIT_TARGET_B   = 0x164,
     // Per-effect EffectRadiusIndex (int32[3], SpellRadius.dbc; 0 = no area).

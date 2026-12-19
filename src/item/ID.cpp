@@ -15,6 +15,7 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "item/Arg.h"
 #include "item/Location.h"
 
 #include <cstdint>
@@ -79,8 +80,18 @@ int __cdecl Script_C_Item_GetItemGUID(void *L) {
     return 1;
 }
 
+// `C_Item.GetItemIDForItemInfo(itemInfo)`, as 3.80.2 has it (FUN_140ce4550):
+// the itemID the itemInfo names, 0 for a name of no cached item.
+int __cdecl Script_C_Item_GetItemIDForItemInfo(void *L) {
+    const int itemID =
+        Item::Arg::Require(L, 1, "Usage: local itemID = C_Item.GetItemIDForItemInfo(itemInfo)").itemID;
+    Game::Lua::PushNumber(L, static_cast<double>(itemID > 0 ? itemID : 0));
+    return 1;
+}
+
 void RegisterLuaFunctions() {
     Game::Lua::RegisterTableFunction("C_Item", "GetItemID", &Script_C_Item_GetItemID);
+    Game::Lua::RegisterTableFunction("C_Item", "GetItemIDForItemInfo", &Script_C_Item_GetItemIDForItemInfo);
     Game::Lua::RegisterTableFunction("C_Item", "GetItemGUID", &Script_C_Item_GetItemGUID);
 }
 

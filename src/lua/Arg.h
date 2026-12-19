@@ -115,6 +115,12 @@ bool FiniteFloat(void *L, int arg, const char *usage, float &out, bool optional 
 // gives 0.
 bool Index(void *L, int arg, const char *usage, uint32_t &out, Error *error = nullptr);
 
+// An 8-bit enum argument (ItemQuality FUN_140B33C90, InventoryType
+// FUN_140C39D60): anything lua_isnumber takes, truncated as x64 lua_tointeger
+// does and then cut to its low byte, that is at most `maxValue`, so 256 reads
+// as 0. Anything else is the usage error, with no `what`.
+bool Enum8(void *L, int arg, const char *usage, uint8_t maxValue, uint8_t &out, Error *error = nullptr);
+
 // A bool argument (FUN_140A6CB40): lua_toboolean of any value present, so
 // every value but false counts as true.
 bool Bool(void *L, int arg, const char *usage, bool &out, bool optional = false, Error *error = nullptr);

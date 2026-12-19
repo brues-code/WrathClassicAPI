@@ -157,14 +157,15 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
 - [x] **`C_ActionBar`**: the per-slot reads, cooldowns, pages and bonus bar
       calls. `src/action/BarReads.cpp`, `src/action/Page.cpp`,
       `src/spell/Cooldown.cpp`. `[C]` `action/*`. S.
-- [ ] ★ **`C_Item`**: `GetItemCount`, `GetItemFamily`, `GetItemUniqueness(ByID)`,
-      `IsConsumableItem`, `IsEquippableItem`, `IsUsableItem`,
-      `IsEquippedItemType`, `IsCurrentItem`, `IsDressableItem`, `IsHelpfulItem`,
-      `IsHarmfulItem`, `IsEquippedItem`, `ItemHasRange`, `IsItemInRange`,
-      `PickupItem`, `EquipItemByName`, `UseItemByName`, `GetItemQualityColor`,
-      `GetItemClassInfo`/`GetItemSubClassInfo` (C_ and global; the DBCs are
-      loaded), `GetItemInventorySlotInfo/Key`, `GetStackCount`, `GetItemSetInfo`,
-      `GetItemIDForItemInfo`. `[C]` `item/*`. S each.
+- [ ] ★ **`C_Item`**: the item data lookups are done (`src/item/Traits.cpp`,
+      `Gem.cpp`, `Uniqueness.cpp`, `Class.cpp`, `QualityColor.cpp`,
+      `InventorySlot.cpp`, `Set.cpp`, `FrameXML/Deprecated_Item.lua`). Left:
+      `GetItemCount`, `GetStackCount`, `IsUsableItem`, `IsEquippedItemType`,
+      `IsCurrentItem`, `IsEquippedItem`, `IsItemInRange`; `PickupItem`,
+      `EquipItemByName`, `UseItemByName`, `DropItemOnUnit`, the lock calls;
+      the confirmations (`ConfirmBindOnUse`, `BindEnchant`, `ReplaceEnchant`,
+      `ReplaceTradeEnchant`, `EndRefund`, `EndBoundTradeable`, …).
+      `[C]` `item/*`. S each.
 - [ ] ★ **`C_Spell`**: `IsSpellUsable`, `IsCurrentSpell`,
       `SpellHasRange`, `IsSpellInRange`, `IsSpellPassive`, `GetSchoolString`,
       `GetSpellCastCount`, `IsAutoAttackSpell`, `IsRangedAutoAttackSpell`,
@@ -198,7 +199,7 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       `GetIgnoreName`, `GetNumIgnores`, `IsOnIgnoredList`, `SendWho`,
       `SetWhoToUi`, `GetNumWhoResults`, `GetWhoInfo`, `AddOrRemoveFriend`, …);
       `C_UI.Reload`; `C_CVar.ResetTestCVars`; `C_PvP.IsWarModeDesired` (false)
-      and `IsRatedBattleground` (false); `C_Item.GetItemGemID`; `C_Macro` (`RunMacroText`, `GetMacroName`,
+      and `IsRatedBattleground` (false); `C_Macro` (`RunMacroText`, `GetMacroName`,
       `GetNumIcons`, `GetSelectedMacroIcon`); `C_InstanceEncounter`
       (`IsEncounterInProgress` and 3 more). S.
 

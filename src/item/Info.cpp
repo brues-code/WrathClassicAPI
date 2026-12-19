@@ -34,6 +34,7 @@
 #include "Offsets.h"
 #include "cache/Cache.h"
 #include "item/Arg.h"
+#include "item/Class.h"
 #include "item/Data.h"
 #include "item/Dbc.h"
 #include "item/ID.h"
@@ -84,64 +85,15 @@ bool ReadItemDbcInstant(uint32_t itemID, InstantFields *out) {
     return true;
 }
 
-// Resolves an ItemClass.dbc row's name. The table is bounded by
-// [VAR_ITEMCLASS_MIN, VAR_ITEMCLASS_MAX] and stored sparsely — index
-// is `records[id - min]`. `VAR_ITEMCLASS_RECORDS_BASE` is a *pointer*
-// to the records-pointer array (verified at `Script_GetItemInfo`
-// 00516DA1: `MOV ECX, dword ptr [0x00AD3DB4]` then
-// `MOV EAX, dword ptr [ECX + EAX*4]` — two derefs total before the
-// record is in hand). Returns "" for out-of-range ids and unpopulated
-// slots so the caller can push unconditionally.
+// The type and subtype names GetItemInfo returns: "" for a class or
+// subclass with no row.
 const char *LookupItemClassName(uint32_t classID) {
-    const int min = *reinterpret_cast<const int *>(Offsets::VAR_ITEMCLASS_MIN);
-    const int max = *reinterpret_cast<const int *>(Offsets::VAR_ITEMCLASS_MAX);
-    const int id = static_cast<int>(classID);
-    if (id < min || id > max)
-        return "";
-    auto *records = *reinterpret_cast<const uint8_t *const *const *>(
-        Offsets::VAR_ITEMCLASS_RECORDS_BASE);
-    if (records == nullptr)
-        return "";
-    const uint8_t *record = records[id - min];
-    if (record == nullptr)
-        return "";
-    const char *name = *reinterpret_cast<const char *const *>(
-        record + Offsets::OFF_ITEMCLASS_NAME);
-    return EmptyIfNull(name);
+    return EmptyIfNull(Item::Class::ClassName(classID));
 }
 
-// Walks ItemSubClass.dbc linearly (no direct index — table is keyed on
-// `(classID, subClassID)` pairs). Mirrors `Script_GetItemInfo`'s
-// fallback chain: prefer the verbose name, fall back to the short name
-// when verbose is empty. `VAR_ITEMSUBCLASS_RECORDS` is a *pointer* to
-// the records block (verified at 00516DCE:
-// `MOV ECX, dword ptr [0x00AD3F60]` — one deref to get the records
-// base, then indexed by `i * stride`).
 const char *LookupItemSubClassName(uint32_t classID, uint32_t subClassID) {
-    const int count = *reinterpret_cast<const int *>(Offsets::VAR_ITEMSUBCLASS_COUNT);
-    if (count <= 0)
-        return "";
-    auto *records = *reinterpret_cast<const uint8_t *const *>(
-        Offsets::VAR_ITEMSUBCLASS_RECORDS);
-    if (records == nullptr)
-        return "";
-    for (int i = 0; i < count; ++i) {
-        const uint8_t *record = records + i * Offsets::OFF_ITEMSUBCLASS_STRIDE;
-        if (*reinterpret_cast<const uint32_t *>(record + Offsets::OFF_ITEMSUBCLASS_CLASS_ID)
-                != classID)
-            continue;
-        if (*reinterpret_cast<const uint32_t *>(record + Offsets::OFF_ITEMSUBCLASS_SUBCLASS_ID)
-                != subClassID)
-            continue;
-        const char *verbose = *reinterpret_cast<const char *const *>(
-            record + Offsets::OFF_ITEMSUBCLASS_VERBOSE_NAME);
-        if (verbose != nullptr && verbose[0] != 0)
-            return verbose;
-        const char *shortName = *reinterpret_cast<const char *const *>(
-            record + Offsets::OFF_ITEMSUBCLASS_NAME);
-        return EmptyIfNull(shortName);
-    }
-    return "";
+    const uint8_t *record = Item::Class::SubClassRecord(classID, subClassID);
+    return record != nullptr ? Item::Class::SubClassName(record) : "";
 }
 
 const char *LookupInvType(uint32_t invType) {
@@ -227,12 +179,7 @@ const uint8_t *FetchByLuaArg(void *L, const char *usage) {
     const int itemID = Item::Arg::Require(L, 1, usage).itemID;
     if (itemID <= 0)
         return nullptr;
-    const uint8_t *record = Cache::Record(Cache::KIND_ITEM, static_cast<uint32_t>(itemID));
-    if (record == nullptr) {
-        Item::Data::WarmCache(static_cast<uint32_t>(itemID));
-        return nullptr;
-    }
-    return record;
+    return Item::Data::Stats(static_cast<uint32_t>(itemID));
 }
 
 const uint8_t *FetchByLuaLocation(void *L, const char *usage) {

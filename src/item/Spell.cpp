@@ -71,4 +71,15 @@ uint32_t OnUseSpellIDForItem(uint32_t itemID) {
     return ResolveOnUseSpellID(itemID);
 }
 
+uint32_t UseSpellID(uint32_t itemID) {
+    using FindUseEnchant_t = const void *(__cdecl *)(uint32_t itemID);
+    using EnchantmentSpell_t = uint32_t(__thiscall *)(const void *item, int effect);
+    if (itemID == 0)
+        return 0;
+    const void *item = reinterpret_cast<FindUseEnchant_t>(Offsets::FUN_ITEM_FIND_USE_ENCHANT)(itemID);
+    if (item != nullptr)
+        return reinterpret_cast<EnchantmentSpell_t>(Offsets::FUN_ITEM_GET_ENCHANTMENT_SPELL)(item, 0);
+    return ResolveOnUseSpellID(itemID);
+}
+
 } // namespace Item::Spell

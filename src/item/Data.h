@@ -29,6 +29,10 @@ namespace Item::Data {
 // Lua.
 void WarmCache(uint32_t itemID);
 
+// The cached item-stats record for `itemID`, or null; a miss warms the cache
+// as WarmCache does, so a call after GET_ITEM_INFO_RECEIVED finds it.
+const uint8_t *Stats(uint32_t itemID);
+
 // Hook for `Script_GetItemInfo` (`FUN_SCRIPT_GET_ITEM_INFO`). Pre-warms
 // the cache from arg 1 (number or `"item:NNN..."` string), then runs
 // the original. The original still returns nil this call for cache

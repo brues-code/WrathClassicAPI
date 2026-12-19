@@ -293,13 +293,11 @@ void PushPlainColorTable(void *L, int32_t argb) {
 }
 
 bool PushColorByTag(void *L, const char *baseTag) {
-    for (int i = 0; i < UI::ColorData::kColorCount; ++i) {
-        if (std::strcmp(UI::ColorData::kColors[i].baseTag, baseTag) == 0) {
-            PushPlainColorTable(L, UI::ColorData::kColors[i].argb);
-            return true;
-        }
-    }
-    return false;
+    const UI::ColorData::Entry *entry = UI::ColorData::Find(baseTag);
+    if (entry == nullptr)
+        return false;
+    PushPlainColorTable(L, entry->argb);
+    return true;
 }
 
 // `C_UnitAuras.GetAuraDispelTypeColor(type)` — mirrors modern's:

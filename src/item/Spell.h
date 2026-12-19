@@ -22,4 +22,9 @@ namespace Item::Spell {
 // `0` if the item has no on-use spell or isn't cached.
 uint32_t OnUseSpellIDForItem(uint32_t itemID);
 
+// The spell the engine's own item checks (IsHelpfulItem, IsHarmfulItem,
+// ItemHasRange) take for the item: the on-use enchant's spell of an equipped
+// item of that ID that has one, else OnUseSpellIDForItem.
+uint32_t UseSpellID(uint32_t itemID);
+
 } // namespace Item::Spell

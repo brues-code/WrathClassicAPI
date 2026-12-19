@@ -14,6 +14,7 @@
 #pragma once
 
 #include <cstdint>
+#include <cstring>
 
 // Snapshot of `GlobalColor.dbc` from BC Classic 2.5.5 (build 67323).
 // WotLK 3.3.5a has `GlobalColor.dbc` but no `C_UIColor` Lua namespace
@@ -242,5 +243,14 @@ constexpr Entry kColors[] = {
 };
 
 constexpr int kColorCount = sizeof(kColors) / sizeof(kColors[0]);
+
+// The entry for `baseTag`, or null.
+inline const Entry *Find(const char *baseTag) {
+    for (const Entry &entry : kColors) {
+        if (std::strcmp(entry.baseTag, baseTag) == 0)
+            return &entry;
+    }
+    return nullptr;
+}
 
 } // namespace UI::ColorData

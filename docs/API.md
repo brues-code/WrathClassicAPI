@@ -157,6 +157,17 @@ Conventions:
   - [`C_Item.IsLocked(itemLocation)`](#c_itemislockeditemlocation)
   - [`C_Item.IsBound(itemLocation)`](#c_itemisbounditemlocation)
   - [`C_Item.GetItemSpell(item)`](#c_itemgetitemspellitem)
+  - [`C_Item.GetItemIDForItemInfo(item)`](#c_itemgetitemidforiteminfoitem)
+  - [`C_Item.GetItemFamily(item)`](#c_itemgetitemfamilyitem)
+  - [Item checks](#item-checks)
+  - [`C_Item.GetItemUniqueness(item)` / `GetItemUniquenessByID(item)`](#c_itemgetitemuniquenessitem--getitemuniquenessbyiditem)
+  - [`C_Item.GetItemGem(link, index)` / `GetItemGemID(item, index)`](#c_itemgetitemgemlink-index--getitemgemiditem-index)
+  - [`C_Item.GetItemNumSockets(item)` / `GetItemNumAddedSockets(item)`](#c_itemgetitemnumsocketsitem--getitemnumaddedsocketsitem)
+  - [`C_Item.GetItemQualityColor(quality)`](#c_itemgetitemqualitycolorquality)
+  - [`C_Item.GetItemClassInfo(classID)` / `GetItemSubClassInfo(classID, subClassID)`](#c_itemgetitemclassinfoclassid--getitemsubclassinfoclassid-subclassid)
+  - [`C_Item.GetItemInventorySlotInfo(inventoryType)` / `GetItemInventorySlotKey(inventoryType)`](#c_itemgetiteminventoryslotinfoinventorytype--getiteminventoryslotkeyinventorytype)
+  - [`C_Item.GetItemSetInfo(setID)`](#c_itemgetitemsetinfosetid)
+  - [Item globals](#item-globals)
   - [`GetInventoryItemRepairCost(invSlot)`](#getinventoryitemrepaircostinvslot)
   - [`ContinuableContainer`](#continuablecontainer)
 - [Login](#login)
@@ -2865,6 +2876,117 @@ C_Item.IsBound({bagID = 0, slotIndex = 1}) -- backpack slot 1
 ```
 
 Heirlooms count as bound, since they can't leave the account.
+
+### `C_Item.GetItemIDForItemInfo(item)`
+
+Returns the itemID that `item` names. `item` is an itemID, an item link or the
+name of an item in the item cache. A name the cache doesn't have returns `0`.
+
+```lua
+C_Item.GetItemIDForItemInfo("|cffffffff|Hitem:6948:0:0:0:0:0:0:0:80|h[Hearthstone]|h|r")  -- 6948
+```
+
+### `C_Item.GetItemFamily(item)`
+
+Returns the bag families the item can go in, as bit flags (for example `32`
+for a herb). `0` means the item goes only in ordinary bags. For an item that
+isn't cached yet it returns `nil` and requests the item.
+
+### Item checks
+
+Each of these takes an `item` (itemID, link or name) and returns `true` or
+`false`:
+
+| Function | `true` when |
+|---|---|
+| `C_Item.IsConsumableItem(item)` | Using the item uses it up: ammo, thrown weapons, and items whose use spell has limited charges or takes reagents |
+| `C_Item.IsEquippableItem(item)` | The item can be equipped |
+| `C_Item.IsDressableItem(item)` | The item can be tried on in the dressing room: equippable items, and recipes that make one |
+| `C_Item.IsHelpfulItem(item)` | The item's spell is cast at friendly targets |
+| `C_Item.IsHarmfulItem(item)` | The item's spell is cast at hostile targets |
+| `C_Item.ItemHasRange(item)` | The item's spell has a range |
+
+An item that isn't cached yet returns `false`, and the call requests the item.
+`IsEquippableItem` answers at once for every item the game client ships.
+
+### `C_Item.GetItemUniqueness(item)` / `GetItemUniquenessByID(item)`
+
+`GetItemUniqueness` returns `limitCategory, limitMax`:
+
+- `-1, 1` for a unique-equipped item.
+- The limit category's ID and how many items of that category you can have,
+  for an item in a limit category (such as Jeweler's Gems).
+- Nothing for any other item.
+
+`GetItemUniquenessByID` returns
+`isUnique, limitCategoryName, limitCategoryCount, limitCategoryID`:
+
+- `true, nil, nil, nil` for a unique-equipped item.
+- `true` and the category's name, count and ID for an item in a limit
+  category.
+- `false, nil, nil, nil` for any other item.
+
+Both return nothing for an item that isn't cached yet, and request it.
+
+### `C_Item.GetItemGem(link, index)` / `GetItemGemID(item, index)`
+
+`GetItemGem` returns `gemName, gemLink` for the gem in socket `index` (1 to 3).
+`link` is an item link, or the name of an item you carry (the first one with
+that name). It returns nothing for an empty socket or a gem that isn't cached
+yet.
+
+`GetItemGemID` returns the itemID of the gem in socket `index` of an item link.
+It returns nothing for an empty socket, or for an `item` that isn't a link.
+
+### `C_Item.GetItemNumSockets(item)` / `GetItemNumAddedSockets(item)`
+
+`GetItemNumSockets` returns how many sockets the item has: its own sockets,
+plus the ones an enchant in the link adds (such as an Eternal Belt Buckle).
+`GetItemNumAddedSockets` returns only the added sockets. The item's own
+sockets count only once the item is cached; the call requests it.
+
+### `C_Item.GetItemQualityColor(quality)`
+
+Returns `r, g, b, qualityString` for an item quality from `0` to `8`.
+`qualityString` is the color as `"ffRRGGBB"`, with no `"|c"` in front. Any
+other `quality` raises a usage error.
+
+```lua
+C_Item.GetItemQualityColor(4)  -- 0.639, 0.208, 0.933, "ffa335ee"
+```
+
+### `C_Item.GetItemClassInfo(classID)` / `GetItemSubClassInfo(classID, subClassID)`
+
+`GetItemClassInfo` returns the name of an item class, or `nil` for an unknown
+class. `GetItemSubClassInfo` returns `subClassName, subClassUsesInvType`, or
+nothing for an unknown subclass. `subClassUsesInvType` is `true` for the armor
+subclasses the auction house divides by slot.
+
+```lua
+C_Item.GetItemClassInfo(2)        -- "Weapon"
+C_Item.GetItemSubClassInfo(2, 7)  -- "One-Handed Swords", false
+C_Item.GetItemSubClassInfo(4, 1)  -- "Cloth", true
+```
+
+### `C_Item.GetItemInventorySlotInfo(inventoryType)` / `GetItemInventorySlotKey(inventoryType)`
+
+`GetItemInventorySlotKey` returns the global string name of an inventory type
+from `0` to `34`, such as `"INVTYPE_HEAD"`. `GetItemInventorySlotInfo` returns
+that string's text, such as `"Head"`, or `""` when the game has no text for
+it. Any other `inventoryType` raises a usage error.
+
+### `C_Item.GetItemSetInfo(setID)`
+
+Returns the name of an item set, or `nil` for an unknown set.
+
+```lua
+C_Item.GetItemSetInfo(209)  -- "Battlegear of Might"
+```
+
+### Item globals
+
+`GetItemClassInfo`, `GetItemSubClassInfo`, `GetItemInventorySlotInfo` and
+`GetItemSetInfo` are the same functions as their `C_Item` versions.
 
 ### `GetInventoryItemRepairCost(invSlot)`
 

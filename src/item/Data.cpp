@@ -195,6 +195,15 @@ const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};
 // GET_ITEM_INFO_RECEIVED fires when the response lands.
 void WarmCache(uint32_t itemID) { Track(itemID, kImplicit); }
 
+const uint8_t *Stats(uint32_t itemID) {
+    if (itemID == 0)
+        return nullptr;
+    const uint8_t *record = Cache::Record(Cache::KIND_ITEM, itemID);
+    if (record == nullptr)
+        WarmCache(itemID);
+    return record;
+}
+
 // Hook for `Script_GetItemInfo`. Pre-warms the cache from arg 1, then
 // dispatches to the original. The original still returns nil for cache
 // misses (vanilla behavior) but a query is now on its way, so subsequent
