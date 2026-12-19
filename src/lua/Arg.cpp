@@ -99,6 +99,35 @@ bool ReadFiniteFloat(void *L, const Slot &at, const char *usage, float &out, boo
     return true;
 }
 
+bool ReadString(void *L, const Slot &at, const char *usage, const char *&out, bool optional, Error *error) {
+    const int present = Present(L, at, usage, optional, error);
+    if (present <= 0)
+        return present == 0;
+    if (!IsString(L, at.index))
+        return Record(L, at, nullptr, usage, error);
+    out = ToString(L, at.index);
+    return true;
+}
+
+bool ReadBool(void *L, const Slot &at, const char *usage, bool &out, bool optional, Error *error) {
+    const int present = Present(L, at, usage, optional, error);
+    if (present <= 0)
+        return present == 0;
+    out = ToBoolean(L, at.index) != 0;
+    return true;
+}
+
+// Pushes field `key` of the table at stack `table` to the top (lua_gettable,
+// so __index runs), reads it there with `read`, and pops it.
+template <typename Read>
+bool ReadField(void *L, int table, const char *key, const char *path, Read read) {
+    PushString(L, key);
+    GetTable(L, table);
+    const bool ok = read(Slot{GetTop(L), path != nullptr ? path : key});
+    SetTop(L, -2);
+    return ok;
+}
+
 } // namespace
 
 void RaiseMessage(void *L, const char *text) {
@@ -147,14 +176,7 @@ bool Fail(void *L, int arg, const char *what, const char *usage, Error *error, c
 }
 
 bool String(void *L, int arg, const char *usage, const char *&out, bool optional, Error *error) {
-    const Slot at{arg, nullptr};
-    const int present = Present(L, at, usage, optional, error);
-    if (present <= 0)
-        return present == 0;
-    if (!IsString(L, arg))
-        return Record(L, at, nullptr, usage, error);
-    out = ToString(L, arg);
-    return true;
+    return ReadString(L, Slot{arg, nullptr}, usage, out, optional, error);
 }
 
 bool StringView(void *L, int arg, const char *usage, Text &out, bool optional, Error *error) {
@@ -247,21 +269,31 @@ bool Enum8(void *L, int arg, const char *usage, uint8_t maxValue, uint8_t &out, 
 }
 
 bool Bool(void *L, int arg, const char *usage, bool &out, bool optional, Error *error) {
-    const Slot at{arg, nullptr};
-    const int present = Present(L, at, usage, optional, error);
-    if (present <= 0)
-        return present == 0;
-    out = ToBoolean(L, arg) != 0;
-    return true;
+    return ReadBool(L, Slot{arg, nullptr}, usage, out, optional, error);
+}
+
+bool FieldString(void *L, int table, const char *key, const char *usage, const char *&out, bool optional,
+                 Error *error, const char *path) {
+    return ReadField(L, table, key, path,
+                     [&](const Slot &at) { return ReadString(L, at, usage, out, optional, error); });
+}
+
+bool FieldFiniteNumber(void *L, int table, const char *key, const char *usage, double &out, bool optional,
+                       Error *error, const char *path) {
+    return ReadField(L, table, key, path,
+                     [&](const Slot &at) { return ReadFiniteNumber(L, at, usage, out, optional, error); });
+}
+
+bool FieldBool(void *L, int table, const char *key, const char *usage, bool &out, bool optional, Error *error,
+               const char *path) {
+    return ReadField(L, table, key, path,
+                     [&](const Slot &at) { return ReadBool(L, at, usage, out, optional, error); });
 }
 
 bool FieldFiniteFloat(void *L, int table, const char *key, const char *usage, float &out, bool optional,
                       Error *error, const char *path) {
-    PushString(L, key);
-    GetTable(L, table);
-    const bool ok = ReadFiniteFloat(L, Slot{GetTop(L), path != nullptr ? path : key}, usage, out, optional, error);
-    SetTop(L, -2);
-    return ok;
+    return ReadField(L, table, key, path,
+                     [&](const Slot &at) { return ReadFiniteFloat(L, at, usage, out, optional, error); });
 }
 
 } // namespace Game::Lua::Arg

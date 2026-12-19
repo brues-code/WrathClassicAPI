@@ -135,9 +135,17 @@ bool Enum8(void *L, int arg, const char *usage, uint8_t maxValue, uint8_t &out, 
 // every value but false counts as true.
 bool Bool(void *L, int arg, const char *usage, bool &out, bool optional = false, Error *error = nullptr);
 
-// FiniteFloat for field `key` of the table at stack `table`, pushed to the top
-// for the read and popped after (lua_gettable, so __index runs). `path` is
-// what Current Field names, `key` itself when null.
+// The readers for field `key` of the table at stack `table`, pushed to the
+// top for the read and popped after (lua_gettable, so __index runs), so an
+// error names that slot. `path` is what Current Field names, `key` itself
+// when null; 3.80.2 joins a nested field's path with "," and no space
+// (0x140A604E0), as in "breakpointData,significandDivisor".
+bool FieldString(void *L, int table, const char *key, const char *usage, const char *&out, bool optional = false,
+                 Error *error = nullptr, const char *path = nullptr);
+bool FieldFiniteNumber(void *L, int table, const char *key, const char *usage, double &out, bool optional = false,
+                       Error *error = nullptr, const char *path = nullptr);
+bool FieldBool(void *L, int table, const char *key, const char *usage, bool &out, bool optional = false,
+               Error *error = nullptr, const char *path = nullptr);
 bool FieldFiniteFloat(void *L, int table, const char *key, const char *usage, float &out, bool optional = false,
                       Error *error = nullptr, const char *path = nullptr);
 

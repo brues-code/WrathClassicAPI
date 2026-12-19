@@ -1652,6 +1652,7 @@ enum Offsets {
     LUA_PCALL         = 0x0084EC50, // int   lua_pcall(L, nargs, nresults, errfunc) — protected call
     LUA_RAW_SETI      = 0x0084EA00, // void  lua_rawseti(L, idx, n) — t[n] = top, pops top
     LUA_RAW_GETI      = 0x0084E670, // void  lua_rawgeti(L, idx, n) — pushes t[n]; idx may be relative
+    LUA_OBJLEN        = 0x0084E150, // size_t lua_objlen(L, idx) — #t of a table (no __len), a string's length
     // lua_pushlstring — binary-safe string push (keeps embedded NULs,
     // counts `len` explicitly). Derived from lua_pushstring (0x0084E350),
     // which computes strlen then tail-calls this with (L, s, len).

@@ -14,6 +14,7 @@
 #include "addons/EngineIO.h"
 #include "addons/Toc.h"
 #include "addons/TocRewrite.h"
+#include "localization/Locale.h"
 
 #include "Offsets.h"
 
@@ -33,26 +34,13 @@ using Addons::Toc::Lower;
 
 bool IsSpace(char c) { return c == ' ' || c == '\t'; }
 
-// The client locale code ("enUS", "deDE", …) — the exact string GetLocale()
-// returns. Read the same way Script_GetLocale does (locale-name table indexed by
-// the live locale index); the engine trusts the index, so a null-check on the
-// resolved pointer is the only guard.
-const char *ClientLocale() {
-    const uint32_t idx = *reinterpret_cast<const uint32_t *>(
-        static_cast<uintptr_t>(Offsets::VAR_LOCALE_INDEX));
-    const char *const *table = reinterpret_cast<const char *const *>(
-        static_cast<uintptr_t>(Offsets::VAR_LOCALE_NAME_TABLE));
-    const char *s = table[idx];
-    return (s != nullptr) ? s : "enUS";
-}
-
 // A single-word `[Token]` variable expansion, or nullptr if `head` is not a
 // known variable. This 3.3.5a client is the Classic family, the Wrath game
 // type, and whatever the client text locale is.
 const char *VariableValue(const char *head, size_t headLen) {
     if (EqCI(head, headLen, "Family")) return "Classic";
     if (EqCI(head, headLen, "Game")) return "Wrath";
-    if (EqCI(head, headLen, "TextLocale")) return ClientLocale();
+    if (EqCI(head, headLen, "TextLocale")) return Localization::Locale::Client();
     return nullptr;
 }
 
@@ -140,7 +128,7 @@ bool EvalCondition(const char *head, size_t headLen, const char *args,
     if (EqCI(head, headLen, "AllowLoadGameType"))
         return ListContains(args, argsLen, "wrath");
     if (EqCI(head, headLen, "AllowLoadTextLocale"))
-        return ListContains(args, argsLen, ClientLocale());
+        return ListContains(args, argsLen, Localization::Locale::Client());
     if (EqCI(head, headLen, "AllowLoad"))
         return ListContains(args, argsLen, "game"); // addon files: in-game only
     return false;
