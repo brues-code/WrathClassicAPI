@@ -174,6 +174,7 @@ Conventions:
 - [Macro](#macro)
   - [`GetMacroIcons` / `GetMacroItemIcons` / `GetLooseMacroIcons` / `GetLooseMacroItemIcons`](#getmacroicons--getmacroitemicons--getloosemacroicons--getloosemacroitemicons)
   - [Macro conditionals](#macro-conditionals)
+  - [Slash commands](#slash-commands)
 - [Mixins](#mixins)
   - [`Mixin(object, ...)` / `CreateFromMixins(...)`](#mixinobject--createfrommixins)
   - [`CreateAndInitFromMixin(mixin, ...)`](#createandinitfrommixinmixin-)
@@ -3091,6 +3092,25 @@ conditionals as well. Each takes the `no` prefix, like the others.
 /use [resting] Hearthstone
 /click [canexitvehicle] VehicleMenuBarLeaveButton
 /run RegisterStateDriver(MyBar, "visibility", "[overridebar][possessbar] hide; show")
+```
+
+### Slash commands
+
+| Command | What it does |
+|---|---|
+| `/stopspelltarget [conditions]` | Cancels the spell that waits for you to pick a target or a place. |
+| `/petdismiss` | Dismisses your pet. A hunter's pet is dismissed with the Dismiss Pet spell. |
+| `/tm [conditions] marker` or `/targetmarker` | Sets raid target marker `marker` (1 to 8) on your target, or on the unit that `[@unit]` names, as `SetRaidTarget` does. `/tm 0` clears the unit's marker. `/tm !N` does nothing when the unit already has marker N. `/tm ~N` does nothing when the unit has any marker. |
+| `/randompet [conditions]` | Summons one of your companions at random. |
+
+`/stopspelltarget` and `/petdismiss` work in macros during combat, as `/cast`
+does. `Constants.SpellBookSpellIDs.SPELL_ID_DISMISS_PET` is the spell ID of
+Dismiss Pet (2641).
+
+```lua
+/stopspelltarget
+/tm [@mouseover] 8
+/tm ~1
 ```
 
 ---

@@ -98,6 +98,7 @@ using lua_newuserdata_t = void *(__cdecl *)(void *L, unsigned int size);
 using lua_getmetatable_t = int(__cdecl *)(void *L, int idx);
 using lua_setmetatable_t = int(__cdecl *)(void *L, int idx);
 using lua_topointer_t = const void *(__cdecl *)(void *L, int idx);
+using lua_getupvalue_t = const char *(__cdecl *)(void *L, int funcindex, int n);
 using lua_iscfunction_t = int(__cdecl *)(void *L, int idx);
 using luaL_ref_t = int(__cdecl *)(void *L, int t);
 using luaL_unref_t = void(__cdecl *)(void *L, int t, int ref);
@@ -197,6 +198,9 @@ extern const lua_getmetatable_t GetMetatable;
 extern const lua_setmetatable_t SetMetatable;
 // The value's address (tables, functions, userdata, threads), else null.
 extern const lua_topointer_t ToPointer;
+// Pushes upvalue `n` of the function at `funcindex` and returns its name;
+// null, with nothing pushed, past the last.
+extern const lua_getupvalue_t GetUpvalue;
 // True for a C function.
 extern const lua_iscfunction_t IsCFunction;
 // luaL_ref(L, t): pops the top value into table `t` and returns its key.

@@ -60,6 +60,7 @@ namespace Lua {
     F(GetMetatable,lua_getmetatable,LUA_GET_METATABLE)\
     F(SetMetatable,lua_setmetatable,LUA_SET_METATABLE)\
     F(ToPointer,   lua_topointer,   LUA_TO_POINTER)   \
+    F(GetUpvalue,  lua_getupvalue,  LUA_GET_UPVALUE)  \
     F(IsCFunction, lua_iscfunction, LUA_IS_C_FUNCTION)\
     F(Ref,         luaL_ref,        LUAL_REF)         \
     F(Unref,       luaL_unref,      LUAL_UNREF)

@@ -1,0 +1,61 @@
+-- Slash commands 3.80 has that 3.3.5 lacks, as Blizzard_ChatFrameBase's
+-- SlashCommands.lua defines them. /stopspelltarget and /petdismiss are secure
+-- commands there, so they go into ChatFrame.lua's secure-command table and
+-- work from macros in combat; /tm and /randompet are ordinary ones. The
+-- command names are the SLASH_* strings in Locales.
+
+local _, ns = ...;
+
+ns.AddSecureSlashCommand("STOPSPELLTARGET", function(msg)
+	if ( SecureCmdOptionParse(msg) ) then
+		SpellStopTargeting();
+	end
+end);
+
+ns.AddSecureSlashCommand("PET_DISMISS", function(msg)
+	if ( PetCanBeAbandoned() ) then
+		CastSpellByID(Constants.SpellBookSpellIDs.SPELL_ID_DISMISS_PET);
+	else
+		PetDismiss();
+	end
+end);
+
+SlashCmdList["TARGET_MARKER"] = function(msg)
+	local marker, target = SecureCmdOptionParse(msg);
+	if ( not target ) then
+		target = "target";
+	end
+
+	-- Prefixing with an "!" will prevent toggling the marker if it's already assigned.
+	if ( marker and string.find(marker, "^!") ) then
+		marker = tonumber(string.match(marker, "%d+"));
+
+		if ( GetRaidTargetIndex(target) == marker ) then
+			return;
+		end
+	-- Prefixing with a "~" will prevent setting the marker if the unit already has any marker.
+	elseif ( marker and string.find(marker, "^~") ) then
+		marker = tonumber(string.match(marker, "%d+"));
+
+		if ( GetRaidTargetIndex(target) ~= nil ) then
+			return;
+		end
+	else
+		marker = tonumber(marker);
+	end
+
+	if ( marker ) then
+		SetRaidTarget(target, tonumber(marker));	--Using /tm 0 will clear the target marker.
+	end
+end;
+
+-- 3.80 summons a random companion through the pet journal; here, through
+-- the companion list.
+SlashCmdList["RANDOMPET"] = function(msg)
+	if ( SecureCmdOptionParse(msg) ) then
+		local count = GetNumCompanions("CRITTER");
+		if ( count > 0 ) then
+			CallCompanion("CRITTER", random(count));
+		end
+	end
+end;

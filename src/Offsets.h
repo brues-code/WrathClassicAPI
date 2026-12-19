@@ -1181,6 +1181,10 @@ enum Offsets {
     LUA_GET_METATABLE = 0x0084E730, // int  lua_getmetatable(L, idx)
     LUA_SET_METATABLE = 0x0084EA90, // int  lua_setmetatable(L, idx)
     LUA_TO_POINTER    = 0x0084E210, // const void *lua_topointer(L, idx)
+    // lua_getupvalue — pushes upvalue n of the function at funcindex and
+    // returns its name ("" for a C function's); null, nothing pushed, past
+    // the last. Pushing a tainted value taints the running code.
+    LUA_GET_UPVALUE   = 0x0084F150, // const char *lua_getupvalue(L, funcindex, n)
 
     // Lua 5.1 `Table` fields in this client. Every field after `marked` sits 4
     // bytes later than stock 5.1 (and than wowdecomp's lobject.h): luaH_getnum

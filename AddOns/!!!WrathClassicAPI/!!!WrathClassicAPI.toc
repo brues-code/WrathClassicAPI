@@ -46,6 +46,7 @@ FrameXML\ModelScene\ModelSceneActorMixin.lua
 FrameXML\ModelScene\ModelSceneActorMixin.xml
 FrameXML\CooldownCountdown.lua
 FrameXML\BindingStrings.lua
+FrameXML\SlashCommands.lua
 Options\Choices.lua
 Options\Panel.lua
 Options\CVarList.lua
