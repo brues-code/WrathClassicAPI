@@ -346,11 +346,12 @@ enum Offsets {
     //           switch feeding the ITEM_BIND_ON_* tooltip strings.
     //   +0x17C  description (char*, immediately after bonding — matches the
     //           SMSG_ITEM_QUERY wire order; `local_14[0x5f]` in FUN_005DC110).
-    //   +0x1DC  itemSet ID — indexed into ItemSet.dbc to gate the ITEM_SET_NAME
-    //           tooltip section; 0 for items in no set.
+    //   +0x1A8  itemSet ID — the tooltip builder (0x0062B984) reads it and
+    //           looks it up in ItemSet.dbc for the ITEM_SET_NAME section; 0 for
+    //           items in no set. (+0x1DC is the gem-properties ID.)
     OFF_ITEMSTATS_BONDING = 0x178,
     OFF_ITEMSTATS_DESCRIPTION = 0x17C,
-    OFF_ITEMSTATS_ITEM_SET = 0x1DC,
+    OFF_ITEMSTATS_ITEM_SET = 0x1A8,
     // Item use/equip requirement fields — a contiguous wire-order block in the
     // record running invType(0x28) → allowableClass → allowableRace →
     // itemLevel(0x34) → requiredLevel(0x38) → requiredSkill → requiredSkillRank →
