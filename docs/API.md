@@ -27,6 +27,7 @@ Conventions:
   - [Special bar events](#special-bar-events)
   - [Range and usable events](#range-and-usable-events)
   - [Action bar globals](#action-bar-globals)
+  - [`ActionButtonUseKeyDown`](#actionbuttonusekeydown)
   - [`C_ActionBar` spell and pet action search](#c_actionbar-spell-and-pet-action-search)
 - [AddOns](#addons)
   - [`C_AddOns.GetAddOnLocalTable(name)`](#c_addonsgetaddonlocaltablename)
@@ -498,6 +499,17 @@ return its result: `IsItemAction`, `GetBonusBarIndex`, `GetExtraBarIndex`,
 and `HasVehicleActionBar`. `GetActionCharges(actionID)` returns the fields
 of `C_ActionBar.GetActionCharges` in order: `currentCharges, maxCharges,
 cooldownStartTime, cooldownDuration, chargeModRate`.
+
+### `ActionButtonUseKeyDown`
+
+A setting for the action-bar key bindings: the main bar, the side and
+bottom bars, the vehicle bar, the totem bar and the pet bar. `1` uses the
+action when the key is pressed. `0` (the default) uses it when the key is
+released. Mouse clicks always use the action when the button is released.
+
+```
+/console ActionButtonUseKeyDown 1
+```
 
 ### `C_ActionBar` spell and pet action search
 

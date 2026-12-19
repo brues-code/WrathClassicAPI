@@ -87,6 +87,7 @@ ns.CVarChoices = choices;
 local TOGGLE = "toggle";
 
 ns.CVarControls = {
+	ActionButtonUseKeyDown = TOGGLE,
 	cameraIndirectVisibility = TOGGLE,
 	countdownForCooldowns = TOGGLE,
 	EnableBlinkApplicationIcon = TOGGLE,

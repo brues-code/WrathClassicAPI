@@ -48,6 +48,7 @@ FrameXML\CooldownCountdown.lua
 FrameXML\BindingStrings.lua
 FrameXML\SlashCommands.lua
 FrameXML\Deprecated_ActionBar.lua
+FrameXML\ActionButtonUseKeyDown.lua
 Options\Choices.lua
 Options\Panel.lua
 Options\CVarList.lua

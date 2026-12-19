@@ -45,7 +45,7 @@ local L = {
 -- name starts with (case ignored); any other cvar goes to the last one.
 local SECTIONS = {
 	{ name = L.CAMERA, prefixes = { "camera" } },
-	{ name = L.ACTION_BARS, prefixes = { "countdownForCooldowns" } },
+	{ name = L.ACTION_BARS, prefixes = { "ActionButtonUseKeyDown", "countdownForCooldowns" } },
 	{ name = L.NAMEPLATES, prefixes = { "nameplate" } },
 	{ name = L.SOFT_TARGETING, prefixes = { "SoftTarget" } },
 	{ name = L.TARGETING, prefixes = { "Target" } },

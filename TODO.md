@@ -635,11 +635,9 @@ ClassicAPI cannot port any of these, because 1.12 lacks the system.
 
 ## 11. Medium features from ClassicAPI
 
-- [ ] Action bars: the `ActionButtonUseKeyDown` cvar (S–M). `[C]`
-      `action/UseKeyDown.cpp`. The range and usable events, the spell and pet
-      action search and `GetSpell` are done (`src/action/RangeCheck.cpp`,
-      `src/action/UsableChanged.cpp`, `src/action/Find.cpp`,
-      `src/action/BarReads.cpp`).
+- [x] Action bars: the `ActionButtonUseKeyDown` cvar. `src/action/UseKeyDown.cpp`
+      + `FrameXML/ActionButtonUseKeyDown.lua`. The range and usable events, the
+      spell and pet action search and `GetSpell` are done too.
 - [ ] `C_DeathRecap` (`GetRecapEvents`, `GetRecapLink`, `GetRecapMaxHealth`,
       `HasRecapEvents`) over 3.3.5's stored combat-log entries.
       `[C]` `combatlog/DeathRecap.cpp`. M.
