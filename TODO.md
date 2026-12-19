@@ -154,13 +154,9 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
 - [x] **`C_ActionBar`**: the per-slot reads, cooldowns, pages and bonus bar
       calls. `src/action/BarReads.cpp`, `src/action/Page.cpp`,
       `src/spell/Cooldown.cpp`. `[C]` `action/*`. S.
-- [ ] ★ **`C_Item`**: the item data lookups, the player-state queries and the
-      actions are done (`src/item/Traits.cpp`, `Gem.cpp`, `Uniqueness.cpp`,
-      `Class.cpp`, `QualityColor.cpp`, `InventorySlot.cpp`, `Set.cpp`,
-      `Count.cpp`, `Equipped.cpp`, `Usable.cpp`, `Use.cpp`, `Lock.cpp`,
-      `FrameXML/Deprecated_Item.lua`). Left: the confirmations (`ConfirmBindOnUse`, `BindEnchant`, `ReplaceEnchant`,
-      `ReplaceTradeEnchant`, `EndRefund`, `EndBoundTradeable`, …).
-      `[C]` `item/*`. S each.
+- [x] **`C_Item`**: 3.80's table except transmog, specs, artifact power,
+      creation context and child info. `src/item/*`,
+      `FrameXML/Deprecated_Item.lua`. `[C]` `item/*`.
 - [ ] ★ **`C_Spell`**: `IsSpellUsable`, `IsCurrentSpell`,
       `SpellHasRange`, `IsSpellInRange`, `IsSpellPassive`, `GetSchoolString`,
       `GetSpellCastCount`, `IsAutoAttackSpell`, `IsRangedAutoAttackSpell`,

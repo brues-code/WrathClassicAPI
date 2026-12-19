@@ -178,6 +178,8 @@ Conventions:
   - [`C_Item.PickupItem(item)`](#c_itempickupitemitem)
   - [`C_Item.DropItemOnUnit(unit)`](#c_itemdropitemonunitunit)
   - [`C_Item.LockItem(itemLocation)` / `UnlockItem(itemLocation)` / `LockItemByGUID(itemGUID)` / `UnlockItemByGUID(itemGUID)`](#c_itemlockitemitemlocation--unlockitemitemlocation--lockitembyguiditemguid--unlockitembyguiditemguid)
+  - [Item confirmations](#item-confirmations)
+  - [`C_Item.CanBeRefunded(itemLocation)`](#c_itemcanberefundeditemlocation)
   - [Item globals](#item-globals)
   - [`GetInventoryItemRepairCost(invSlot)`](#getinventoryitemrepaircostinvslot)
   - [`ContinuableContainer`](#continuablecontainer)
@@ -3117,10 +3119,38 @@ C_Item.IsLocked(location)   -- true
 C_Item.UnlockItem(location)
 ```
 
+### Item confirmations
+
+These answer the dialogs the game opens before it does something to an item
+that you might not want: bind it, replace its enchant, or end its refund or
+trade window. Each takes effect on the item the dialog is about. They are the
+calls the standard dialogs make when you click Accept.
+
+| Function | Dialog it answers |
+|---|---|
+| `C_Item.ConfirmBindOnUse()`, `C_Item.ConfirmOnUse()`, `C_Item.ConfirmNoRefundOnUse()` | Using the item binds it to you (`USE_BIND_CONFIRM`). Uses the item. |
+| `C_Item.BindEnchant()`, `C_Item.ActionBindsItem()` | The enchant binds the item to you (`BIND_ENCHANT`). Applies the enchant. |
+| `C_Item.ReplaceEnchant()` | The enchant replaces the item's enchant (`REPLACE_ENCHANT`). |
+| `C_Item.ReplaceTradeEnchant()` | The same, on the item in the trade window (`TRADE_REPLACE_ENCHANT`). |
+| `C_Item.EndRefund(type)` | The change ends the item's refund window (`END_REFUND`). `type` is the event's argument: `1` for an enchant, `2` for gems. |
+| `C_Item.EndBoundTradeable(type)` | The change ends the item's trade window (`END_BOUND_TRADEABLE`). `type` is the event's argument: `"itemenchant"`, `"gem"` or `"spellenchant"`. |
+
+Applying an enchant casts a spell, so these are protected like
+`C_Item.UseItemByName`.
+
+### `C_Item.CanBeRefunded(itemLocation)`
+
+Returns `true` while you can still sell the item back to a vendor for a full
+refund: you bought it with a refund, it has no enchant, and less than two hours
+of play time have passed since you bought it. An empty or invalid location
+raises a usage error.
+
 ### Item globals
 
-`GetItemClassInfo`, `GetItemSubClassInfo`, `GetItemInventorySlotInfo` and
-`GetItemSetInfo` are the same functions as their `C_Item` versions.
+`GetItemInfoInstant`, `GetDetailedItemLevelInfo`, `GetItemClassInfo`,
+`GetItemSubClassInfo`, `GetItemInventorySlotInfo`, `GetItemSetInfo`,
+`ActionBindsItem`, `ConfirmOnUse` and `ConfirmNoRefundOnUse` are the same
+functions as their `C_Item` versions.
 
 ### `GetInventoryItemRepairCost(invSlot)`
 

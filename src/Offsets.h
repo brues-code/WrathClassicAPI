@@ -1175,6 +1175,46 @@ enum Offsets {
     FUN_SPELL_HANDLE_ITEM_DROP = 0x0080DCF0,
     FUN_UI_LOCK_ITEM = 0x00513740,
     FUN_UI_UNLOCK_ITEM = 0x00513770,
+    // What the C_Item confirmations call (src/item/Confirm.cpp), as 3.3.5's
+    // own Script_ConfirmBindOnUse (0x00510DB0), Script_BindEnchant
+    // (0x00522F70), Script_ReplaceEnchant (0x005167A0),
+    // Script_ReplaceTradeEnchant (0x00510B80), Script_EndRefund (0x00523370)
+    // and Script_EndBoundTradeable (0x005233D0) call them, all __cdecl:
+    //   CGItem_C::ConfirmBindOnUse() — uses the item USE_BIND_CONFIRM asked
+    //     about, confirmed.
+    //   CGGameUI::CastItemSpell(WOWGUID item, int confirmed) — casts the
+    //     pending item spell (an enchant) at the item it targets;
+    //     CGGameUI::m_lastItemSpellTarget is that item.
+    //   Spell_C_HandleSpriteClick(CGObject_C *, PendingSpellCast *) — targets
+    //     the waiting spell at the object (ReplaceEnchant's item).
+    //   Spell_C_TargetTradeItem() — targets the waiting spell at the trade's
+    //     enchant slot.
+    //   CGItemSocketInfo::Accept() — socket the gems in the socketing window.
+    //   Spell_C::CastSpell(int spellID, CGItem_C *, WOWGUID target, bool
+    //     confirmed); CGGameUI::m_lastEnchantSpellID is the enchant spell
+    //     END_BOUND_TRADEABLE "spellenchant" waits on.
+    FUN_ITEM_CONFIRM_BIND_ON_USE = 0x007093F0,
+    FUN_UI_CAST_ITEM_SPELL = 0x005210D0,
+    VAR_LAST_ITEM_SPELL_TARGET = 0x00BD08D8,
+    FUN_SPELL_HANDLE_SPRITE_CLICK = 0x0080BC80,
+    FUN_SPELL_TARGET_TRADE_ITEM = 0x0080C5F0,
+    FUN_ITEM_SOCKET_ACCEPT = 0x005C4FF0,
+    VAR_LAST_ENCHANT_SPELL_ID = 0x00BD08E0,
+    FUN_SPELL_CAST_SPELL = 0x0080DA40,
+    END_REFUND_TYPE_ITEM_SPELL = 1,
+    END_REFUND_TYPE_SOCKET = 2,
+    // The refund window, as Script_GetContainerItemPurchaseInfo (0x005D8D80)
+    // reads it: CGItem_C::m_itemPurchaseData (null for an item bought with
+    // no refund), its purchase time in played seconds, the 2-hour window,
+    // CGItem_C::HasEnchantments (`bool __thiscall(item)`: an enchanted item
+    // has no refund), CGPlayer_C::GetPlayedTime (`int __thiscall(player)`,
+    // seconds) and the GUID of the object being looted (never refundable).
+    OFF_ITEM_PURCHASE_DATA = 0x3D4,
+    OFF_ITEM_PURCHASE_PLAYED_TIME = 0x38,
+    ITEM_REFUND_PERIOD_SECONDS = 7200,
+    FUN_ITEM_HAS_ENCHANTMENTS = 0x00708AC0,
+    FUN_PLAYER_GET_PLAYED_TIME = 0x006CF440,
+    VAR_LOOT_OBJECT_GUID = 0x00BFA8D8,
     CURSOR_TYPE_ITEM = 1,
     CURSOR_TYPE_ACTIONBAR_ITEM = 7,
     BAG_SEARCH_BAGS = 0x6,            // the bag slots and the backpack
