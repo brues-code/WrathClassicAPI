@@ -25,6 +25,10 @@ namespace Patch {
 // holds `from`.
 void RedirectOperand(uintptr_t operand, uint32_t from, const void *to);
 
+// Sets the byte at `address` (an imm8 operand) to `to`, when it still holds
+// `from`.
+void ReplaceByte(uintptr_t address, uint8_t from, uint8_t to);
+
 // Points the `call rel32` (E8) at `site` to `to`, when it still calls `from`.
 void RedirectCall(uintptr_t site, uintptr_t from, const void *to);
 

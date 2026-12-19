@@ -173,6 +173,7 @@ Conventions:
   - [Loss of control on a spell or action](#loss-of-control-on-a-spell-or-action)
 - [Macro](#macro)
   - [`GetMacroIcons` / `GetMacroItemIcons` / `GetLooseMacroIcons` / `GetLooseMacroItemIcons`](#getmacroicons--getmacroitemicons--getloosemacroicons--getloosemacroitemicons)
+  - [Macro conditionals](#macro-conditionals)
 - [Mixins](#mixins)
   - [`Mixin(object, ...)` / `CreateFromMixins(...)`](#mixinobject--createfrommixins)
   - [`CreateAndInitFromMixin(mixin, ...)`](#createandinitfrommixinmixin-)
@@ -3067,6 +3068,25 @@ Entries are full `Interface\Icons\<Name>` **path strings**, usable directly
 with `texture:SetTexture`. The `INV_Misc_QuestionMark`
 placeholder that the engine seeds each list with is filtered out, so an icon
 picker can supply its own leading "?" without it appearing twice.
+
+### Macro conditionals
+
+Macros, `SecureCmdOptionParse` and secure state drivers accept these
+conditionals as well. Each takes the `no` prefix, like the others.
+
+| Conditional | True when |
+|---|---|
+| `[known:spell]` | You know the spell. Give a spell ID or a spell name. Separate alternatives with `/`: the conditional is true when you know any of them. A name can end in `(Rank N)`. With no spell given, it is false. |
+| `[resting]` | You are resting (in an inn or a city). |
+| `[canexitvehicle]` | You can leave the vehicle seat you are in. |
+| `[petbattle]` | You are in a pet battle. This is never true. |
+
+```lua
+/cast [known:Frostfire Bolt] Frostfire Bolt; Frostbolt
+/cast [known:48785/48784] Flash of Light
+/use [resting] Hearthstone
+/click [canexitvehicle] VehicleMenuBarLeaveButton
+```
 
 ---
 

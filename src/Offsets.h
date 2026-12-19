@@ -4815,6 +4815,37 @@ enum Offsets {
     // float *min, float *max, CGObject_C *target)`.
     FUN_SPELL_GET_RANGE = 0x00802C30,
 
+    // ---- Macro conditionals (src/macro/Conditions.cpp) ---------------------
+    //
+    // MacroCondition::Parse (0x005F0040) looks the option's name up in
+    // s_conditionNames, `const char *[MACRO_CONDITION_COUNT]` (index 0 is "",
+    // matched by nothing), and keeps the index as the condition's type; a name
+    // it does not find reports ERR_UNKNOWN_MACRO_OPTION_S. The table is read
+    // at OPERAND_MACRO_CONDITION_NAMES (`mov edx, [esi*4 + names]`) and the
+    // count is the imm8 of the loop's `cmp esi, 0x21` at
+    // SITE_MACRO_CONDITION_COUNT_LOOP and of the not-found test at
+    // SITE_MACRO_CONDITION_COUNT_UNKNOWN. MacroConditions::Evaluate
+    // (0x005EF5C0) calls s_conditionFuncs[type] (`mov eax, [eax*4 + funcs]` at
+    // OPERAND_MACRO_CONDITION_FUNCS), each `int __cdecl(const WOWGUID *unit,
+    // const TSGrowableArray<MacroSubstring> *args)`: args {alloc, count,
+    // MacroSubstring *data} at +0/+4/+8, a substring {start, end} (not
+    // terminated). Nothing else reads either table or the count.
+    VAR_MACRO_CONDITION_NAMES = 0x00AD14D8,
+    VAR_MACRO_CONDITION_FUNCS = 0x00AD1560,
+    MACRO_CONDITION_COUNT = 33,
+    OPERAND_MACRO_CONDITION_NAMES = 0x005F00A5,
+    SITE_MACRO_CONDITION_COUNT_LOOP = 0x005F00D6,
+    SITE_MACRO_CONDITION_COUNT_UNKNOWN = 0x005F00E2,
+    OPERAND_MACRO_CONDITION_FUNCS = 0x005EF639,
+    // CGInputControl::IsVehicleSeatFlagSet — `int __thiscall(inputControl,
+    // uint flag)` ret 4 (CGInputControl at VAR_INPUT_CONTROL), as
+    // Script_CanExitVehicle (0x005FB9C0) asks it for VEHICLE_SEAT_FLAG_CAN_EXIT.
+    FUN_INPUT_IS_VEHICLE_SEAT_FLAG_SET = 0x005FB560,
+    VEHICLE_SEAT_FLAG_CAN_EXIT = 0x2000000,
+    // CGPlayerData flags (OFF_PLAYER_DATA_FLAGS), as Script_IsResting
+    // (0x0060DD40) reads it.
+    PLAYER_FLAG_RESTING = 0x20,
+
     // CGPlayer_C::GetLanguageSkill — `int __thiscall(player, uint language,
     // uint *skill)`: the active player's skill in a Languages.dbc language
     // (0 when it is not known). CGChat::TranslateMessage shows a message as

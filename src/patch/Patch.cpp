@@ -19,9 +19,9 @@ namespace Patch {
 
 namespace {
 
-// Replaces the 4 bytes at `address` with `to` when they hold `from`.
-void Swap(uintptr_t address, uint32_t from, uint32_t to) {
-    auto *site = reinterpret_cast<uint32_t *>(address);
+// Replaces the value at `address` with `to` when it holds `from`.
+template <typename T> void Swap(uintptr_t address, T from, T to) {
+    auto *site = reinterpret_cast<T *>(address);
     DWORD protect = 0;
     if (!VirtualProtect(site, sizeof(*site), PAGE_EXECUTE_READWRITE, &protect))
         return;
@@ -34,8 +34,10 @@ void Swap(uintptr_t address, uint32_t from, uint32_t to) {
 } // namespace
 
 void RedirectOperand(uintptr_t operand, uint32_t from, const void *to) {
-    Swap(operand, from, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(to)));
+    Swap<uint32_t>(operand, from, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(to)));
 }
+
+void ReplaceByte(uintptr_t address, uint8_t from, uint8_t to) { Swap<uint8_t>(address, from, to); }
 
 void RedirectCall(uintptr_t site, uintptr_t from, const void *to) {
     if (*reinterpret_cast<const uint8_t *>(site) != 0xE8)
