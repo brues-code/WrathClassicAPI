@@ -1,19 +1,9 @@
 -- Backport of FunctionUtil.lua to 3.3.5a / Lua 5.1.
---
--- Implementation differences from the modern source:
---   - 3.3.5 Lua 5.1's xpcall is strictly (f, handler) — no trailing args.
---     We wrap the script call in a local closure that captures frame
---     and arg pack.
 
 function ExecuteFrameScript(frame, scriptName, ...)
 	local script = frame:GetScript(scriptName);
 	if script then
-		local n = select("#", ...);
-		local args = { ... };
-		local function invoke()
-			return script(frame, unpack(args, 1, n));
-		end
-		xpcall(invoke, CallErrorHandler);
+		xpcall(script, CallErrorHandler, frame, ...);
 	end
 end
 

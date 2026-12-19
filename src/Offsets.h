@@ -1683,6 +1683,23 @@ enum Offsets {
     // Sets the taint of the value at idx (the TValue's word at +0x0C).
     // securecall (0x00816F30) gives each result the caller's taint with it.
     LUA_SET_VALUE_TAINT = 0x0084F0D0, // void lua_setvaluetaint(L, idx, const char *taint)
+    LUA_REPLACE       = 0x0084DD70, // void lua_replace(L, idx) — pops the top into idx
+    LUA_RAW_EQUAL     = 0x0084DF90, // int  lua_rawequal(L, idx1, idx2)
+    LUA_CALL          = 0x0084EBF0, // void lua_call(L, nargs, nresults)
+    LUAL_CHECK_ANY    = 0x0084F9C0, // void luaL_checkany(L, narg) — "value expected"
+    LUAL_OPT_INTEGER  = 0x0084FBD0, // int  luaL_optinteger(L, narg, def)
+    LUA_GET_STACK     = 0x0084FE40, // int  lua_getstack(L, level, lua_Debug *)
+    LUA_GET_INFO      = 0x00850A90, // int  lua_getinfo(L, what, lua_Debug *)
+    // This client has no lua_equal (0x0084DFE0, after lua_rawequal, is
+    // lua_lessthan: it calls luaV_lessthan 0x008576F0 with no type test).
+    // Game::Lua::Equal builds it as lapi.c does from these two:
+    //   index2adr — static, L in ECX and the index in EAX; returns the
+    //     TValue* in EAX (&luaO_nilobject for no value) and uses only EAX,
+    //     ECX and EDX.
+    //   luaV_equalval — `int __cdecl(L, const TValue *, const TValue *)`, for
+    //     two values of the same type; runs `__eq`.
+    FUN_LUA_INDEX2ADR = 0x0084D9C0,
+    FUN_LUAV_EQUALVAL = 0x00857820,
 
     // Lua 5.1 `Table` fields in this client. Every field after `marked` sits 4
     // bytes later than stock 5.1 (and than wowdecomp's lobject.h): luaH_getnum

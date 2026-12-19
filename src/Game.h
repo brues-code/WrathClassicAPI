@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 namespace Game {
@@ -106,6 +107,31 @@ using lua_getupvalue_t = const char *(__cdecl *)(void *L, int funcindex, int n);
 using lua_iscfunction_t = int(__cdecl *)(void *L, int idx);
 using luaL_ref_t = int(__cdecl *)(void *L, int t);
 using luaL_unref_t = void(__cdecl *)(void *L, int t, int ref);
+using lua_replace_t = void(__cdecl *)(void *L, int idx);
+using lua_rawequal_t = int(__cdecl *)(void *L, int idx1, int idx2);
+using lua_call_t = void(__cdecl *)(void *L, int nargs, int nresults);
+using luaL_checkany_t = void(__cdecl *)(void *L, int narg);
+using luaL_optinteger_t = int(__cdecl *)(void *L, int narg, int def);
+
+// Lua 5.1's activation record, unchanged in this client (lua_getstack
+// writes i_ci at +0x60).
+struct Debug {
+    int event;
+    const char *name;
+    const char *namewhat;
+    const char *what; // (S) "Lua", "C", "main" or "tail"
+    const char *source;
+    int currentline;
+    int nups;
+    int linedefined;
+    int lastlinedefined;
+    char short_src[60];
+    int i_ci; // the level's call record, counted from the state's base record
+};
+static_assert(offsetof(Debug, i_ci) == 0x60, "lua_Debug layout");
+
+using lua_getstack_t = int(__cdecl *)(void *L, int level, Debug *ar);
+using lua_getinfo_t = int(__cdecl *)(void *L, const char *what, Debug *ar);
 
 extern const lua_isnumber_t IsNumber;
 extern const lua_isstring_t IsString;
@@ -213,6 +239,26 @@ extern const lua_iscfunction_t IsCFunction;
 // luaL_ref(L, t): pops the top value into table `t` and returns its key.
 extern const luaL_ref_t Ref;
 extern const luaL_unref_t Unref;
+// lua_replace(L, idx): pops the top value into `idx`.
+extern const lua_replace_t Replace;
+// lua_rawequal / lua_equal: 1 when the two values are equal, without or with
+// `__eq`; 0 when either index is not valid. `__eq` may raise an error.
+extern const lua_rawequal_t RawEqual;
+int Equal(void *L, int idx1, int idx2);
+// lua_call: an unprotected call; an error passes through to the caller.
+extern const lua_call_t Call;
+// luaL_checkany: raises "bad argument #narg to 'f' (value expected)" when
+// there is no argument `narg` (a nil one is accepted).
+extern const luaL_checkany_t CheckAny;
+// luaL_optinteger: `def` for nil or none, else the number truncated; raises
+// "number expected" for another value.
+extern const luaL_optinteger_t OptInteger;
+// lua_getstack: fills `ar` for call level `level` (0 is the running function)
+// and returns 1, or 0 past the last level.
+extern const lua_getstack_t GetStack;
+// lua_getinfo: fills the fields `what` asks for; "f" also pushes the level's
+// function (nil for a lost tail call).
+extern const lua_getinfo_t GetInfo;
 
 // lua_tostring is implemented in 5.1 as `lua_tolstring(L, idx, NULL)`.
 // Wrap it so callers can write `Game::Lua::ToString(L, n)`.

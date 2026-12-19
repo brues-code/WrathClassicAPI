@@ -65,7 +65,14 @@ namespace Lua {
     F(GetUpvalue,  lua_getupvalue,  LUA_GET_UPVALUE)  \
     F(IsCFunction, lua_iscfunction, LUA_IS_C_FUNCTION)\
     F(Ref,         luaL_ref,        LUAL_REF)         \
-    F(Unref,       luaL_unref,      LUAL_UNREF)
+    F(Unref,       luaL_unref,      LUAL_UNREF)       \
+    F(Replace,     lua_replace,     LUA_REPLACE)      \
+    F(RawEqual,    lua_rawequal,    LUA_RAW_EQUAL)    \
+    F(Call,        lua_call,        LUA_CALL)         \
+    F(CheckAny,    luaL_checkany,   LUAL_CHECK_ANY)   \
+    F(OptInteger,  luaL_optinteger, LUAL_OPT_INTEGER) \
+    F(GetStack,    lua_getstack,    LUA_GET_STACK)    \
+    F(GetInfo,     lua_getinfo,     LUA_GET_INFO)
 
 #define WRATHCLASSICAPI_BIND_LUA(Name, Typedef, Offset) \
     const Typedef##_t Name = reinterpret_cast<Typedef##_t>(Offsets::Offset);
@@ -84,6 +91,32 @@ using FrameScript_RegisterFunction_t = void(__cdecl *)(const char *name, CFuncti
 
 void *State() {
     return *reinterpret_cast<void **>(static_cast<uintptr_t>(Offsets::VAR_LUA_STATE));
+}
+
+namespace {
+// index2adr: the TValue at a stack or pseudo index (see FUN_LUA_INDEX2ADR).
+const void *IndexToValue(void *L, int idx) {
+    const uint32_t fn = Offsets::FUN_LUA_INDEX2ADR;
+    const void *value;
+    __asm {
+        mov ecx, L
+        mov eax, idx
+        call fn
+        mov value, eax
+    }
+    return value;
+}
+} // namespace
+
+// lapi.c's lua_equal: 0 for no value at either index, else equalobj — the
+// types match and luaV_equalval says equal.
+int Equal(void *L, int idx1, int idx2) {
+    const int type = Type(L, idx1);
+    if (type == TYPE_NONE || Type(L, idx2) != type)
+        return 0;
+    using EqualVal_t = int(__cdecl *)(void *L, const void *t1, const void *t2);
+    return reinterpret_cast<EqualVal_t>(Offsets::FUN_LUAV_EQUALVAL)(L, IndexToValue(L, idx1),
+                                                                  IndexToValue(L, idx2));
 }
 
 int PushErrorHandler(void *L) {

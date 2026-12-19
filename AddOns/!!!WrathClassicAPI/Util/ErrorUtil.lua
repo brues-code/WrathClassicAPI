@@ -1,11 +1,14 @@
 -- Backport of Blizzard_SharedXMLBase/ErrorUtil.lua to 3.3.5a / Lua 5.1.
 --
 -- Implementation differences from the modern source:
---   - SetErrorCallstackHeight/GetCallstackHeight don't exist; the error is
---     reported from wherever the handler sees it.
+--   - assertsafe has no ProcessExceptionClient to fall back on when no error
+--     handler is set; the assertion is then not reported.
 
 function CallErrorHandler(...)
-	return geterrorhandler()(...);
+	SetErrorCallstackHeight(GetCallstackHeight() - 1); -- report error from the previous function
+	local result = geterrorhandler()(...);
+	SetErrorCallstackHeight(nil);
+	return result;
 end
 
 function assertsafe(cond, msgStringOrFunction, ...)
@@ -17,10 +20,11 @@ function assertsafe(cond, msgStringOrFunction, ...)
 			error = msgStringOrFunction(...);
 		end
 
-		local handler = geterrorhandler();
-		if handler then
-			handler(error);
+		SetErrorCallstackHeight(GetCallstackHeight() - 1); -- report error from the previous function
+		if geterrorhandler() then
+			geterrorhandler()(error);
 		end
+		SetErrorCallstackHeight(nil);
 	end
 
 	-- Parity with regular 'assert' which returns the input.

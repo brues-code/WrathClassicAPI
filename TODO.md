@@ -236,10 +236,6 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
 
 ### 2.4 Global functions and Lua
 
-- [ ] Lua extras: `xpcall` passing extra arguments, `table.count`, `table.create`,
-      `C_TableUtil.FindIndexedMismatch`, `mapvalues`, `strsplittable`,
-      `strcmputf8i`, `GetCallstackHeight`, `GetErrorCallstackHeight`,
-      `SetErrorCallstackHeight`. `[C]` `baselib/*`, `table/*`. S each.
 - [ ] `GetMaxPlayerLevel` `[L]`, `IsKeyDown`, `StopSound`, `PlaySoundFile` channel
       argument + `willPlay, soundHandle` returns, `GetPhysicalScreenSize`,
       `GetMonitorCount`/`GetMonitorName`/`GetMonitorAspectRatio`,
