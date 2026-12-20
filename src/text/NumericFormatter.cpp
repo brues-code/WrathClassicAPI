@@ -188,9 +188,7 @@ struct FormatArgs {
         double v;
         if (!Number(slot, v))
             return false;
-        const int64_t whole = v > -9223372036854775808.0 && v < 9223372036854775808.0 ? static_cast<int64_t>(v)
-                                                                                     : INT64_MIN;
-        out = static_cast<int>(static_cast<uint32_t>(static_cast<uint64_t>(whole)));
+        out = static_cast<int>(static_cast<uint32_t>(static_cast<uint64_t>(Arg::ToInteger64(v))));
         return true;
     }
 

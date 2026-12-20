@@ -387,6 +387,9 @@ Conventions:
   - [`GameTooltip:GetGameObject()`](#gametooltipgetgameobject)
   - [`OnTooltipSetGameObject` script](#ontooltipsetgameobject-script)
   - [`GameTooltip:SetUnitAuraByAuraInstanceID(unit, auraInstanceID[, filter])`](#gametooltipsetunitaurabyaurainstanceidunit-aurainstanceid-filter)
+  - [`GameTooltip:SetItemByID(itemID)`](#gametooltipsetitembyiditemid)
+  - [`GameTooltip:SetInventoryItemByID(itemID)`](#gametooltipsetinventoryitembyiditemid)
+  - [`GameTooltip:SetItemByGUID(itemGUID)`](#gametooltipsetitembyguiditemguid)
 - [UI Color](#ui-color)
   - [`C_UIColor.GetColors()`](#c_uicolorgetcolors)
 - [Unit](#unit)
@@ -7234,6 +7237,58 @@ button:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
     GameTooltip:SetUnitAuraByAuraInstanceID(self.unit, self.auraInstanceID)
 end)
+```
+
+### `GameTooltip:SetItemByID(itemID)`
+
+Fills the tooltip with the item that has `itemID`. The item has no enchant,
+gems or random suffix. If the client has not received the item's data yet,
+the tooltip shows "Retrieving item information" and fills itself when the
+data arrives.
+
+Returns `true` when the tooltip shows something that changes over time,
+such as a lock, else `false`. A non-number `itemID` raises a usage error.
+
+```lua
+GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+GameTooltip:SetItemByID(6948) -- Hearthstone
+```
+
+### `GameTooltip:SetInventoryItemByID(itemID)`
+
+Fills the tooltip with the first item that has `itemID` in your
+inventory, including its cooldown and charges. It searches your backpack,
+then each bag, then your keyring, then the items you wear. Items in the
+bank and broken items are not searched.
+
+Returns `true` when the tooltip shows something that changes over time,
+such as a running cooldown, else `false`. If you do not carry the item, it
+returns `nil` and does not change the tooltip. A non-number `itemID` raises
+a usage error.
+
+```lua
+GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+if GameTooltip:SetInventoryItemByID(6948) == nil then
+    GameTooltip:SetItemByID(6948)
+end
+```
+
+### `GameTooltip:SetItemByGUID(itemGUID)`
+
+Fills the tooltip with the item that has `itemGUID` (the `"0x…"` string
+that [`C_Item.GetItemGUID`](#c_itemgetitemguiditemlocation) returns),
+including its enchants, gems, random suffix, cooldown and charges. The
+item must be one the client knows: an item in your inventory or bank
+(when the bank is open), or an item in a trade window.
+
+Returns `true` when the tooltip shows the item. When no known item has
+the GUID, it hides the tooltip and returns `false`. A non-string
+`itemGUID` raises a usage error.
+
+```lua
+local guid = C_Item.GetItemGUID({equipmentSlotIndex = 16})
+GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+GameTooltip:SetItemByGUID(guid)
 ```
 
 ---

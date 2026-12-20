@@ -125,6 +125,12 @@ bool FiniteFloat(void *L, int arg, const char *usage, float &out, bool optional 
 // gives 0.
 bool Index(void *L, int arg, const char *usage, uint32_t &out, Error *error = nullptr);
 
+// The x64 client's lua_tointeger of a number: a truncating cast to int64, and
+// 0x8000000000000000 out of range (NaN included). Readers keep its low bits.
+inline int64_t ToInteger64(double value) {
+    return value > -9223372036854775808.0 && value < 9223372036854775808.0 ? static_cast<int64_t>(value) : INT64_MIN;
+}
+
 // An 8-bit enum argument (ItemQuality FUN_140B33C90, InventoryType
 // FUN_140C39D60): anything lua_isnumber takes, truncated as x64 lua_tointeger
 // does and then cut to its low byte, that is at most `maxValue`, so 256 reads

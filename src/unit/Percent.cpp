@@ -76,10 +76,7 @@ bool PowerTypeArg(void *L, int slot, const char *usage, int &out, Arg::Error &e)
         return true;
     if (!Lua::IsNumber(L, slot))
         return Arg::Usage(L, slot, usage, &e);
-    const double v = Lua::ToNumber(L, slot);
-    const int64_t whole = v > -9223372036854775808.0 && v < 9223372036854775808.0 ? static_cast<int64_t>(v)
-                                                                                   : INT64_MIN;
-    const uint8_t byte = static_cast<uint8_t>(whole);
+    const uint8_t byte = static_cast<uint8_t>(Arg::ToInteger64(Lua::ToNumber(L, slot)));
     if (byte > kMaxPowerType)
         return Arg::Usage(L, slot, usage, &e);
     out = byte;

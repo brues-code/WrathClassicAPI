@@ -502,10 +502,7 @@ bool SetTypeImpl(void *L, Arg::Error &e) {
         return false;
     if (!Lua::IsNumber(L, 2))
         return Arg::Usage(L, 2, kUsage, &e);
-    const double v = Lua::ToNumber(L, 2);
-    const int64_t whole = v > -9223372036854775808.0 && v < 9223372036854775808.0 ? static_cast<int64_t>(v)
-                                                                                   : INT64_MIN;
-    const uint8_t byte = static_cast<uint8_t>(whole);
+    const uint8_t byte = static_cast<uint8_t>(Arg::ToInteger64(Lua::ToNumber(L, 2)));
     if (byte > TYPE_CUBIC)
         return Arg::Usage(L, 2, kUsage, &e);
     c->type = byte;

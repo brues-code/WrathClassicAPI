@@ -1295,6 +1295,7 @@ enum Offsets {
     CURSOR_TYPE_ITEM = 1,
     CURSOR_TYPE_ACTIONBAR_ITEM = 7,
     BAG_SEARCH_BAGS = 0x6,            // the bag slots and the backpack
+    BAG_SEARCH_KEYRING = 0x40,
     EQUIPPED_LAST = 18,               // the last equipment slot, 0-based
     OBJ_FLAGS_ITEM_ONLY = 0x02,       // TYPEMASK_ITEM
 
@@ -1870,6 +1871,26 @@ enum Offsets {
     // frame shows, in its sorted order), and fills and shows the tooltip.
     VAR_TOOLTIP_OBJECT_TYPE = 0x00C5CF4C,
     FUN_TOOLTIP_SET_UNIT_AURA = 0x00625F00,
+    // CGTooltip::SetItem — `int __thiscall(tooltip, int itemID, const WOWGUID
+    // *requester, const WOWGUID *itemGuid, BOOL nameOnly, BOOL compare, BOOL
+    // useLinkInfo, BOOL append, WOWGUID owner, BOOL socketPreview, FILE
+    // *stream, BOOL hideCharges, const ItemLinkInfo *link, int minimumLevel,
+    // BOOL skipLock, BOOL skipSellPrice)`, ret 0x40: fills and shows the item
+    // tooltip (the item copy when itemGuid names a loaded one; "Retrieving
+    // item information" until an uncached item arrives, then again), and
+    // returns whether it needs updates (cooldown, durability, lock), which
+    // SetBagItem returns as hasCooldown. Script SetAction (0x00631000) calls
+    // it for an item action: by ID with everything 0, or for the carried copy
+    // with its GUID as requester and itemGuid, and, when the copy's cooldown
+    // runs, useLinkInfo 1 after clearing the tooltip's ItemLinkInfo
+    // (FUN_ITEM_LINK_INFO_CLEAR, `__thiscall(info)`) and setting its
+    // remaining cooldown (ms) and the copy's charges left. The other copy
+    // fields SetItem reads from the item itself.
+    FUN_TOOLTIP_SET_ITEM = 0x006277F0,
+    FUN_ITEM_LINK_INFO_CLEAR = 0x0050F590,
+    OFF_TOOLTIP_ITEM_LINK_INFO = 0x3E8,
+    OFF_ITEM_LINK_INFO_COOLDOWN = 0x94,
+    OFF_ITEM_LINK_INFO_SPELL_CHARGES = 0xB8,
     FUN_CGUNIT_GET_SORTED_AURA_SLOT = 0x0072C9B0,
     AURA_FILTER_HELPFUL = 0x01,
     AURA_FILTER_HARMFUL = 0x02,

@@ -257,11 +257,8 @@ bool Enum8(void *L, int arg, const char *usage, uint8_t maxValue, uint8_t &out, 
         return false;
     if (!IsNumber(L, arg))
         return Record(L, at, nullptr, usage, error);
-    // x64 lua_tointeger: a truncating cast to int64, 0x8000000000000000 out
-    // of range; the reader keeps the low byte.
-    const double v = ToNumber(L, arg);
-    const int64_t i = v > -9223372036854775808.0 && v < 9223372036854775808.0 ? static_cast<int64_t>(v) : INT64_MIN;
-    const uint8_t value = static_cast<uint8_t>(i);
+    // The reader keeps the low byte.
+    const uint8_t value = static_cast<uint8_t>(ToInteger64(ToNumber(L, arg)));
     if (value > maxValue)
         return Record(L, at, nullptr, usage, error);
     out = value;

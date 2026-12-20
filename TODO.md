@@ -273,9 +273,8 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       `GetDisplayText`, `GetNumLines`, `Set/GetVisibleTextByteLimit`,
       `SetSecureText`, `ResetInputMode`, `SetAlphabeticOnly`,
       `SetNumericFullRange`. `[C]` `editbox/Methods.cpp`. S–M.
-- [ ] Tooltips: `GameTooltip:SetItemByID`, `SetItemByGUID`,
-      `SetInventoryItemByID` (S), `AddSpellByID` (M), the `SetFrameStack`
-      3.80 arguments. `[C]` `tooltip/*`.
+- [ ] Tooltips: `GameTooltip:AddSpellByID` (M), the `SetFrameStack` 3.80
+      arguments. `[C]` `tooltip/*`.
 
 ---
 
