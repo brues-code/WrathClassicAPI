@@ -3653,6 +3653,19 @@ enum Offsets {
     //   actions are not allowed (CSimpleTop +0x124C).
     FUN_REGION_CAN_CHANGE_PROTECTED_STATE = 0x00488540,
     OFF_SIMPLE_TOP_ACTION_BLOCKED = 0x1254,
+
+    // ---- Button (src/button/) ----------------------------------------------
+    // CSimpleButton::RegisterScriptMethods — `void __cdecl(L)`: Frame's walker,
+    // then the Button table (0x00B2D418, 34). CheckButton's walker (0x00976AF0)
+    // calls it first, so an entry added here reaches check buttons too.
+    FUN_BUTTON_METHODS_WALKER = 0x00977040,
+    // CSimpleButton's script type id, lazily ++VAR_SCRIPTOBJECT_TYPE_COUNTER
+    // (Script Button Enable 0x00977090 reads it).
+    VAR_BUTTON_OBJECT_TYPE = 0x00DCE650,
+    // The button's Enable slot `__thiscall(button, BOOL enabled)`, as Script
+    // Enable / Disable (0x00977090 / 0x00977100) call it with 1 / 0 once
+    // FUN_REGION_CAN_CHANGE_PROTECTED_STATE allows it. CheckButton overrides it.
+    VTBL_BUTTON_ENABLE = 0xE4,
     // Frame:CreateTexture([name, layer, inherits]) — `int __cdecl(L)`; pushes
     // the new region object.
     FUN_SCRIPT_CREATE_TEXTURE = 0x004A2010,

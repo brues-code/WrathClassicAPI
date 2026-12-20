@@ -248,7 +248,7 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
 
 ### 2.5 Small region methods (modern code calls these and errors today)
 
-- [ ] ★ `Button:SetEnabled`, `Frame:SetResizeBounds`/`GetResizeBounds`,
+- [ ] ★ `Frame:SetResizeBounds`/`GetResizeBounds`,
       `Texture:SetSnapToPixelGrid`/`SetTexelSnappingBias` (no-ops) +
       `IsSnappingToPixelGrid`/`GetTexelSnappingBias`,
       `Button:ClearNormal/Pushed/Disabled/HighlightTexture`. `[C]`
