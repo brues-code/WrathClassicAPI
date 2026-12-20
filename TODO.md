@@ -481,9 +481,6 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       `QUEST_WATCH_LIST_CHANGED`, the C_QuestInfoSystem reward-spell wrappers. S.
 - [ ] Quest-map calls (`GetQuestUiMapID`, `GetQuestsOnMap`,
       `Get/SetMapForQuestPOIs`): after D1. M.
-- [ ] Encounter timer and objective events: 3.3.5 already parses the packets but
-      fires nothing. Add `INSTANCE_ENCOUNTER_ADD_TIMER` and the `OBJECTIVE_*`
-      events. `[W]` S.
 
 ---
 
