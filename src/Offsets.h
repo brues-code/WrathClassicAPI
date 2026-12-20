@@ -226,6 +226,15 @@ enum Offsets {
     //     (FUN_0060C240), the group-member stats dispatcher (FUN_006CF740)
     //     and FUN_00740570, all through FUN_SCRIPT_SEND_UNIT_SIGNAL.
     //   - PLAYER_LOGIN / PLAYER_ENTERING_WORLD: CGGameUI::EnterWorld, directly.
+    //   - The player's inventory slots, directly. InventoryUpdate (0x006DEDD0),
+    //     the handler of slots 0..22 and 39..73, fires PLAYER_EQUIPMENT_CHANGED
+    //     for the equipment (0..18) and PLAYERBANKSLOTS_CHANGED for the bank
+    //     and bank-bag slots (39..73). BAG_UPDATE (FUN_BAG_ITEM_TO_BAG,
+    //     FUN_BAG_SLOT_DIFF) fires for the bag (19..22), backpack (23..38) and
+    //     bank-bag slots and for a bag's contents, not for the other two.
+    //   - UNIT_LEVEL, SPELLS_CHANGED, SKILL_LINES_CHANGED, UPDATE_FACTION:
+    //     each slot's name written by FUN_00608880 (0x00608A10, 0x00608E51,
+    //     0x00608E83, 0x00609301).
     EVENT_PARTY_MEMBERS_CHANGED = 0xB5,
     EVENT_PLAYER_LOGIN = 0xFD,
     EVENT_PLAYER_ENTERING_WORLD = 0xFF,
@@ -233,6 +242,13 @@ enum Offsets {
     EVENT_UNIT_MANA = 0x13,
     EVENT_UNIT_MAXMANA = 0x1B,
     UNIT_POWER_TYPE_COUNT = 7,
+    EVENT_BAG_UPDATE = 0x13A,
+    EVENT_PLAYER_EQUIPMENT_CHANGED = 0x27A,
+    EVENT_PLAYERBANKSLOTS_CHANGED = 0x152,
+    EVENT_UNIT_LEVEL = 0x30,
+    EVENT_SPELLS_CHANGED = 0xF2,
+    EVENT_SKILL_LINES_CHANGED = 0xF7,
+    EVENT_UPDATE_FACTION = 0x16A,
 
     // Item-data cache. The engine's `DBCache<ItemStats_C>::GetRecord`
     // — `__thiscall(this, itemID, *guid, callback, param, unique)`.
@@ -989,6 +1005,20 @@ enum Offsets {
     // matching the `(void*)((int)player + 0x18F0)` arg the engine
     // passes to `GetItemBySlot` in `Script_GetInventoryItemID`.
     OFF_PLAYER_INVENTORY_MANAGER = 0x18F0,
+
+    // CGPlayer_C::m_equipBypassSkills (a TSGrowableArray<int32_t> at +0x18BC):
+    // its count. The learn-spell processor adds a spell whose Effect[0] is
+    // SPELL_EFFECT_TITAN_GRIP (155), Titan's Grip (46917), and the
+    // remove-spell processor drops it; CGItem_C::CanGoInSlot lets a
+    // two-hander into the off hand through it. HasEquipBypassSkill
+    // (0x006D49C0) reads the count at +0x18C0 and the data at +0x18C4.
+    OFF_PLAYER_EQUIP_BYPASS_SKILL_COUNT = 0x18C0,
+
+    // CGPlayer_C::CanUseItem — `BOOL __thiscall(this = player, const
+    // ItemStats_C *record, int32_t *error)`: the item's required level,
+    // class, race, proficiency, skill, spell, honor rank and reputation are
+    // met. Its callers test EAX (0x006DFAC6).
+    FUN_PLAYER_CAN_USE_ITEM = 0x006DC3F0,
 
     // `CInventoryMgr::GetItemBySlot(this, int slot0Based)` →
     // CGItem*. `__thiscall(ECX = invMgr, slot)`. Takes a *linearized

@@ -46,6 +46,7 @@
 #include "item/ID.h"
 #include "item/Location.h"
 #include "net/DataStore.h"
+#include "spell/IsPlayerSpell.h"
 #include "spell/Lookup.h"
 #include "tick/FrameTick.h"
 #include "unit/Player.h"
@@ -108,10 +109,7 @@ bool HasWeapon(SwingType type) {
     case MAIN_HAND:
         return true;
     case OFF_HAND:
-        // The engine's dual-wield latch (what CanDualWield reads).
-        return *reinterpret_cast<const uint32_t *>(
-                   static_cast<uintptr_t>(Offsets::VAR_DUAL_WIELD_GRANT_SPELL_ID)) != 0 &&
-               EquippedWeaponStats(kSlotOffHand) != nullptr;
+        return Spell::IsPlayerSpell::CanDualWield() && EquippedWeaponStats(kSlotOffHand) != nullptr;
     case RANGED:
         return EquippedWeaponStats(kSlotRanged) != nullptr;
     }

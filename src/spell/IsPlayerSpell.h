@@ -20,4 +20,8 @@ namespace Spell::IsPlayerSpell {
 // spellbook arrays leave out.
 bool PlayerKnowsSpell(int spellID);
 
+// True if the local player can equip a weapon in the off hand: the engine's
+// dual-wield latch (Offsets::VAR_DUAL_WIELD_GRANT_SPELL_ID).
+bool CanDualWield();
+
 } // namespace Spell::IsPlayerSpell

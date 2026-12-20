@@ -42,6 +42,7 @@
 #include "Guid.h"
 #include "Offsets.h"
 #include "dbc/Store.h"
+#include "spell/IsPlayerSpell.h"
 #include "unit/Player.h"
 #include "unit/Resolve.h"
 
@@ -58,7 +59,6 @@ template <typename T> T &At(void *p, uintptr_t off) { return *reinterpret_cast<T
 template <typename T> T At(const void *p, uintptr_t off) {
     return *reinterpret_cast<const T *>(static_cast<const uint8_t *>(p) + off);
 }
-template <typename T> T Global(uintptr_t address) { return *reinterpret_cast<const T *>(address); }
 
 std::unordered_map<uint32_t, Actor *> g_live;
 uint32_t g_nextSerial = 0;
@@ -116,8 +116,6 @@ bool IsActivePlayer(const Actor &actor) {
     const Guid::Pair active = Unit::LocalPlayerGuid();
     return active.valid() && active.lo == actor.unitGuid[0] && active.hi == actor.unitGuid[1];
 }
-
-bool CanDualWield() { return Global<int32_t>(Offsets::VAR_DUAL_WIELD_GRANT_SPELL_ID) != 0; }
 
 // HandItemsCompatible (0x00597C50): whether the two hands' items go together.
 bool HandItemsCompatible(const Actor &actor, int mainType, int offType, bool dualWield) {
@@ -216,7 +214,7 @@ void ApplyGuildColors(const Actor &actor, const uint8_t (&display)[Offsets::ITEM
 // and the other hand's item taken off when the two do not go together.
 int TryOnHand(Actor &actor, int itemID, const uint8_t *stats, int visual, int hand) {
     const int type = At<int32_t>(stats, Offsets::OFF_ITEMSTATS_INVENTORY_TYPE);
-    const bool dualWield = IsActivePlayer(actor) && CanDualWield();
+    const bool dualWield = IsActivePlayer(actor) && Spell::IsPlayerSpell::CanDualWield();
     auto alternate = [&actor] {
         const int h = actor.nextHand;
         actor.nextHand = actor.nextHand == 15 ? 16 : 15;

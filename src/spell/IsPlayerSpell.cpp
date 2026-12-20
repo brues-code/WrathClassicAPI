@@ -51,6 +51,11 @@ bool PlayerKnowsSpell(int spellID) {
     return (bitmap[spellID >> 5] & bit) != 0;
 }
 
+bool CanDualWield() {
+    return *reinterpret_cast<const uint32_t *>(
+               static_cast<uintptr_t>(Offsets::VAR_DUAL_WIELD_GRANT_SPELL_ID)) != 0;
+}
+
 namespace {
 
 int __cdecl Script_IsPlayerSpell(void *L) {
@@ -68,9 +73,7 @@ int __cdecl Script_IsPlayerSpell(void *L) {
 // shaman leaving Enhancement drops it, matching the server's capability flag
 // exactly.
 int __cdecl Script_CanDualWield(void *L) {
-    const uint32_t grantSpellID = *reinterpret_cast<const uint32_t *>(
-        static_cast<uintptr_t>(Offsets::VAR_DUAL_WIELD_GRANT_SPELL_ID));
-    Game::Lua::PushBool(L, grantSpellID != 0);
+    Game::Lua::PushBool(L, CanDualWield());
     return 1;
 }
 

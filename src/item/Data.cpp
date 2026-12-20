@@ -61,10 +61,15 @@ void FireItemDataLoadResult(int itemID, int success) {
 constexpr uint32_t kImplicit = 1; // fire GET_ITEM_INFO_RECEIVED on completion
 constexpr uint32_t kExplicit = 2; // fire ITEM_DATA_LOAD_RESULT on completion
 
+// Chained at static-init time; zero-initialized ahead of any dynamic init.
+LoadObserver *g_loadObservers = nullptr;
+
 // The cache answers every query the server processes, with the record or
-// with the server's "no such item" reply: each event whose kind of request
-// was made while the item was pending.
+// with the server's "no such item" reply: the observers, then each event
+// whose kind of request was made while the item was pending.
 void OnItemLoaded(uint64_t itemID, bool success, uint32_t flags) {
+    for (const LoadObserver *o = g_loadObservers; o != nullptr; o = o->next)
+        o->fn(static_cast<uint32_t>(itemID), success);
     if (flags & kImplicit)
         FireGetItemInfoReceived(static_cast<int>(itemID), success ? 1 : 0);
     if (flags & kExplicit)
@@ -194,6 +199,8 @@ const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};
 // warmup. A cache hit resolves for free; a miss goes to the cache, and
 // GET_ITEM_INFO_RECEIVED fires when the response lands.
 void WarmCache(uint32_t itemID) { Track(itemID, kImplicit); }
+
+LoadObserver::LoadObserver(Fn f) : fn(f), next(g_loadObservers) { g_loadObservers = this; }
 
 const uint8_t *Stats(uint32_t itemID) {
     if (itemID == 0)

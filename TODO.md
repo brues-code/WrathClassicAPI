@@ -606,7 +606,6 @@ ClassicAPI cannot port any of these, because 1.12 lacks the system.
 - [ ] `CanLootUnit`, `LOOT_READY`, `LOOT_ROLLS_COMPLETE`, `LOOT_ITEM_ROLL_WON`,
       `LOOT_SLOT_CHANGED`. S–M.
 - [ ] `C_NewItems` + `BAG_NEW_ITEMS_UPDATED` (hook the item-push packet). M.
-- [ ] `GetAverageItemLevel` (+ `PLAYER_AVG_ITEM_LEVEL_READY`). M.
 - [ ] Bags: slot flags (`Get/SetBagSlotFlag`, `Enum.BagSlotFlags`, the 2
       events) S–M; `SortBags`/`SortBankBags` (M–L, on the existing
       SwapItems/MoveItem). `[C]` `container/*`.

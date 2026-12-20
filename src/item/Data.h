@@ -33,6 +33,17 @@ void WarmCache(uint32_t itemID);
 // as WarmCache does, so a call after GET_ITEM_INFO_RECEIVED finds it.
 const uint8_t *Stats(uint32_t itemID);
 
+// Runs `fn(itemID, success)` when a load that WarmCache, Stats or
+// RequestLoadItemData asked for completes, before its completion events
+// fire. `success` is false when the server has no such item. Place a
+// file-scope `static const Item::Data::LoadObserver _o{&OnLoaded};`.
+struct LoadObserver {
+    using Fn = void (*)(uint32_t itemID, bool success);
+    explicit LoadObserver(Fn fn);
+    Fn fn;
+    LoadObserver *next;
+};
+
 // Hook for `Script_GetItemInfo` (`FUN_SCRIPT_GET_ITEM_INFO`). Pre-warms
 // the cache from arg 1 (number or `"item:NNN..."` string), then runs
 // the original. The original still returns nil this call for cache

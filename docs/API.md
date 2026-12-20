@@ -276,6 +276,8 @@ Conventions:
   - [`C_Glue.IsOnGlueScreen()`](#c_glueisongluescreen)
   - [`GetSheathState()`](#getsheathstate)
   - [`GetShapeshiftFormID()`](#getshapeshiftformid)
+  - [`GetAverageItemLevel()`](#getaverageitemlevel)
+  - [`PLAYER_AVG_ITEM_LEVEL_UPDATE` event](#player_avg_item_level_update-event)
 - [Quest Log](#quest-log)
   - [`C_QuestLog.GetQuestIDForLogIndex(questLogIndex)`](#c_questloggetquestidforlogindexquestlogindex)
   - [`C_QuestLog.ReadyForTurnIn(questID)`](#c_questlogreadyforturninquestid)
@@ -2147,9 +2149,10 @@ for the data when it finds nothing cached:
 - `C_Item.GetItemInfoInstant(item)` and `C_Item.DoesItemExistByID(item)`,
   for an item the server adds that the client does not ship
 
-Your carried items are also requested on login, and the event fires for
-each one that was not cached. A lookup that finds the data cached fires
-nothing. `success` is `false` if the server has no such item.
+Your carried items and the items in your bank are also requested on
+login, and the event fires for each one that was not cached. A lookup
+that finds the data cached fires nothing. `success` is `false` if the
+server has no such item.
 
 If an item is also requested with `C_Item.RequestLoadItemData(ByID)`
 while it loads, `ITEM_DATA_LOAD_RESULT` fires for it as well.
@@ -4916,6 +4919,68 @@ end
 
 Returns `nil` before you've entered the world. A `CancelShapeshiftForm()`
 shows up right away. `UPDATE_SHAPESHIFT_FORM` fires when the form changes.
+
+### `GetAverageItemLevel()`
+
+Returns `avgItemLevel, avgItemLevelEquipped, avgItemLevelPvp`.
+
+- `avgItemLevel` is the average item level of the best gear that you own
+  and can use: your equipped items, your bags, the bank and the bank
+  bags. The bank window does not have to be open.
+- `avgItemLevelEquipped` is the average item level of the items that you
+  wear.
+- `avgItemLevelPvp` is the same as `avgItemLevel`. Items have no separate
+  PvP item level.
+
+```lua
+local overall, equipped = GetAverageItemLevel()
+print(("Item level %d (equipped %d)"):format(overall, equipped))
+```
+
+An item counts only if you can use it. An item that is red in its tooltip
+does not count. Shirts, tabards, bags, quivers and ammo do not count.
+
+The function keeps the best item for each kind of slot. For rings,
+trinkets, one-hand weapons and two-hand weapons it also keeps the second
+best, because you can wear two of them. Each item counts in one slot
+only. An empty slot counts as item level 0.
+
+The average uses the better of two weapon choices:
+
+- One-hand: the main hand and the off hand, divided over 17 slots.
+- Two-hand: the best two-hand weapon, divided over 16 slots.
+
+The main hand and the off hand come from the weapons that you can hold
+together. If you can dual wield, the off hand can be a second one-hand
+weapon. With Titan's Grip, both hands can hold a two-hand weapon. If you
+cannot dual wield, the off hand is a shield or an off-hand item.
+
+If the data for an item is not loaded, the function requests it. Until
+all of it loads, the function returns the last result, or `0, 0, 0`
+before the first one. `PLAYER_AVG_ITEM_LEVEL_UPDATE` fires when the new
+result is ready.
+
+### `PLAYER_AVG_ITEM_LEVEL_UPDATE` event
+
+Payload: *(none)*
+
+Fires when the values that `GetAverageItemLevel` returns change. Your
+gear changes them when you equip, remove, buy, sell, loot or move an
+item. Your level, spells, skills and reputation change them when they
+change which items you can use or which weapons you can hold together.
+The event also fires when the data of a requested item loads, and once
+after login or `/reload` when the first result is ready (unless all of
+its values are 0). It fires at most once per frame, at the end of the
+frame.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterEvent("PLAYER_AVG_ITEM_LEVEL_UPDATE")
+f:SetScript("OnEvent", function()
+    local overall, equipped = GetAverageItemLevel()
+    print(overall, equipped)
+end)
+```
 
 ---
 
