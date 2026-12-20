@@ -3160,6 +3160,11 @@ enum Offsets {
     //    6 loot item                13 equipment set (setID)
     // Types 5/7/9/11 keep the itemID in `VAR_CURSOR_VIRTUAL_ID` and their
     // source slot in `VAR_CURSOR_VIRTUAL_SLOT` (0-based merchant index for 5).
+    // Script_GetCursorInfo — `int __cdecl(L)`. For a spell (type 3) it pushes
+    // "companion", slot, "CRITTER"/"MOUNT" when the spell summons a critter or
+    // mount, else "spell", slot, "spell"/"pet": 3 values either way.
+    FUN_SCRIPT_GET_CURSOR_INFO = 0x00515200,
+    CURSOR_TYPE_SPELL = 3,
     VAR_CURSOR_TYPE = 0x00BD0748,
     VAR_CURSOR_VIRTUAL_SLOT = 0x00BD0750,
     VAR_CURSOR_VIRTUAL_ID = 0x00BD0758,

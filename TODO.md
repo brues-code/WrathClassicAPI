@@ -109,7 +109,7 @@ Those names are not in 3.80, so they are not an option here. They do show which
 conflicts addons hit most.
 
 **Safe appends (do them with the owning item):** `QUEST_ACCEPTED` gains questID ★,
-`GetCursorInfo` gains spellID for spells, `GetTotemInfo` gains `modRate, spellID`,
+`GetTotemInfo` gains `modRate, spellID`,
 `UnitClass` gains classID, `UnitInRange` gains `checkedRange`,
 `GetAchievementInfo`, `GetSavedInstanceInfo` (`numEncounters`, `instanceID`),
 `GetGuildRosterInfo` (`guid`), `GameTooltip:GetItem` gains `itemID`,

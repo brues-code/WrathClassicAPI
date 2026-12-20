@@ -449,6 +449,7 @@ Conventions:
 - [Behavioral extensions](#behavioral-extensions)
   - [`GetItemInfo` — auto cache warmup](#getiteminfo--auto-cache-warmup)
   - [`GameTooltip:SetSpellByID` — works for unknown spells](#gametooltipsetspellbyid--works-for-unknown-spells)
+  - [`GetCursorInfo` — spellID for a spell](#getcursorinfo--spellid-for-a-spell)
   - [Copy and paste keep every character](#copy-and-paste-keep-every-character)
 - [Argument shapes](#argument-shapes)
   - [`itemLocation`](#itemlocation)
@@ -8434,6 +8435,21 @@ player-specific lines such as the cooldown remaining.
 GameTooltip:SetOwner(UIParent, "ANCHOR_PRELOAD")
 GameTooltip:SetSpellByID(2657)  -- Smelt Copper — populates even on a non-miner
 GameTooltip:Show()
+```
+
+### `GetCursorInfo` — spellID for a spell
+
+When the cursor holds a spell, `GetCursorInfo` returns two more values
+after `"spell", spellIndex, bookType`: the `spellID`, then `baseSpellID`,
+which is always `nil` because no spell overrides another. A companion
+(`"companion", index, "CRITTER"` or `"MOUNT"`) and every other cursor
+type return the same values as before.
+
+```lua
+local kind, index, bookType, spellID = GetCursorInfo()
+if kind == "spell" then
+    print("dragging " .. GetSpellInfo(spellID))
+end
 ```
 
 ### Copy and paste keep every character
