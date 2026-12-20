@@ -21,7 +21,10 @@
 //   iconID         icon texture path (3.3.5 has no fileID system, so this is
 //   originalIconID the "Interface\\Icons\\…" path string, ready for
 //                  texture:SetTexture; both fields carry it — there is no
-//                  spell-override system to distinguish them)
+//                  spell-override system to distinguish them). The melee
+//                  attack spell shows the weapon, Auto Shot and Shoot the
+//                  ranged weapon, as GetSpellTexture
+//                  (Spell::Lookup::IconPathForRecord).
 //   castTime       your cast time in milliseconds, talents and haste
 //                  included (0 for instant and passive spells)
 //   minRange       your minimum range in yards (0 if not applicable)
@@ -101,9 +104,7 @@ bool Read(int spellID, SpellInfoData &out) {
     out.name = *reinterpret_cast<const char *const *>(buf + Offsets::OFF_SPELL_NAME);
     out.rank = *reinterpret_cast<const char *const *>(buf + Offsets::OFF_SPELL_RANK);
 
-    const uint32_t iconID =
-        *reinterpret_cast<const uint32_t *>(buf + Offsets::OFF_SPELL_ICON_DBC_ID);
-    out.icon = Spell::Lookup::IconPath(iconID);
+    out.icon = Spell::Lookup::IconPathForRecord(buf);
 
     ReadCastTimeAndRange(buf, out);
 

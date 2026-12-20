@@ -5991,7 +5991,7 @@ local info = C_Spell.GetSpellInfo(133)      -- Fireball
 | Field | Type | Description |
 |-------|------|-------------|
 | `name` | string | Localized spell name |
-| `iconID` | string | Icon texture path — feed to `texture:SetTexture` |
+| `iconID` | string | Icon texture path — feed to `texture:SetTexture`. Attack, Auto Shot and Shoot show your weapon, as in [`C_Spell.GetSpellTexture`](#c_spellgetspelltexturespellidentifier) |
 | `originalIconID` | string | Same path as `iconID` |
 | `castTime` | number | Your cast time in milliseconds, with talents and haste; `0` for instant and passive spells |
 | `minRange` | number | Your minimum range in yards, `0` if not applicable |
@@ -6075,6 +6075,18 @@ C_Spell.GetSpellTexture(GetSpellLink(133))   -- by link
 
 The result is a texture path string, ready to hand straight to
 `texture:SetTexture(...)`.
+
+Some spells show your weapon, as in the spellbook:
+
+- **Attack** shows the icon of your main-hand weapon, or of your
+  shapeshift form's attack. With nothing in your main hand, or while you
+  are disarmed, it shows `Interface\Buttons\Spell-Reset`.
+- **Auto Shot** and **Shoot** show the icon of your bow, gun, crossbow or
+  wand. With a thrown weapon, no ranged weapon, or while your ranged
+  weapon is disarmed, they show their own icon.
+
+`C_Spell.GetSpellInfo` uses the same icon for `iconID` and
+`originalIconID`.
 
 A **numeric** identifier resolves any spell in the client's `Spell.dbc`,
 whether or not you know it. A **name** resolves only when the spell is in

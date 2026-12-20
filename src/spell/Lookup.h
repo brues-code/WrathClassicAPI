@@ -47,9 +47,14 @@ int CastTimeMs(uint32_t castTimeIndex);
 // or has no name in the current locale.
 const char *NameForSpell(uint32_t spellID);
 
-// Convenience: full icon texture path for a spellID (copies the record, reads
-// its SpellIcon ID, resolves the path), or nullptr if either the spell or its
-// icon row is missing.
+// The icon the client shows for a spell, from its copied record, as
+// CGSpellBook::GetSpellTexture picks it: the melee attack spell shows the
+// weapon (FUN_ACTIONBAR_GET_ATTACK_TEXTURE), a ranged auto-repeat spell the
+// ranged weapon when there is one (FUN_ACTIONBAR_GET_RANGED_TEXTURE), any
+// other its SpellIcon path. nullptr when there is none.
+const char *IconPathForRecord(const uint8_t *record);
+
+// IconPathForRecord for a spellID, or nullptr if the spell is unknown.
 const char *IconPathForSpell(uint32_t spellID);
 
 } // namespace Spell::Lookup

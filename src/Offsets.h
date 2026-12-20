@@ -5610,6 +5610,18 @@ enum Offsets {
     FUN_ACTIONBAR_IS_EQUIPPED = 0x005A88B0,
     FUN_ACTIONBAR_IS_CONSUMABLE = 0x005A9360,
     FUN_ACTIONBAR_IS_STACKABLE = 0x005A8470,
+    // CGActionBar::GetAttackTexture / GetRangedTexture — `const char
+    // *__cdecl()`, a path (the weapon's in a static buffer), null with no
+    // player. Attack: the shapeshift form's attack icon, else
+    // "Interface\Buttons\Spell-Reset" when disarmed or with nothing in the main
+    // hand, else the main-hand weapon's icon. Ranged: the ranged-slot weapon's
+    // icon, null when ranged-disarmed or for a thrown weapon.
+    // CGSpellBook::GetSpellTexture (0x0053DC20) returns the first for a spell
+    // whose first effect is SPELL_EFFECT_ATTACK, the second (when not null) for
+    // one with SPELL_ATTR_USES_RANGED_SLOT and SPELL_ATTR_EX2_AUTOREPEAT, else
+    // its SpellIcon path.
+    FUN_ACTIONBAR_GET_ATTACK_TEXTURE = 0x005A84D0,
+    FUN_ACTIONBAR_GET_RANGED_TEXTURE = 0x005A85E0,
     FUN_ACTIONBAR_GET_EQUIPMENT_SET_ID = 0x005A7950,
     // CGUIMacros::GetMacroByID — `MACRONODE *__cdecl(uint macroID)`, null for
     // a deleted macro; the name is char[64] at +0x20. CGEquipmentManager::

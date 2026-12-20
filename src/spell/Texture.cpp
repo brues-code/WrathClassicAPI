@@ -12,15 +12,17 @@
 // WrathClassicAPI. If not, see <https://www.gnu.org/licenses/>.
 
 // `C_Spell.GetSpellTexture(spellIdentifier) -> iconID, originalIconID` — the
-// icon texture for a spell, twice: there are no icon overrides, so both are the
-// same. `spellIdentifier` is a spell ID, name, name(subtext), or link.
-// A localized name resolves only when the spell is in your (or your pet's)
-// spellbook.
+// icon texture for a spell, twice. 3.80.2 (FUN_140DC95C0) reads both through
+// one icon routine (FUN_141B8A0D0), the first for the spell's spellbook
+// override; this client's spellbook has no overrides, so both are the same.
+// `spellIdentifier` is a spell ID, name, name(subtext), or link. A localized
+// name resolves only when the spell is in your (or your pet's) spellbook.
 //
 // Each is the icon path string (e.g. "Interface\\Icons\\Spell_Fire_FlameBolt"),
-// which feeds directly into texture:SetTexture. Returns nil for an identifier
-// that resolves to no spell, or a spell with no icon. Reads Spell.dbc →
-// SpellIcon.dbc entirely from client data (no server query).
+// which feeds directly into texture:SetTexture, picked as that routine and the
+// client's own spellbook pick it (Spell::Lookup::IconPathForRecord): the melee
+// attack spell shows the weapon, Auto Shot and Shoot the ranged weapon. Returns
+// nil for an identifier that resolves to no spell, or a spell with no icon.
 
 #include "Game.h"
 #include "spell/Arg.h"

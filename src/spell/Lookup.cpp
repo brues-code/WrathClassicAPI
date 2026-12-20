@@ -79,13 +79,25 @@ const char *NameForSpell(uint32_t spellID) {
     return *reinterpret_cast<const char *const *>(buf + Offsets::OFF_SPELL_NAME);
 }
 
+const char *IconPathForRecord(const uint8_t *record) {
+    using Texture_t = const char *(__cdecl *)();
+    if (*reinterpret_cast<const int32_t *>(record + Offsets::OFF_SPELL_EFFECT) == Offsets::SPELL_EFFECT_ATTACK)
+        return reinterpret_cast<Texture_t>(Offsets::FUN_ACTIONBAR_GET_ATTACK_TEXTURE)();
+    const uint32_t attributes = *reinterpret_cast<const uint32_t *>(record + Offsets::OFF_SPELL_RECORD_ATTRIBUTES);
+    const uint32_t attributesEx2 = *reinterpret_cast<const uint32_t *>(record + Offsets::OFF_SPELL_ATTRIBUTES_EX2);
+    if ((attributes & Offsets::SPELL_ATTR_USES_RANGED_SLOT) != 0 &&
+        (attributesEx2 & Offsets::SPELL_ATTR_EX2_AUTOREPEAT) != 0) {
+        if (const char *ranged = reinterpret_cast<Texture_t>(Offsets::FUN_ACTIONBAR_GET_RANGED_TEXTURE)())
+            return ranged;
+    }
+    return IconPath(*reinterpret_cast<const uint32_t *>(record + Offsets::OFF_SPELL_ICON_DBC_ID));
+}
+
 const char *IconPathForSpell(uint32_t spellID) {
     uint8_t buf[Offsets::SPELL_DBC_RECORD_SIZE];
     if (!CopyRecord(spellID, buf))
         return nullptr;
-    const uint32_t iconID =
-        *reinterpret_cast<const uint32_t *>(buf + Offsets::OFF_SPELL_ICON_DBC_ID);
-    return IconPath(iconID);
+    return IconPathForRecord(buf);
 }
 
 } // namespace Spell::Lookup
