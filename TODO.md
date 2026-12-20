@@ -526,8 +526,6 @@ ClassicAPI cannot port any of these, because 1.12 lacks the system.
 - [ ] **8.7 Guild**: `C_GuildInfo` renames (S), GUID-keyed calls and the
       `GetGuildRosterInfo` guid (M; the roster packet has the GUIDs),
       `GetGuildTabardInfo` (S–M), `C_GuildBank` renames (S).
-- [ ] **8.8 Glyphs**: `glyphID`, `C_GlyphInfo.GetGlyphInfoByID`
-      (GlyphProperties.dbc), `GetGlyphLink`, `GetPendingGlyphInfo`. S.
 - [ ] **8.9 Small Lua batches**: `C_SummonInfo`, `C_ItemSocketInfo`,
       `C_LFGInfo` basics, `C_LFGListRoles`, `C_DeathInfo`
       `GetSelfResurrectOptions`/`UseSelfResurrectOption` +

@@ -668,6 +668,41 @@ enum Offsets {
     // CGPlayer reputation info sub-struct. `*(void**)(player + OFF_CGPLAYER_INFO)`
     // is the info struct; the watched rep-list index lives at +WATCHED_REP_LIST_ID.
     OFF_CGPLAYER_INFO = 0x1008,
+    // Glyphs (src/glyph/Info.cpp), as Script_GetGlyphSocketInfo (0x005B7260),
+    // GlyphMatchesSocket (0x005B7410) and GetGlyphLink (0x005B7740) read them:
+    //   - the player info's six socket GlyphSlot IDs (PLAYER_FIELD_GLYPH_SLOTS_1)
+    //     at +OFF_PLAYER_INFO_GLYPH_SLOTS;
+    //   - TalentInfoGetScriptGroupIndex `int __cdecl(L, int arg)` (the
+    //     talentGroup argument, the active group when none), then
+    //     TalentInfoGetTalentGroup `CGTalentGroup_C *__cdecl(int group, 0, 0)`,
+    //     whose GetGlyph `int __thiscall(group, int socket)` is the socket's
+    //     GlyphProperties ID;
+    //   - GlyphProperties.dbc {id, spellID, type (GlyphSlot type: 0 major, 1
+    //     minor), spellIconID} and GlyphSlot.dbc {id, type, tooltip order}, in
+    //     DBC::Record stores;
+    //   - CGTooltip::GetGlyphLink `const char *__cdecl(int slotID, int
+    //     glyphID)`: "<glyph link color>|Hglyph:slot:glyph|h[<the glyph
+    //     spell's name>]|h|r", "" when either row is missing.
+    // A spell applies glyph N with an effect SPELL_EFFECT_APPLY_GLYPH whose misc
+    // value (Spell.dbc record +OFF_SPELL_EFFECT_MISC_VALUE, per effect) is N.
+    FUN_SCRIPT_GET_GLYPH_SOCKET_INFO = 0x005B7260,
+    OFF_PLAYER_INFO_GLYPH_SLOTS = 0x1230,
+    NUM_GLYPH_SOCKETS = 6,
+    FUN_TALENT_SCRIPT_GROUP_INDEX = 0x005C57D0,
+    FUN_TALENT_GET_GROUP = 0x005C6080,
+    FUN_TALENT_GROUP_GET_GLYPH = 0x005C5770,
+    VAR_GLYPHPROPERTIES_DBC_MIN_INDEX = 0x00AD39D8,
+    VAR_GLYPHPROPERTIES_DBC_MAX_INDEX = 0x00AD39D4,
+    VAR_GLYPHPROPERTIES_DBC_INDEX_TABLE = 0x00AD39E8,
+    OFF_GLYPHPROPERTIES_SPELL = 0x4,
+    OFF_GLYPHPROPERTIES_TYPE = 0x8,
+    VAR_GLYPHSLOT_DBC_MIN_INDEX = 0x00AD39FC,
+    VAR_GLYPHSLOT_DBC_MAX_INDEX = 0x00AD39F8,
+    VAR_GLYPHSLOT_DBC_INDEX_TABLE = 0x00AD3A0C,
+    OFF_GLYPHSLOT_TYPE = 0x4,
+    FUN_TOOLTIP_GET_GLYPH_LINK = 0x0061E650,
+    SPELL_EFFECT_APPLY_GLYPH = 74,
+    OFF_SPELL_EFFECT_MISC_VALUE = 0x1B8,
     OFF_CGPLAYER_INFO_WATCHED_REP_LIST_ID = 0x10E8,
 
     // Engine helpers — all __cdecl(int factionID) except HEADER_HAS_REP, which
