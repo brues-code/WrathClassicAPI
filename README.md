@@ -62,7 +62,7 @@ Per-function reference with shape, semantics, and edge cases is in
 | Nameplates | `C_NamePlate.GetNamePlates`, `C_NamePlate.GetNamePlateForUnit`, `C_NamePlate.GetNamePlateSize`, `C_NamePlate.SetNamePlateSize`, `C_NamePlateManager.GetNamePlateHitTestInsets`, `C_NamePlateManager.SetNamePlateHitTestInsets`, the `nameplateN` unit tokens (with unit events), the `nameplateMaxDistance` cvar, the per-kind `nameplateShowFriendly*` / `nameplateShowEnemy*` cvars, nameplate stacking (`nameplateStackingTypes`, `nameplateOverlapH`, `nameplateOverlapV`, `Enum.NamePlateStackType`) |
 | Numbers   | `BreakUpLargeNumbers` (with the `breakUpLargeNumbers` cvar), `AbbreviateNumbers`, `AbbreviateLargeNumbers`, `C_StringUtil.GetDefaultAbbreviationBreakpoints` |
 | Player Info | `C_PlayerInfo.CanUseItem`, `C_PlayerInfo.GetAlternateFormInfo`, `C_Glue.IsOnGlueScreen`, `GetSheathState`, `GetShapeshiftFormID` |
-| Quest Log | `C_QuestLog.GetQuestIDForLogIndex`, `C_QuestLog.ReadyForTurnIn`, `C_QuestLog.GetTitleForQuestID`, `C_QuestLog.RequestLoadQuestByID` |
+| Quest Log | `C_QuestLog.GetQuestIDForLogIndex`, `C_QuestLog.ReadyForTurnIn`, `C_QuestLog.GetTitleForQuestID`, `C_QuestLog.RequestLoadQuestByID`, `C_QuestLog.IsQuestFlaggedCompleted`, `C_QuestLog.GetAllCompletedQuestIDs` |
 | Regions   | `SetShown` on frames, textures and font strings |
 | Reputation | `GetFactionIDByIndex`, `C_Reputation.GetFactionDataByIndex`, `C_Reputation.GetWatchedFactionData`, `C_Reputation.SetWatchedFactionByID`, `C_Reputation.GetFactionStandings`, `C_Reputation.GetLastStandingChange` |
 | Secure Calls | `securecallfunction`, `securecallmethod`, `secureexecuterange` |

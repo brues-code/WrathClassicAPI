@@ -22,6 +22,7 @@
 #include "Game.h"
 #include "Offsets.h"
 #include "event/Custom.h"
+#include "quest/Completed.h"
 
 #include <cstdint>
 
@@ -43,10 +44,13 @@ void __cdecl QuestComplete_h(uint32_t questID, void *scratch, const int32_t *rew
     QuestComplete_o(questID, scratch, reward, process);
     // `process` != 0 is the reward-granting pass (== 0 is the buffer-free pass).
     // reward[0] = XP, reward[1] = money — both with server rates already applied.
-    if (process != 0 && reward != nullptr && questID != 0)
+    // The quest is completed before the event runs its handlers.
+    if (process != 0 && reward != nullptr && questID != 0) {
+        Quest::Completed::Add(questID);
         Event::Custom::Fire(Event::Custom::Lookup(kEventName), "%u%u%u", questID,
                             static_cast<uint32_t>(reward[0]),
                             static_cast<uint32_t>(reward[1]));
+    }
 }
 
 const Game::HookAutoRegister _hook{

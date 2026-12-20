@@ -276,6 +276,8 @@ Conventions:
   - [`C_QuestLog.ReadyForTurnIn(questID)`](#c_questlogreadyforturninquestid)
   - [`C_QuestLog.GetTitleForQuestID(questID)`](#c_questloggettitleforquestidquestid)
   - [`C_QuestLog.RequestLoadQuestByID(questID)`](#c_questlogrequestloadquestbyidquestid)
+  - [`C_QuestLog.IsQuestFlaggedCompleted(questID)`](#c_questlogisquestflaggedcompletedquestid)
+  - [`C_QuestLog.GetAllCompletedQuestIDs()`](#c_questloggetallcompletedquestids)
 - [Regions](#regions)
   - [`Region:SetShown([shown])`](#regionsetshownshown)
 - [Reputation](#reputation)
@@ -4957,6 +4959,39 @@ end
 
 Returns nothing — same as modern WoW. The completion event is the
 contract.
+
+### `C_QuestLog.IsQuestFlaggedCompleted(questID)`
+
+Returns `true` if you have completed the quest, else `false`. The answer
+comes at once, with no request or event to wait for. A quest counts as
+completed as soon as the server confirms your turn-in. Whether daily and
+repeatable quests you have turned in count is up to the server.
+
+The client gets your completed quests from the server shortly after you
+log in, after `PLAYER_LOGIN` has fired. Until they arrive, every quest
+returns `false`. When they arrive, `QUEST_QUERY_COMPLETE` fires, and from
+then on the stock `GetQuestsCompleted` returns the same quests. Code that
+runs at login should wait for `QUEST_QUERY_COMPLETE`.
+
+A missing or non-number `questID` raises a usage error.
+
+```lua
+if not C_QuestLog.IsQuestFlaggedCompleted(70) then
+    print("Hare Today, Gone Tomorrow is still to do")
+end
+```
+
+### `C_QuestLog.GetAllCompletedQuestIDs()`
+
+Returns an array of the questIDs of every quest you have completed, in
+ascending order. It follows the same rules as
+`C_QuestLog.IsQuestFlaggedCompleted`, and is empty until your completed
+quests arrive after login.
+
+```lua
+local done = C_QuestLog.GetAllCompletedQuestIDs()
+print(#done .. " quests completed")
+```
 
 ---
 

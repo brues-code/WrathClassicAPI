@@ -471,9 +471,6 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
 
 ## 7. Quests
 
-- [ ] ★ `C_QuestLog.IsQuestFlaggedCompleted` (+ `GetAllCompletedQuestIDs`).
-      Seed from the native `QueryQuestsCompleted`/`GetQuestsCompleted` at login,
-      then update on `QUEST_TURNED_IN` (already shipped). M.
 - [ ] ★ `C_QuestLog.GetQuestObjectives`, `IsOnQuest`, `GetQuestInfo`,
       `GetMaxNumQuests`, `GetMaxNumQuestsCanAccept`, `GetInfo` (table),
       `GetLogIndexForQuestID`, `IsComplete`. S each.

@@ -2431,6 +2431,29 @@ enum Offsets {
     // COMBATLOG_ARENAPOINTSAWARD). Only ever called on turn-in.
     FUN_QUEST_COMPLETE_PROCESS         = 0x006D0E10,
 
+    // Completed quests (src/quest/Completed.cpp). QueryQuestsCompleted (Script
+    // 0x005B1BB0) sends CMSG_QUERY_QUESTS_COMPLETED with no payload; the
+    // response handler — `int __cdecl(void *param, NETMESSAGE, uint time,
+    // CDataStore *)` — empties s_completedQuests, appends one node per
+    // uint32 questID of the reply, then signals QUEST_QUERY_COMPLETE (0x296).
+    // GetQuestsCompleted (0x005B5290) reads the list; nothing else adds to it,
+    // and CGAchievementInfo::InitializeGame (0x005B6DF0, entering the world)
+    // and ShutdownGame (0x005B4F00) empty it.
+    //   s_completedQuests: TSList {int linkOffset (0); TSLink terminator
+    //   {TSLink *prevLink, next}} — `next` is the first node, or the
+    //   terminator tagged with bit 0 (or 0) when the list is empty. A node is
+    //   {TSLink link; int32 questID}, 0xC bytes from SMemAlloc (flags 8); the
+    //   handler appends it before the terminator.
+    OPCODE_CMSG_QUERY_QUESTS_COMPLETED = 0x500,
+    FUN_QUERY_QUESTS_COMPLETED_RESPONSE = 0x005B5190,
+    VAR_COMPLETED_QUESTS               = 0x00ACFDEC,
+    // The SMSG_LOGIN_VERIFY_WORLD handler (same signature as the one above):
+    // the server confirms the character's world once it has taken the login,
+    // so a packet the client sends after it reaches a logged-in session (one
+    // sent earlier finds no player and is dropped). ClientInitializeGame (and
+    // so InitializeGame) runs before CMSG_PLAYER_LOGIN is sent.
+    FUN_LOGIN_VERIFY_WORLD             = 0x00403DE0,
+
     // QUEST_REMOVED event hook. FUN_005E6940 rebuilds the quest-log display array
     // on every quest-log change (and fires QUEST_LOG_UPDATE at the end);
     // `__cdecl(uint)`. The array holds `{ questID, logIndex, isHeader, _ }` entries
