@@ -102,6 +102,10 @@ Conventions:
   - [`C_CVar.AreCVarsLoaded()`](#c_cvararecvarsloaded)
   - [`C_CVar.GetCVarBitfield(name, index)` / `C_CVar.SetCVarBitfield(name, index, value)`](#c_cvargetcvarbitfieldname-index--c_cvarsetcvarbitfieldname-index-value)
   - [`C_CVar.SetTempCVar(name, value)` / `C_CVar.RemoveTempCVar(name)`](#c_cvarsettempcvarname-value--c_cvarremovetempcvarname)
+  - [`CVAR_UPDATE(cvarName, value)`](#cvar_updatecvarname-value)
+  - [`CVarCallbackRegistry`](#cvarcallbackregistry)
+  - [`CreateCVarAccessor(cvar, variableType)`](#createcvaraccessorcvar-variabletype)
+  - [CVar helper globals](#cvar-helper-globals)
 - [Duration](#duration)
   - [`C_DurationUtil.CreateDuration()`](#c_durationutilcreateduration)
   - [`UnitCastingDuration(unit)` / `UnitChannelDuration(unit)`](#unitcastingdurationunit--unitchanneldurationunit)
@@ -1883,6 +1887,118 @@ without touching the user's saved settings.
 Both raise the same errors as `SetCVar`: for a name that isn't a cvar, and
 for a read-only cvar. A cvar that only takes effect after a restart can't be
 set for the session, so both raise an error for one of those too.
+
+### `CVAR_UPDATE(cvarName, value)`
+
+Fires in the world when a cvar's value changes, however it changed: `SetCVar`,
+`C_CVar.SetCVar`, a `/console` command, an Interface Options control, or the
+game itself. `cvarName` is the cvar's name and `value` is its value when the
+event fires.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterEvent("CVAR_UPDATE")
+f:SetScript("OnEvent", function(self, event, cvarName, value)
+    if cvarName == "cameraDistanceMax" then
+        print("Max camera distance is now", value)
+    end
+end)
+```
+
+- The event fires at the start of the next frame, not inside the call that
+  changed the cvar. A cvar that changes more than once in one frame fires
+  once, with the value it has then. One that changes and changes back within
+  a frame fires nothing.
+- Setting a cvar to the value it already has fires nothing, and so does
+  registering a cvar.
+- `cvarName` is spelled as the game spells the cvar, whatever case the call
+  that changed it used.
+- A cvar that `GetCVar` can't see never fires.
+- When `SetCVar`, `C_CVar.SetCVar` or `C_CVar.SetCVarBitfield` gets a
+  `scriptCVar` argument, `CVAR_UPDATE(scriptCVar, value)` also fires at once,
+  inside the call. The change fires again by the cvar's name at the start of
+  the next frame.
+
+### `CVarCallbackRegistry`
+
+A callback registry for cvar changes, in the world. Register a function for
+one cvar by the cvar's name:
+
+```lua
+CVarCallbackRegistry:RegisterCallback("cameraDistanceMax", function(owner, value)
+    print("Max camera distance is now", value)
+end, MyAddon)
+
+CVarCallbackRegistry:UnregisterCallback("cameraDistanceMax", MyAddon)
+```
+
+The function runs when `CVAR_UPDATE` fires for that cvar, and gets the owner
+and the new value. Without an owner, `RegisterCallback` makes one and returns
+it. `RegisterCallbackForAllCVarUpdates(func [, owner])` registers for every
+cvar; its function gets `(owner, cvarName, value)`. The registry is a
+`CallbackRegistryMixin`, so its other methods work too.
+
+| Method | Returns |
+|---|---|
+| `GetCVarValue(cvar)` | The value, as `GetCVar` returns it. |
+| `GetCVarValueBool(cvar)` | `false` for `"0"` and for a name that isn't a cvar, else `true`. |
+| `GetCVarNumberOrDefault(cvar)` | The value as a number, or the default as a number when the value isn't one. |
+| `GetCVarBitfieldIndex(cvar, index)` | One bit of the cvar, as `C_CVar.GetCVarBitfield` reads it. |
+| `GetCVarBitfieldDefault(cvar)` | The bits of the cvar's default as one number. Index 1 is the lowest bit. |
+
+`SetCVarBitfieldMask(cvar, mask)` sets all the bits of a cvar from one number,
+index 1 being the lowest bit.
+
+`SetCVarCachable(cvar)` makes the registry keep the value it reads, and
+update it when `CVAR_UPDATE` fires; `ClearCache(cvar)` drops the kept value.
+Only Blizzard's own code fills the cache: for an addon, `GetCVarValue` always
+reads the cvar.
+
+### `CreateCVarAccessor(cvar, variableType)`
+
+Returns an object that reads and writes one cvar as one Lua type:
+`"boolean"`, `"number"` or `"string"`. Any other type raises an error.
+
+```lua
+local autoLoot = CreateCVarAccessor("autoLootDefault", "boolean")
+autoLoot:GetValue()          -- true or false
+autoLoot:SetValue(true)      -- sets "1"
+autoLoot:GetDefaultValue()   -- the default, as a boolean
+autoLoot:SetValue("1")       -- error: SetValue requires 'boolean' type
+```
+
+| Type | `GetValue()` and `GetDefaultValue()` | `SetValue(value)` |
+|---|---|---|
+| `"boolean"` | `false` for `"0"`, `true` for any other value | `"1"` or `"0"` |
+| `"number"` | `tonumber` of the value | the number as text |
+| `"string"` | the value | the string |
+
+For a name that isn't a cvar, `GetValue` returns `nil` for the boolean and
+number types and `""` for the string type. `SetValue` raises an error for a
+value of another type. `CVarAccessorMixin` is the mixin behind the object.
+
+### CVar helper globals
+
+In the world:
+
+| Function | What it does |
+|---|---|
+| `SetCVarToDefault(name)` | Sets the cvar to its default. |
+| `GetCVarNumberOrDefault(name)` | Returns the value as a number, or the default as a number when the value isn't one. |
+| `GetCVarBitfield(name, index)` / `SetCVarBitfield(name, index, value [, scriptCVar])` | `C_CVar.GetCVarBitfield` and `C_CVar.SetCVarBitfield` as globals. |
+| `SetCVarTable(name, table)` | Stores a Lua table in the cvar, as text. |
+| `GetCVarTable(name)` | Returns the table `SetCVarTable` stored, or `{}` for an empty cvar. |
+| `GetCVarTableValue(name, key [, default])` | Returns one value of the stored table, or `default`. |
+| `SetCVarTableValue(name, key, value)` | Changes one value of the stored table. |
+
+The table goes through `C_EncodingUtil.SerializeCBOR` and `EncodeBase64`, so
+it can hold what `SerializeCBOR` can.
+
+```lua
+RegisterCVar("myAddonState", "")
+SetCVarTable("myAddonState", { scale = 1.2, locked = true })
+GetCVarTableValue("myAddonState", "scale")   -- 1.2
+```
 
 ---
 

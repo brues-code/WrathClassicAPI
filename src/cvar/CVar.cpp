@@ -14,6 +14,7 @@
 #include "cvar/CVar.h"
 
 #include "Offsets.h"
+#include "storm/List.h"
 
 #include <algorithm>
 #include <cstring>
@@ -44,7 +45,22 @@ const char *StringAt(Handle cvar, int offset) {
     return s != nullptr ? s : "";
 }
 
+Handle NodeOrNull(uintptr_t link) {
+    return Storm::IsNode(link) ? reinterpret_cast<Handle>(link) : nullptr;
+}
+
 } // namespace
+
+Handle First() {
+    return NodeOrNull(
+        *reinterpret_cast<const uintptr_t *>(static_cast<uintptr_t>(Offsets::VAR_CVAR_LIST_HEAD)));
+}
+
+Handle Next(Handle cvar) {
+    const int32_t linkOffset = *reinterpret_cast<const int32_t *>(
+        static_cast<uintptr_t>(Offsets::VAR_CVAR_LIST_LINK_OFFSET));
+    return NodeOrNull(*reinterpret_cast<const uintptr_t *>(cvar + linkOffset + 4));
+}
 
 Handle Lookup(const char *name) {
     if (name == nullptr)
@@ -63,6 +79,7 @@ uint32_t Flags(Handle cvar) {
     return *reinterpret_cast<const uint32_t *>(cvar + Offsets::OFF_CVAR_FLAGS);
 }
 
+const char *Name(Handle cvar) { return StringAt(cvar, Offsets::OFF_CVAR_NAME); }
 const char *Value(Handle cvar) { return StringAt(cvar, Offsets::OFF_CVAR_VALUE_STR); }
 const char *Default(Handle cvar) { return StringAt(cvar, Offsets::OFF_CVAR_DEFAULT_STR); }
 

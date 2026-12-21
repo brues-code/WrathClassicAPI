@@ -560,7 +560,12 @@ enum Offsets {
     // `const char *m_str` 8 bytes in, so the live value string is at +0x28,
     // the default at +0x40 and the latched (applies-after-restart) value at
     // +0x58. The engine's own readers (Script_GetCVar, IterateForArchive)
-    // read exactly these.
+    // read exactly these. The name (the hash key's string) is at +0x14, the
+    // pointer IterateForArchive hands its callback. Every value string
+    // (RCString::Copy, 0x0047CF80) is interned in an append-only pool with a
+    // case-sensitive compare, so a value pointer is never freed and changes
+    // exactly when the text does.
+    OFF_CVAR_NAME = 0x14,
     OFF_CVAR_FLAGS = 0x1C,
     OFF_CVAR_VALUE_STR = 0x28,
     OFF_CVAR_DEFAULT_STR = 0x40,
@@ -580,6 +585,12 @@ enum Offsets {
     // setReset, bool setDefault, bool setNeedsSave)`: runs the change
     // callback, then stores; setNeedsSave marks the config for writing.
     FUN_CVAR_SET = 0x007668C0,
+    // s_registeredCVars.m_fulllist, every cvar record: the link offset (int)
+    // and the first node; a node's next is at
+    // node + linkOffset + 4, and Storm::IsNode ends the walk. As
+    // IterateForArchive walks it.
+    VAR_CVAR_LIST_LINK_OFFSET = 0x00CA1A00,
+    VAR_CVAR_LIST_HEAD = 0x00CA1A08,
     // `int __cdecl CVar::IterateForArchive(uint32 category, uint32
     // excludeFlags, callback, void *arg)` — the one walk behind every cvar
     // write-out (Config.wtf and the account/character configs); it reads

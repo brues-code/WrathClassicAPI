@@ -30,7 +30,13 @@ Handle Lookup(const char *name);
 // which every Lua getter treats as missing.
 Handle Find(const char *name);
 
+// Every cvar record, hidden ones included:
+// `for (Handle c = First(); c != nullptr; c = Next(c))`.
+Handle First();
+Handle Next(Handle cvar);
+
 uint32_t Flags(Handle cvar);
+const char *Name(Handle cvar);    // never null; the case it was created with
 const char *Value(Handle cvar);   // never null
 const char *Default(Handle cvar); // never null
 const char **ValueSlot(Handle cvar);

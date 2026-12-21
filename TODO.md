@@ -322,9 +322,9 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
 - [ ] `ColorPickerFrame:SetupColorPickerAndShow`/`GetColorAlpha`/
       `GetExtraInfo`/`GetPreviousValues`; `GetMoneyString` 3.80 arguments +
       `Constants.MoneyFormattingConstants`.
-- [ ] `CvarUtil` (`CVarCallbackRegistry`, `CVarAccessorMixin`). It needs
-      `CVAR_UPDATE` to fire on every cvar change (native, deferred and coalesced,
-      M); today it fires only for `SetCVar(…, eventName)`.
+- [x] `CvarUtil` (`CVarCallbackRegistry`, `CVarAccessorMixin`) and
+      `CVAR_UPDATE` on every cvar change, deferred and coalesced.
+      `Util/CvarUtil.lua`, `src/cvar/Update.cpp`. `[C]` `cvar/Update.cpp`.
 - [ ] `CallbackRegistrantMixin`, `BindingUtil`, `PlayerLocation`, `SecureTypes`,
       `ProxyUtil`, `TaggableObject`, `Flags`, `ObjectUpdater`, `CircularBuffer`,
       `Interpolator`, `EasingUtil`, `ScriptAnimationUtil`, `SmoothStatusBar`,
