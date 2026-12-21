@@ -253,6 +253,7 @@ Conventions:
 - [Mixins](#mixins)
   - [`Mixin(object, ...)` / `CreateFromMixins(...)`](#mixinobject--createfrommixins)
   - [`CreateAndInitFromMixin(mixin, ...)`](#createandinitfrommixinmixin-)
+  - [`CreateSecureMixinCopy(mixin)`](#createsecuremixincopymixin)
 - [Model Scene](#model-scene)
   - [`ModelScene` frame methods](#modelscene-frame-methods)
   - [`ModelSceneActor` methods](#modelsceneactor-methods)
@@ -4377,6 +4378,17 @@ Creates an object from a single `mixin` (via `CreateFromMixins`), calls its
 ```lua
 local obj = CreateAndInitFromMixin(SomeMixin, arg1, arg2)
 -- local o = CreateFromMixins(SomeMixin); o:Init(arg1, arg2); return o
+```
+
+### `CreateSecureMixinCopy(mixin)`
+
+Returns a shallow copy of `mixin` whose metatable is locked:
+`getmetatable(copy)` returns `false`, and `setmetatable(copy, ...)` raises an
+error. Code that keeps a private copy of a mixin at load uses it, so that
+later changes to the shared mixin don't reach the copy.
+
+```lua
+local PrivateMixin = CreateSecureMixinCopy(SomeMixin)
 ```
 
 ---

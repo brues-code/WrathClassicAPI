@@ -60,6 +60,12 @@ function ObjectPoolBaseMixin:Acquire()
 	return object, new;
 end
 
+function ObjectPoolBaseMixin:CheckAllowReleaseObject(object)
+	-- Override in a derived mixin if there's any conditional circumstances
+	-- to prevent releasing an object (and probably assert, too).
+	return true;
+end
+
 function ObjectPoolBaseMixin:Release(object, canFailToFindObject)
 	local active = self:IsActive(object);
 
@@ -72,6 +78,10 @@ function ObjectPoolBaseMixin:Release(object, canFailToFindObject)
 	]]--
 	if not canFailToFindObject then
 		assertsafe(active, GetObjectIsInvalidMsg(object, self));
+	end
+
+	if not self:CheckAllowReleaseObject(object) then
+		return false;
 	end
 
 	if active then

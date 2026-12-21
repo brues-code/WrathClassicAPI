@@ -17,6 +17,29 @@ SHAMAN_TOTEM_PRIORITIES = {
 -- Druid Forms.
 CAT_FORM = 1;
 BEAR_FORM = 5;
+MOONKIN_FORM = 31;
+
+-- Panel Positions
+PANEL_INSET_LEFT_OFFSET = 4;
+PANEL_INSET_RIGHT_OFFSET = -6;
+PANEL_INSET_BOTTOM_OFFSET = 4;
+PANEL_INSET_BOTTOM_BUTTON_OFFSET = 26;
+PANEL_INSET_TOP_OFFSET = -24;
+PANEL_INSET_ATTIC_OFFSET = -60;
+
+-- Panel default size
+PANEL_DEFAULT_WIDTH = 338;
+PANEL_DEFAULT_HEIGHT = 424;
+
+--Inline role icons
+INLINE_TANK_ICON = "|TInterface\\LFGFrame\\UI-LFG-ICON-PORTRAITROLES.blp:16:16:0:0:64:64:0:19:22:41|t";
+INLINE_HEALER_ICON = "|TInterface\\LFGFrame\\UI-LFG-ICON-PORTRAITROLES.blp:16:16:0:0:64:64:20:39:1:20|t";
+INLINE_DAMAGER_ICON = "|TInterface\\LFGFrame\\UI-LFG-ICON-PORTRAITROLES.blp:16:16:0:0:64:64:20:39:22:41|t"
+
+-- Incline role icons (no circle)
+INLINE_TANK_ICON_SMALL = "|TInterface\\LFGFrame\\LFGROLE.BLP:12:12:0:0:64:16:32:48:0:16|t";
+INLINE_HEALER_ICON_SMALL = "|TInterface\\LFGFrame\\LFGROLE.BLP:12:12:0:0:64:16:48:64:0:16|t";
+INLINE_DAMAGER_ICON_SMALL = "|TInterface\\LFGFrame\\LFGROLE.BLP:12:12:0:0:64:16:16:32:0:16|t";
 
 --
 -- Item quality. 3.3.5 doesn't ship LE_ITEM_QUALITY_* constants (those
@@ -57,6 +80,21 @@ LOOT_ROLL_TYPE_DISENCHANT = 3;
 
 -- faction
 PLAYER_FACTION_GROUP = { [0] = "Horde", [1] = "Alliance", Horde = 0, Alliance = 1 };
+
+FACTION_LOGO_TEXTURES = {
+	[0]	= "Interface\\Icons\\Inv_Misc_Tournaments_banner_Orc",
+	[1]	= "Interface\\Icons\\Achievement_PVP_A_A",
+};
+
+FACTION_LABELS = {
+	[0] = FACTION_HORDE,
+	[1] = FACTION_ALLIANCE,
+};
+
+FACTION_LABELS_FROM_STRING = {
+	["Horde"] = FACTION_HORDE,
+	["Alliance"] = FACTION_ALLIANCE,
+}
 PLAYER_FACTION_COLORS = {
 	[0] = PLAYER_FACTION_COLOR_HORDE,
 	[1] = PLAYER_FACTION_COLOR_ALLIANCE,

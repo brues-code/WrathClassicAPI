@@ -141,6 +141,13 @@ function GetItemInfoFromHyperlink(link)
 	end
 end
 
+function GetSpellInfoFromHyperlink(link)
+	local spellID = string.match(link, "|Hspell:(%d+)");
+	if spellID then
+		return tonumber(spellID);
+	end
+end
+
 function GetAchievementInfoFromHyperlink(link)
 	local linkType, linkData = LinkUtil.SplitLinkData(link);
 	if linkType and linkType:match("|Hachievement") then

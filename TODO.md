@@ -340,11 +340,13 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
 - [ ] Font objects `GameFontNormalMed1` and `GameFontHighlightHuge` (a missing
       font object breaks the load), `SharedTooltipTemplate`,
       `InsecureActionButtonTemplate`.
-- [ ] Small missing functions: TableUtil `CollectTableDifferences`,
+- [x] Small missing functions: TableUtil `CollectTableDifferences`,
       `tInvertToArray`, `SafeCountTable`; `CreateSecureMixinCopy`; Pools
-      `Pool_HideAndSetToDefaults`, `CheckAllowReleaseObject`,
-      `AddSourceLocationExclude`; `LinkUtil.GetSpellInfoFromHyperlink`;
-      Constants extras (forms, `FACTION_LABELS`, `NUM_INVSLOTS`, …).
+      `CheckAllowReleaseObject`; `GetSpellInfoFromHyperlink`; Constants
+      extras (`MOONKIN_FORM`, `FACTION_LABELS`, the panel and role-icon
+      constants). `Pool_HideAndSetToDefaults` and `AddSourceLocationExclude`
+      moved to the `SetToDefaults` / `GetSourceLocation` item in §5, which
+      they need.
 
 ### 4.2 Lua that waits on small natives (§2.4, §2.5)
 
@@ -387,7 +389,8 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
 - [ ] `SetIgnoreParentAlpha` (+ XML), per-region `SetScale`/`GetEffectiveScale`
       on textures and font strings (+ `SetIgnoreParentScale`), frame
       `SetAlphaGradient`/`ClearAlphaGradient`/`HasAlphaGradient`,
-      `SetToDefaults`, `GetSourceLocation`. M each.
+      `SetToDefaults` (with Pools' `Pool_HideAndSetToDefaults`),
+      `GetSourceLocation` (with `AddSourceLocationExclude`). M each.
 - [ ] Textures: `GetRotation` + pivot `SetRotation`, `SetTexture` wrap modes,
       `ResetTexCoord`, `SetSpriteSheetCell`, `SetVertexOffset`/`GetVertexOffset`/
       `ClearVertexOffsets`, `GetTextureFilePath`/`FileID`, textures larger than
