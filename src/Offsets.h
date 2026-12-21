@@ -5444,6 +5444,47 @@ enum Offsets {
     OFF_FRAME_LAYOUT_DEPTH = 0x80, // CLayoutFrame::m_layoutDepth (layout +0x60)
     FUN_LAYOUT_RESIZE_PENDING = 0x004898B0,
     VAR_CVAR_NAMEPLATE_ALLOW_OVERLAP = 0x00BD09D8,
+    // The plate's name text (CSimpleFontString at OFF_NAMEPLATE_NAME_TEXT)
+    // takes its colour through CSimpleRegion::SetVertexColor `void
+    // __thiscall(region, const CImVector *)`, ret 4, which returns at once
+    // when the colour is the one it holds. The plate writes white in
+    // Initialize, in OnLoseFocus `void __thiscall(plate)` and when its damage
+    // feedback ends; yellow in OnGainFocus (0x0098E910) while it holds the
+    // mouse focus (CGUnit_C::s_namePlateFocus, VAR_NAMEPLATE_FOCUS, still the
+    // plate while its OnLoseFocus runs); red for 5000 ms in
+    // TriggerDamageFeedback (0x0098E5B0), the time left at
+    // OFF_NAMEPLATE_FEEDBACK_MS. The feedback's end is in OnLayerUpdate: while
+    // the time left was >= 0 it counts down, and on reaching <= 0 the plate
+    // calls FUN_NAMEPLATE_SET_NAME_RGBA `void __thiscall(fontString, float r,
+    // float g, float b, float a)`, ret 0x10, its only caller, with yellow
+    // while the glow shows and white otherwise. Initialize leaves the time
+    // at 0, so the plate's first update writes that colour too.
+    FUN_REGION_SET_VERTEX_COLOR = 0x00487A10,
+    FUN_NAMEPLATE_ON_LOSE_FOCUS = 0x0098E980,
+    FUN_NAMEPLATE_SET_NAME_RGBA = 0x0098E850,
+    VAR_NAMEPLATE_FOCUS = 0x00CA1204,
+    OFF_NAMEPLATE_NAME_TEXT = 0x2D0,
+    OFF_NAMEPLATE_FEEDBACK_MS = 0x2F0,
+    // CGNamePlateFrame::UpdateColorDisplay — `void __thiscall(plate,
+    // CGUnit_C *unit)`, ret 4: colours the health bar by the unit's reaction
+    // to the player (class colour for a hostile player under
+    // ShowClassColorInNameplate). Initialize ends with it, and the engine
+    // calls it again whenever the unit's reaction can change
+    // (CGUnit_C::UpdateUnitNameColor 0x00715530, the plate refresh flag in
+    // NamePlateAddOrUpdate). Its class colours are a CImVector (BGRA) table
+    // indexed by class ID; IDs 0 and 10 hold black.
+    FUN_NAMEPLATE_UPDATE_COLOR_DISPLAY = 0x0098EE30,
+    VAR_NAMEPLATE_CLASS_COLORS = 0x00B2DA20,
+    NAMEPLATE_CLASS_COLOR_COUNT = 12,
+    // Script_UnitIsFriend("player", unit) is the player's
+    // CGUnit_C::IsFriendly `bool __thiscall(unit, CGUnit_C *other)`, ret 4
+    // (reaction to `other` at least friendly), or CGGameUI::IsRaidMemberOrPet
+    // `BOOL __cdecl(const WOWGUID *)` (the player, the player's pet, a party
+    // or raid member or its pet). Script_UnitInParty is CGPartyInfo::IsMember
+    // `BOOL __cdecl(const WOWGUID *)`: the player or a member of the party.
+    FUN_UNIT_IS_FRIENDLY = 0x00514050,
+    FUN_GAMEUI_IS_RAID_MEMBER_OR_PET = 0x00512A30,
+    FUN_PARTY_IS_MEMBER = 0x0052C680,
 
     // ---- Ground spells at the cursor or a unit (src/spell/GroundTarget.cpp) -
     //

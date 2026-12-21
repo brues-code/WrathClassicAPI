@@ -100,6 +100,7 @@ ns.CVarControls = {
 	nameplateShowFriendlyPlayerPets = TOGGLE,
 	nameplateShowFriendlyPlayers = TOGGLE,
 	nameplateShowFriendlyPlayerTotems = TOGGLE,
+	nameplateUseClassColorForFriendlyPlayerUnitNames = TOGGLE,
 
 	SoftTargetInteract = choices.softTarget,
 	SoftTargetEnemy = choices.softTarget,

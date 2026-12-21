@@ -261,6 +261,7 @@ Conventions:
   - [`nameplateN` unit tokens](#nameplaten-unit-tokens)
   - [Nameplate distance (`nameplateMaxDistance`)](#nameplate-distance-nameplatemaxdistance)
   - [Which units have nameplates](#which-units-have-nameplates)
+  - [Class-coloured friendly names (`nameplateUseClassColorForFriendlyPlayerUnitNames`)](#class-coloured-friendly-names-nameplateuseclasscolorforfriendlyplayerunitnames)
   - [Nameplate stacking (`nameplateStackingTypes`)](#nameplate-stacking-nameplatestackingtypes)
   - [`C_NamePlate.SetNamePlateSize(width, height)` / `GetNamePlateSize()`](#c_nameplatesetnameplatesizewidth-height--getnameplatesize)
   - [`C_NamePlateManager.SetNamePlateHitTestInsets(type, left, right, top, bottom)` / `GetNamePlateHitTestInsets(type)`](#c_nameplatemanagersetnameplatehittestinsetstype-left-right-top-bottom--getnameplatehittestinsetstype)
@@ -4639,6 +4640,29 @@ friendly-player kinds.
 ```lua
 SetCVar("nameplateShowFriendlyNpcs", "0")  -- friendly nameplates for players only
 SetCVar("nameplateShowEnemyMinions", "0")  -- no nameplates for enemy pets, guardians and totems
+```
+
+### Class-coloured friendly names (`nameplateUseClassColorForFriendlyPlayerUnitNames`)
+
+When the `nameplateUseClassColorForFriendlyPlayerUnitNames` CVar is `1`,
+the name on a friendly player's nameplate shows in the player's class
+colour in place of white. It is `0` by default, is saved with your
+settings, and takes effect at once on the nameplates that show.
+
+- A friendly player is a player for whom `UnitIsFriend("player", unit)` is
+  true. A member of your party that you can attack, such as in a duel, is
+  not one.
+- When a player stops being friendly, for example at the start of a duel,
+  the name turns white again. It takes the class colour again when the
+  player is friendly again.
+- The yellow name of the nameplate under the mouse and the red flash when
+  the unit takes damage still show. The class colour comes back after
+  them.
+- The class colours are the ones that nameplates use for the health bars
+  of enemy players when class colours for nameplates are on.
+
+```lua
+SetCVar("nameplateUseClassColorForFriendlyPlayerUnitNames", "1")
 ```
 
 ### Nameplate stacking (`nameplateStackingTypes`)

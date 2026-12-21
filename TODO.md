@@ -629,8 +629,9 @@ ClassicAPI cannot port any of these, because 1.12 lacks the system.
 - [ ] `SetPortraitTextureFromCreatureDisplayID` (M), `SetUnitCursorTexture`
       (S–M, builds on soft targeting).
 - [ ] Nameplate look: `nameplateSelectedAlpha`, `nameplateNotSelectedAlpha`,
-      `nameplateUseClassColorForFriendlyPlayerUnitNames`, and the rest of the
-      alpha/scale cvars. S–M.
+      and the rest of the alpha/scale cvars. S–M.
+      `nameplateUseClassColorForFriendlyPlayerUnitNames` is done
+      (`src/nameplate/NameColor.cpp`).
       **Parked**: 5b `nameplateOtherAtBase`, 5c `nameplateShowOffscreen`.
 - [ ] Console: `ConsoleGetAllCommands`, `ConsoleEcho`,
       `ConsolePrintAllMatchingCommands`, `ConsoleGetColorFromType`,
