@@ -5956,4 +5956,53 @@ enum Offsets {
     OFF_UNITTHREAT_GUID = 0x20,
     OFF_UNITTHREAT_STATUS = 0x28,
     OFF_UNITTHREAT_THREAT = 0x2C,
+
+    // ---- Source locations (src/frame/SourceLocation.cpp) ------------------
+    //
+    // The XML frame builder — `CSimpleFrame *__cdecl(XMLNode *, CSimpleFrame
+    // *parent, CStatus *)`: makes the node's frame type and loads the node
+    // (CSimpleFrame::LoadXML, then OnLoad) inside. Script_CreateFrame
+    // (0x0081BB20) builds its request node through it, after every check that
+    // can raise; that call returns to RET_CREATE_FRAME_BUILD. The XML file
+    // loader, the <Frames> child loader and one more call it too.
+    FUN_XML_FRAME_BUILD = 0x00812FA0,
+    RET_CREATE_FRAME_BUILD = 0x0081BDE2,
+    // Frame:CreateFontString([name, layer, inherits]) — `int __cdecl(L)`;
+    // pushes the new region object, as FUN_SCRIPT_CREATE_TEXTURE does.
+    FUN_SCRIPT_CREATE_FONTSTRING = 0x004A2240,
+    // CSimpleRegion::~CSimpleRegion — `__thiscall(region)`: the body the
+    // texture (0x00483010) and font string (0x00485600) destructors end with.
+    FUN_SIMPLEREGION_DESTRUCTOR = 0x004881D0,
+    // CScriptRegion::m_parent: a texture's or font string's frame, at the
+    // same offset as a frame's parent (OFF_FRAME_PARENT); the region
+    // destructor detaches it from there.
+    OFF_REGION_PARENT = 0x94,
+    // CSimpleTexture::LoadXML / CSimpleFontString::LoadXML — `__thiscall(
+    // layout, XMLNode *, CStatus *)`, ret 8, `this` the region's layout
+    // (region + OFF_REGION_LAYOUT). Each loads its `inherits` template first,
+    // through the same virtual, inside its own call.
+    FUN_SIMPLETEXTURE_LOAD_XML = 0x00485F40,
+    FUN_SIMPLEFONTSTRING_LOAD_XML = 0x004873E0,
+
+    // ---- XML node lines (src/xml/NodeLine.cpp) ----------------------------
+    //
+    // FrameXML_ProcessFile — `int __cdecl(const char *filename, const char
+    // *wrapper, MD5_CTX *, CStatus *)`: one file of a TOC (FUN_TOC_EXECUTOR)
+    // or an <Include> (itself); a .lua file runs, an XML file is parsed and
+    // its top-level nodes built inside the call.
+    FUN_FRAMEXML_PROCESS_FILE = 0x00813EE0,
+    // XMLTree_Load — `XMLTree *__cdecl(const char *data, uint32 size)`: the
+    // whole document in one XML_Parse on the shared expat parser.
+    FUN_XMLTREE_LOAD = 0x00814D90,
+    // expat's start handler (begin_element) — `void __cdecl(XMLTree *, const
+    // char *name, const char **atts)`: builds the node and makes it the tree's
+    // current node (XMLTree {m_root, m_current}). Start tags arrive in document
+    // order.
+    FUN_XMLTREE_BEGIN_ELEMENT = 0x00814B50,
+    OFF_XMLTREE_CURRENT = 0x4,
+    // XMLNode::Recycle — `__thiscall(node)`: returns the node, its siblings and
+    // children (through itself) to the free list that begin_element reuses.
+    // XMLNode::~XMLNode — `__thiscall(node)`: the same, freeing them.
+    FUN_XMLNODE_RECYCLE = 0x00814CE0,
+    FUN_XMLNODE_DESTRUCTOR = 0x00814960,
 };

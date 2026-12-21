@@ -344,9 +344,9 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       `tInvertToArray`, `SafeCountTable`; `CreateSecureMixinCopy`; Pools
       `CheckAllowReleaseObject`; `GetSpellInfoFromHyperlink`; Constants
       extras (`MOONKIN_FORM`, `FACTION_LABELS`, the panel and role-icon
-      constants). `Pool_HideAndSetToDefaults` and `AddSourceLocationExclude`
-      moved to the `SetToDefaults` / `GetSourceLocation` item in §5, which
-      they need.
+      constants). `Pool_HideAndSetToDefaults` moved to the `SetToDefaults`
+      item in §5, which it needs; `AddSourceLocationExclude` came with
+      `GetSourceLocation`.
 
 ### 4.2 Lua that waits on small natives (§2.4, §2.5)
 
@@ -389,8 +389,9 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
 - [ ] `SetIgnoreParentAlpha` (+ XML), per-region `SetScale`/`GetEffectiveScale`
       on textures and font strings (+ `SetIgnoreParentScale`), frame
       `SetAlphaGradient`/`ClearAlphaGradient`/`HasAlphaGradient`,
-      `SetToDefaults` (with Pools' `Pool_HideAndSetToDefaults`),
-      `GetSourceLocation` (with `AddSourceLocationExclude`). M each.
+      `SetToDefaults` (with Pools' `Pool_HideAndSetToDefaults`). M each.
+      `GetSourceLocation` with `AddSourceLocationExclude` is done
+      (`src/frame/SourceLocation.cpp`, `src/xml/NodeLine.cpp`).
 - [ ] Textures: `GetRotation` + pivot `SetRotation`, `SetTexture` wrap modes,
       `ResetTexCoord`, `SetSpriteSheetCell`, `SetVertexOffset`/`GetVertexOffset`/
       `ClearVertexOffsets`, `GetTextureFilePath`/`FileID`, textures larger than

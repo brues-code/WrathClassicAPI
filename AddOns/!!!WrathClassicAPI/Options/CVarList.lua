@@ -52,7 +52,7 @@ local SECTIONS = {
 	{ name = L.SPELLS, prefixes = { "spell" } },
 	{ name = L.TEXT_TO_SPEECH, prefixes = { "TTS" } },
 	{ name = L.CHARACTER_SELECT, prefixes = { "lastCharacter" } },
-	{ name = L.SYSTEM, prefixes = { "EnableBlinkApplicationIcon" } },
+	{ name = L.SYSTEM, prefixes = { "EnableBlinkApplicationIcon", "enableSourceLocationLookup" } },
 	{ name = L.OTHER, prefixes = {} },
 };
 

@@ -298,6 +298,9 @@ Conventions:
   - [`C_QuestLog.GetAllCompletedQuestIDs()`](#c_questloggetallcompletedquestids)
 - [Regions](#regions)
   - [`Region:SetShown([shown])`](#regionsetshownshown)
+  - [`Region:GetSourceLocation()`](#regiongetsourcelocation)
+  - [`GetSourceLocation()`](#getsourcelocation)
+  - [`AddSourceLocationExclude(fileName)`](#addsourcelocationexcludefilename)
 - [Reputation](#reputation)
   - [`GetFactionIDByIndex(factionIndex)`](#getfactionidbyindexfactionindex)
   - [`C_Reputation.GetFactionDataByIndex(factionSortIndex)`](#c_reputationgetfactiondatabyindexfactionsortindex)
@@ -5372,6 +5375,71 @@ label:SetShown(not compact)
 A protected frame obeys the same rules as `Show` and `Hide`: during combat,
 addon code cannot show or hide it, and the attempt raises
 `ADDON_ACTION_BLOCKED`.
+
+### `Region:GetSourceLocation()`
+
+Returns where a frame, texture or font string was made, as `"file:line"`:
+
+- made by a script (`CreateFrame`, `CreateTexture`, `CreateFontString`): the
+  script file and the line of the call;
+- defined in XML: the XML file and the line of the element's opening tag.
+
+```lua
+local f = CreateFrame("Frame")   -- line 12 of Interface\AddOns\MyAddon\Core.lua
+f:GetSourceLocation()             -- "Interface\AddOns\MyAddon\Core.lua:12"
+UIParent:GetSourceLocation()      -- "Interface\FrameXML\UIParent.xml:" and a line
+```
+
+The file is the nearest one in the call stack. A call from a `/run` line or
+other string code counts as the file that ran it, and a file named with
+[`AddSourceLocationExclude`](#addsourcelocationexcludefilename) counts as the
+file that called into it.
+
+- `CreateFrame` with a template: the frame, and the frames its template makes,
+  take the line of the call. The template's textures and font strings keep
+  their XML elements. `OnLoad` can already ask.
+- `CreateTexture` or `CreateFontString` with a template: the template's
+  element.
+- An XML object that inherits templates: its own element.
+- A texture or font string with no location of its own (one the game makes)
+  answers with its frame's. Anything else with no location returns
+  `"UnknownFile:0"`.
+
+The `enableSourceLocationLookup` cvar (default `1`) turns file names on. At
+`0` the file reads `UnknownFile` and the line stays, and an object made while
+it is `0` keeps `UnknownFile` after it is set back to `1`.
+
+### `GetSourceLocation()`
+
+Returns `"@file:line"` for the code that called the function that calls
+`GetSourceLocation()`: two calls up. The file keeps its leading `@`.
+
+```lua
+local function Where()
+    local location = GetSourceLocation()
+    return location
+end
+Where()   -- "@Interface\AddOns\MyAddon\Core.lua:" and the line of this call
+```
+
+A C function two calls up gives `"=[C]:-1"`. Past the top of the call stack
+it returns nothing.
+
+### `AddSourceLocationExclude(fileName)`
+
+Makes `Region:GetSourceLocation` skip every file whose path ends with
+`fileName`, case and all, so the objects a helper file makes report the code
+that called the helper.
+
+```lua
+-- In Interface\AddOns\MyAddon\Factory.lua:
+AddSourceLocationExclude("Factory.lua")
+```
+
+It raises the usage error for a `fileName` that isn't a string, and an empty
+one does nothing. The names last until the interface reloads. The library's
+`Pools.lua` excludes itself, so a frame from `CreateFramePool` reports the
+line that acquired it.
 
 ---
 

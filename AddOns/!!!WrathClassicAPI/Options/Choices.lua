@@ -92,6 +92,7 @@ ns.CVarControls = {
 	cameraIndirectVisibility = TOGGLE,
 	countdownForCooldowns = TOGGLE,
 	EnableBlinkApplicationIcon = TOGGLE,
+	enableSourceLocationLookup = TOGGLE,
 
 	nameplateShowEnemyMinions = TOGGLE,
 	nameplateShowFriendlyNpcs = TOGGLE,
