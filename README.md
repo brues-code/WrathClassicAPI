@@ -61,6 +61,7 @@ Per-function reference with shape, semantics, and edge cases is in
 | Mixins    | `Mixin`, `CreateFromMixins`, `CreateAndInitFromMixin` |
 | Model Scene | `ModelScene` frame type (actors, camera, light, fog), `ModelSceneActor` (spell visual kits; units, `TryOn`, `Undress` and sheathing; riders on mounts), `Enum.ItemTryOnReason`, the scene templates with the orbit camera, `C_ModelInfo`, `Vector2D`, `Vector3D`, `Rectangle`, Catmull-Rom splines, `GetCursorDelta`, `GetScaledCursorDelta`, `Enum.ModelBlendOperation`, `Enum.ModelLightType`, `Enum.ModelSceneType`, `Enum.UIModelSceneFlags` |
 | Nameplates | `C_NamePlate.GetNamePlates`, `C_NamePlate.GetNamePlateForUnit`, `C_NamePlate.GetNamePlateSize`, `C_NamePlate.SetNamePlateSize`, `C_NamePlateManager.GetNamePlateHitTestInsets`, `C_NamePlateManager.SetNamePlateHitTestInsets`, the `nameplateN` unit tokens (with unit events), the `nameplateMaxDistance` cvar, the per-kind `nameplateShowFriendly*` / `nameplateShowEnemy*` cvars, nameplate stacking (`nameplateStackingTypes`, `nameplateOverlapH`, `nameplateOverlapV`, `Enum.NamePlateStackType`) |
+| New Items | `C_NewItems.IsNewItem`, `C_NewItems.RemoveNewItem`, `C_NewItems.ClearAll` |
 | Numbers   | `BreakUpLargeNumbers` (with the `breakUpLargeNumbers` cvar), `AbbreviateNumbers`, `AbbreviateLargeNumbers`, `C_StringUtil.GetDefaultAbbreviationBreakpoints` |
 | Player Info | `C_PlayerInfo.CanUseItem`, `C_PlayerInfo.GetAlternateFormInfo`, `C_Glue.IsOnGlueScreen`, `GetSheathState`, `GetShapeshiftFormID`, `GetAverageItemLevel` |
 | Quest Log | `C_QuestLog.GetQuestIDForLogIndex`, `C_QuestLog.ReadyForTurnIn`, `C_QuestLog.GetTitleForQuestID`, `C_QuestLog.RequestLoadQuestByID`, `C_QuestLog.IsQuestFlaggedCompleted`, `C_QuestLog.GetAllCompletedQuestIDs` |
@@ -94,6 +95,7 @@ Per-function reference with shape, semantics, and edge cases is in
 | `QUEST_DATA_LOAD_RESULT` | `questID, success` | The engine has just filled the quest static-info cache for an **explicit** `C_QuestLog.RequestLoadQuestByID` call |
 | `BAG_UPDATE_DELAYED` | *(none)* | Once at the end of a frame in which one or more `BAG_UPDATE` events fired. Register for this event instead of `BAG_UPDATE` and rescan bags once per frame. During a loading screen, the event holds; the first in-world frame fires it once for the settled inventory |
 | `INVENTORY_SEARCH_UPDATE` | *(none)* | When `C_Container.SetItemSearch` changes the bag search |
+| `BAG_NEW_ITEMS_UPDATED` | *(none)* | Each time a bag item gets the new flag that `C_NewItems.IsNewItem` reads, also when it has the flag already |
 | `FACTION_STANDING_CHANGED` | `factionID, newStanding, repGained` | Once per reputation change, after the "+N reputation" message. `repGained` is the signed delta. Does not fire for the initial faction sync at login |
 | `QUEST_TURNED_IN` | `questID, xpReward, moneyReward` | When the server confirms a quest turn-in. `xpReward` / `moneyReward` are the amounts actually granted, with the server's XP/money rates applied (copper for money; `xpReward` is 0 at max level) |
 | `QUEST_REMOVED` | `questID` | When a quest leaves the quest log for any reason — turned in, abandoned, or auto-failed |

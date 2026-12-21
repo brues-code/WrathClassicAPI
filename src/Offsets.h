@@ -3517,11 +3517,22 @@ enum Offsets {
 
     // Packet_Group_9 — the player's shared packet handler, `int __cdecl(void
     // *param, uint32 msgId, uint32 time, CDataStore *msg)`, a switch on
-    // msgId; registered for SMSG_BINDPOINTUPDATE (0x155), 0x157 and
-    // SMSG_PLAYERBOUND (0x158) among others (registrations at 0x006E883D..).
+    // msgId; registered for SMSG_BINDPOINTUPDATE (0x155), 0x157,
+    // SMSG_PLAYERBOUND (0x158) and SMSG_ITEM_PUSH_RESULT (0x166) among others
+    // (registrations at 0x006E883D..). net/PlayerPacket.cpp owns its hook.
     // Its SMSG_PLAYERBOUND case plays the bind sound and prints "<area> is
     // now your home." The server sends that packet only from the bind spell
     // effect, right after the SMSG_BINDPOINTUPDATE carrying the new bind.
+    // Its SMSG_ITEM_PUSH_RESULT case reads: the player GUID (u64), received,
+    // created and show-in-chat (u32 each), the bag (u8), the slot, the item
+    // ID, its suffix factor, its random property, the count and the count
+    // carried (u32 each), then calls OnItemPushResult (0x00523900): ITEM_PUSH
+    // and the loot chat line. The bag is 0xFF for the player's own slots (the
+    // slot is then a player inventory slot), else the player inventory slot
+    // holding the bag (the slot is then 0-based in the bag). The slot is
+    // 0xFFFFFFFF when the items went onto existing stacks (AzerothCore
+    // Player::SendNewItem). The server sends it before the update that puts
+    // the item in place.
     FUN_PACKET_PLAYER_GROUP_9 = 0x006E2E90,
 
     // CGUnit_C::m_sheatheState — the drawn weapon, 0-based (0 sheathed, 1
@@ -3615,6 +3626,7 @@ enum Offsets {
     // data reads it in-game). A main-thread TLS slot, read from Lua code.
     FUN_GLUEMGR_GET_ACTIVE_CHARACTER = 0x004D80A0,
     OPCODE_SMSG_PLAYERBOUND = 0x158,
+    OPCODE_SMSG_ITEM_PUSH_RESULT = 0x166,
 
     // AreaTable.dbc client store — same shape. Verified in Script_GetFriendInfo:
     // `areaID in [DAT_00ad3144, DAT_00ad3140]`, record = `*(DAT_00ad3154 +

@@ -21,13 +21,11 @@
 // but sends SMSG_PLAYERBOUND only from the bind spell effect, right after
 // the bind-point update that carries the new location. So nothing needs
 // filtering, and GetBindLocation() already answers with the new inn when
-// the event fires.
+// the event fires. net/PlayerPacket.cpp owns the hook on its handler.
 
-#include "Game.h"
-#include "Offsets.h"
+#include "player/HearthstoneBound.h"
+
 #include "event/Custom.h"
-
-#include <cstdint>
 
 namespace Player::HearthstoneBound {
 
@@ -36,21 +34,8 @@ namespace {
 const char *const kHearthstoneBound = "HEARTHSTONE_BOUND";
 const Event::Custom::AutoReserve _reserveHearthstoneBound{kHearthstoneBound};
 
-using PacketHandler_t = int(__cdecl *)(void *param, uint32_t msgId, uint32_t time, void *msg);
-PacketHandler_t g_packetHandlerOriginal = nullptr;
-
-int __cdecl PacketHandler_h(void *param, uint32_t msgId, uint32_t time, void *msg) {
-    const int result = g_packetHandlerOriginal(param, msgId, time, msg);
-    if (msgId == Offsets::OPCODE_SMSG_PLAYERBOUND)
-        Event::Custom::Fire(Event::Custom::Lookup(kHearthstoneBound), "");
-    return result;
-}
-
-const Game::HookAutoRegister _hookreg{
-    Offsets::FUN_PACKET_PLAYER_GROUP_9,
-    reinterpret_cast<void *>(&PacketHandler_h),
-    reinterpret_cast<void **>(&g_packetHandlerOriginal)};
-
 } // namespace
+
+void OnPlayerBoundPacket() { Event::Custom::Fire(Event::Custom::Lookup(kHearthstoneBound), ""); }
 
 } // namespace Player::HearthstoneBound

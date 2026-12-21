@@ -26,7 +26,8 @@
 //   2. `FUN_BAG_SLOT_DIFF` — bag-slot diff loop (bag equip/unequip and
 //      the world-enter bag registration). Post-hook sets `g_pending`.
 //   3. `Tick::FrameTick::AutoSubscribe` — shared per-frame subscription.
-//      The callback drains `g_pending` and fires DELAYED if set.
+//      The callback drains `g_pending`, runs the C++ subscribers
+//      (bag/UpdateDelayed.h) and fires DELAYED if set.
 //
 // Both hook targets are quiet (4 and 2 callers, in the 0x005Dxxxx
 // item/container region no popular DLL touches). Coverage verified by
@@ -35,6 +36,8 @@
 // functions. The diff loop calls into the resolver's caller path on
 // some transitions; double-set is moot: `g_pending` is an idempotent
 // bool until the per-frame drain clears it.
+
+#include "bag/UpdateDelayed.h"
 
 #include "Game.h"
 #include "Offsets.h"
@@ -46,6 +49,8 @@
 namespace Bag::UpdateDelayed {
 
 namespace {
+
+AutoSubscribe *g_subs = nullptr;
 
 constexpr const char *kEventName = "BAG_UPDATE_DELAYED";
 
@@ -89,6 +94,8 @@ void OnFrame() {
             static_cast<uintptr_t>(Offsets::VAR_IN_WORLD)) == 0)
         return;
     g_pending = false;
+    for (AutoSubscribe *sub = g_subs; sub != nullptr; sub = sub->next)
+        sub->cb();
     Event::Custom::Fire(Event::Custom::Lookup(kEventName), "");
 }
 
@@ -105,5 +112,7 @@ const Game::HookAutoRegister _hookSlotDiff{
 const Tick::FrameTick::AutoSubscribe _tickSub{&OnFrame};
 
 } // namespace
+
+AutoSubscribe::AutoSubscribe(Callback cb) : cb(cb), next(g_subs) { g_subs = this; }
 
 } // namespace Bag::UpdateDelayed
