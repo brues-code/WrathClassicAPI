@@ -8,7 +8,7 @@
 --     the client's tooltip ran when it loaded.
 --   - The tooltip does not take keyboard input. Its key commands read the keys
 --     every update, as retail's do.
---   - Shift (texture information), Ctrl (inspect) and Ctrl-C are left out.
+--   - Ctrl (inspect) is left out.
 --   - FrameStack_SetCVarEnabled passes "1" or "0": this client's SetCVar sets
 --     "0" for a boolean.
 
@@ -59,6 +59,7 @@ end
 
 function FrameStackTooltip_OnLoad(self)
 	Mixin(self, CallbackRegistryMixin);
+	Mixin(self, TextureInfoGeneratorMixin);
 	CallbackRegistryMixin.OnLoad(self);
 	self:GenerateCallbackEvents({ "FrameStackOnHighlightFrameChanged", "FrameStackOnShow", "FrameStackOnHide", "FrameStackOnTooltipCleared" });
 
@@ -72,12 +73,22 @@ function FrameStackTooltip_OnLoad(self)
 	{
 		KeyCommand_Create(function() FrameStackTooltip_ChangeHighlight(self, 1); end, KeyCommand.RUN_ON_DOWN, KeyCommand_CreateKey("LALT")),
 		KeyCommand_Create(function() FrameStackTooltip_ChangeHighlight(self, -1); end, KeyCommand.RUN_ON_DOWN, KeyCommand_CreateKey("RALT")),
+		KeyCommand_Create(function() FrameStackTooltip_ToggleTextureInformation(self); end, KeyCommand.RUN_ON_DOWN, KeyCommand_CreateKey("SHIFT")),
+		KeyCommand_Create(function() FrameStackTooltip_HandleFrameCommand(self); end, KeyCommand.RUN_ON_DOWN, KeyCommand_CreateKey("CTRL", "C")),
 	};
 end
 
 function FrameStackTooltip_ChangeHighlight(self, direction)
 	self.highlightIndexChanged = direction;
 	self.shouldSetFSObj = true;
+end
+
+function FrameStackTooltip_ToggleTextureInformation(self)
+	self.showTextureInfo = not self.showTextureInfo;
+end
+
+function FrameStackTooltip_HandleFrameCommand(self)
+	self:HandleTextureCommand(self.currentAssets);
 end
 
 function FrameStackTooltip_OnEvent(self, event, ...)
@@ -90,6 +101,14 @@ end
 
 function FrameStackTooltip_OnTooltipSetFrameStack(self, highlightFrame)
 	self.highlightFrame = highlightFrame;
+
+	if self.highlightFrame and self.showTextureInfo then
+		local textureInfo, assets = self:CheckFormatTextureInfo(self.highlightFrame);
+		if textureInfo then
+			self:AddLine(textureInfo);
+			self.currentAssets = assets;
+		end
+	end
 
 	if self.shouldSetFSObj then
 		fsobj = self.highlightFrame; -- luacheck: ignore 111 (setting non-standard global variable)

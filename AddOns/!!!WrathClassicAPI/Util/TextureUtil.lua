@@ -1,3 +1,20 @@
+-- Retail's GetTextureInfo, without its atlas and file ID lookups: this client's
+-- textures have neither.
+function GetTextureInfo(obj)
+	if obj:GetObjectType() == "Texture" then
+		local assetName = obj:GetTextureFilePath();
+		local assetType = "File";
+
+		if not assetName then
+			assetName = "UnknownAsset";
+			assetType = "Unknown";
+		end
+
+		local ulX, ulY, blX, blY, urX, urY, brX, brY = obj:GetTexCoord();
+		return assetName, assetType, ulX, ulY, blX, blY, urX, urY, brX, brY;
+	end
+end
+
 function CreateTextureMarkup(file, fileWidth, fileHeight, width, height, left, right, top, bottom, xOffset, yOffset)
 	return ("|T%s:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d|t"):format(
 		  file

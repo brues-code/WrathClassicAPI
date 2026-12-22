@@ -34,7 +34,7 @@ in the embedded addon. `[N]` means native code. ★ marks high value. Sizes:
 
 ## 0. Fix first (found during the survey)
 
-- [ ] `SOUNDKIT` is never defined, so `AddOns/!!!WrathClassicAPI/Util/LinkUtil.lua:164`
+- [x] `SOUNDKIT` is never defined, so `AddOns/!!!WrathClassicAPI/Util/LinkUtil.lua:164`
       raises an error (only `GetURLIndexAndLoadURLWithSound` reaches it). This is
       fixed by the `SOUNDKIT` item in §4.1.
 - [ ] The README says the embedded addon has `ItemUtil`, but `Util/ItemUtil.lua`
@@ -265,9 +265,10 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       `SetAttributeNoHandler`/`ClearAttribute(s)`/`ExecuteAttribute`,
       `SetHighlightLocked`/`IsHighlightLocked` on every frame,
       `GetWidth/GetHeight/GetSize(ignoreRect)`. `[C]` `frame/*`. S each.
-- [ ] ★ `IsForbidden`/`SetForbidden` on every object (modern code checks
-      `IsForbidden` on tooltips and frames before it touches them; 3.3.5 has
-      neither). `SimpleHTML:GetContentHeight`, `GameTooltip:GetLeftLine`/
+- [x] `IsForbidden` on frames, textures and font strings (always `false`),
+      `CanAccessObject`. `frame/Forbidden.cpp`, `DebugTools/DebugObjectUtil.lua`.
+- [ ] `IsForbidden` on animations, animation groups and Font objects;
+      `SetForbidden`. `SimpleHTML:GetContentHeight`, `GameTooltip:GetLeftLine`/
       `GetRightLine`, `GameTooltip:SetSpellBookItem` (3.80's name for
       `SetSpell`), `Model:SetTransform`/`ClearTransform`. S each.
 - [ ] EditBox: `ClearHighlightText`, `HasText`, `Set/GetHighlightColor`,
@@ -309,7 +310,7 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
 
 ### 4.1 Pure Lua, no native work
 
-- [ ] ★ `SOUNDKIT` (use 3.80's `Blizzard_SharedXML/Wrath/SoundKitConstants.lua`).
+- [x] `SOUNDKIT` (3.80's `Blizzard_SharedXML/Wrath/SoundKitConstants.lua`). `Util/SoundKitConstants.lua`.
 - [ ] ★ `BackdropTemplate`, `BackdropTemplateMixin`, `BACKDROP_*`. ClassicAPI's
       approach transfers (mixin state, the engine draws).
 - [ ] ★ `GameTooltip_*` helpers: `SetTitle`, `AddNormalLine`, `AddColoredLine`,
@@ -399,8 +400,10 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       (`src/frame/SourceLocation.cpp`, `src/xml/NodeLine.cpp`).
 - [ ] Textures: `GetRotation` + pivot `SetRotation`, `SetTexture` wrap modes,
       `ResetTexCoord`, `SetSpriteSheetCell`, `SetVertexOffset`/`GetVertexOffset`/
-      `ClearVertexOffsets`, `GetTextureFilePath`/`FileID`, textures larger than
-      1024. S–M.
+      `ClearVertexOffsets`, textures larger than 1024. S–M.
+- [x] `Texture:GetTextureFilePath`, `GetTextureInfo`, `TextureInfoGeneratorMixin`.
+      `texture/FilePath.cpp`, `Util/TextureUtil.lua`,
+      `DebugTools/TextureInfoGenerator.lua`.
 - [ ] Font string `SetRotation`/`GetRotation` (+ XML), `ClearText`,
       `GetUnboundedStringWidthForText`, `SetTextScale`. M.
 - [ ] Lines: `CreateLine`, start and end points, thickness, XML `<Line>`. L.
@@ -432,6 +435,7 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       table + about 60 shipped textures, `Util/AtlasInfo.lua`). That covers
       Lua calls, but not XML `atlas=` or the button setters inside templates,
       so do it natively. Tsoukie's atlas table is a useful data source.
+      `GetTextureInfo` (`Util/TextureUtil.lua`) then gets back its atlas lookup.
 - [ ] Nine-slice: `Set/GetTextureSliceMargins`, `Set/GetTextureSliceMode`,
       `ClearTextureSlice`, `Enum.UITextureSliceMode`; then `NineSliceUtil` +
       layouts `[L]`. `[C]` `texture/Slice.cpp`. M–L.
@@ -473,8 +477,7 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       `fsobj`, its arguments, the `fstack_*` cvars and
       `FRAMESTACK_VISIBILITY_UPDATED`, `KeyCommand`, `StringToBoolean`.
       `DebugTools/FrameStack.lua`, `tooltip/FrameStackSettings.cpp`.
-- [ ] `/fstack` Shift (texture information) and Ctrl-C (copy the texture path);
-      needs `IsForbidden`, `GetTextureFilePath`/`FileID`. S–M.
+- [x] `/fstack` Shift (texture information) and Ctrl-C (copy the texture path).
 - [ ] Modern `/etrace` (`Blizzard_EventTrace`), the retail TableInspector (and
       `/fstack`'s Ctrl to inspect), in-game AddonList (needs full `C_AddOns`).
       M each, once ScrollBox exists.
@@ -702,6 +705,8 @@ ClassicAPI cannot port any of these, because 1.12 lacks the system.
   titles, mirror timers, duel events, arena teams, `|T` markup, `/dump`,
   `/etrace`, `/framestack`. 3.3.5 creates tooltip lines on demand, so it has no
   tooltip line cap.
+- **No file IDs on this client**: `Texture:GetTextureFileID`, `SetTexture` with a
+  file ID; `GetTextureInfo` has no `"FileID"` type.
 - **1.12-only (N/A)**: Lua 5.0→5.1 compatibility, Turtle WoW features, 1.12
   engine bug fixes, `CastSpellNoToggle`, the Craft frame.
 - **Names no Blizzard client has** (user decision 2026-12-06).

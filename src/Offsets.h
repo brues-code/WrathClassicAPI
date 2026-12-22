@@ -4713,6 +4713,12 @@ enum Offsets {
     FUN_SIMPLETEXTURE_CONSTRUCTOR = 0x00484470,
     FUN_SIMPLETEXTURE_SET_COLOR = 0x00481590,  // SetTexture(const CImVector &) — __thiscall, ret 4: a solid fill
     FUN_SIMPLETEXTURE_SET_SHADER = 0x00481700, // __thiscall(texture, CGxShader *), ret 4
+    // CSimpleTexture::GetTexture — `int __thiscall(texture, char *buffer, uint32
+    // size)`, ret 8: copies the texture's file name (Script GetTexture
+    // 0x0048C670 passes 260) and returns 1, or 0 with no texture or an empty
+    // name. A solid fill's name is "SolidTexture" (FillInSolidTexture
+    // 0x004B6920), which a texture whose file did not decode gets too.
+    FUN_SIMPLETEXTURE_GET_TEXTURE = 0x004815E0,
     OFF_SIMPLETEXTURE_SHADER = 0xDC,
     IMAGE_MODE_DESATURATE = 1,
 

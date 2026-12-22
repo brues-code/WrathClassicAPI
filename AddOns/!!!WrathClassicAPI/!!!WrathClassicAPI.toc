@@ -18,6 +18,7 @@ Util\CvarUtil.lua
 Util\Color.lua
 Util\ColorUtil.lua
 Util\Constants.lua
+Util\SoundKitConstants.lua
 Util\ItemLocation.lua
 Util\EventUtil.lua
 Util\ItemUtil.lua
@@ -54,6 +55,8 @@ FrameXML\Deprecated_ActionBar.lua
 FrameXML\Deprecated_Item.lua
 FrameXML\ContainerFrame.lua
 FrameXML\ActionButtonUseKeyDown.lua
+DebugTools\DebugObjectUtil.lua
+DebugTools\TextureInfoGenerator.lua
 DebugTools\FrameStack.lua
 DebugTools\FrameStack.xml
 Options\Choices.lua

@@ -305,6 +305,7 @@ Conventions:
   - [`GetSourceLocation()`](#getsourcelocation)
   - [`AddSourceLocationExclude(fileName)`](#addsourcelocationexcludefilename)
   - [`Region:GetDebugName([preferParentKey])`](#regiongetdebugnamepreferparentkey)
+  - [`Region:IsForbidden()` / `CanAccessObject(object)`](#regionisforbidden--canaccessobjectobject)
 - [Reputation](#reputation)
   - [`GetFactionIDByIndex(factionIndex)`](#getfactionidbyindexfactionindex)
   - [`C_Reputation.GetFactionDataByIndex(factionSortIndex)`](#c_reputationgetfactiondatabyindexfactionsortindex)
@@ -332,6 +333,7 @@ Conventions:
   - [`PLAYER_SOFT_TARGET_INTERACTION` event](#player_soft_target_interaction-event)
 - [Sound](#sound)
   - [`PlaySound(soundKitID [, channel, forceNoDuplicates, runFinishCallback])`](#playsoundsoundkitid-channel-forcenoduplicates-runfinishcallback)
+  - [`SOUNDKIT`](#soundkit)
   - [`C_Sound.PlaySound(soundKitID [, channel, forceNoDuplicates, runFinishCallback])`](#c_soundplaysoundsoundkitid-channel-forcenoduplicates-runfinishcallback)
   - [`C_Sound.PlaySoundWithOptions(params)`](#c_soundplaysoundwithoptionsparams)
   - [`C_Sound.IsPlaying(soundHandle)`](#c_soundisplayingsoundhandle)
@@ -392,6 +394,9 @@ Conventions:
   - [`Texture:SetMask(file)`](#texturesetmaskfile)
   - [`Texture:SetDesaturation(amount)` / `Texture:GetDesaturation()`](#texturesetdesaturationamount--texturegetdesaturation)
   - [`Texture:SetColorTexture(colorR, colorG, colorB [, a])`](#texturesetcolortexturecolorr-colorg-colorb--a)
+  - [`Texture:GetTextureFilePath()`](#texturegettexturefilepath)
+  - [`GetTextureInfo(texture)`](#gettextureinfotexture)
+  - [`TextureInfoGeneratorMixin`](#textureinfogeneratormixin)
 - [Time](#time)
   - [`GetServerTime()`](#getservertime)
   - [`GetTickTime()`](#getticktime)
@@ -5555,6 +5560,17 @@ f.Child:GetDebugName(true)      -- "UIParent, MyFrame.Child"
 In the last call, `MyFrame` also takes the parent form: `UIParent` holds it
 under no key, so it reads `"UIParent, MyFrame"`.
 
+### `Region:IsForbidden()` / `CanAccessObject(object)`
+
+`IsForbidden` returns whether insecure code is kept from using the frame,
+texture or font string. No object is forbidden, so it returns `false`.
+`CanAccessObject(object)` returns whether the calling code may use the
+object: `issecure() or not object:IsForbidden()`.
+
+```lua
+if CanAccessObject(frame) then frame:Show() end
+```
+
 ---
 
 ## Reputation
@@ -6308,6 +6324,18 @@ It returns nothing when the sound can't start:
 | `channel` | Which volume slider applies: `"SFX"` (the default), `"Music"`, `"Ambience"` or `"Master"` (the master volume only). `"Dialog"` and any other value play as `"SFX"`. |
 | `forceNoDuplicates` | Pass `true` to not start the sound while it is already playing. Without it, a second copy plays over the first. |
 | `runFinishCallback` | Pass `true` to get [`SOUNDKIT_FINISHED`](#soundkit_finished-event) when this sound ends. |
+
+### `SOUNDKIT`
+
+A table of the modern client's sound kit names and their SoundKitIDs.
+`SOUNDKIT_ALLOW_DUPLICATES` is `false`.
+
+```lua
+PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+```
+
+Some ids name sounds that do not exist here. `PlaySound` returns nothing for
+them.
 
 ### `C_Sound.PlaySound(soundKitID [, channel, forceNoDuplicates, runFinishCallback])`
 
@@ -7486,6 +7514,54 @@ Each colour value can be a number or a string that holds a number. `a` must
 be a number. Any other value raises
 `Usage: self:SetColorTexture(color [, a])`.
 
+### `Texture:GetTextureFilePath()`
+
+Returns the path of the file the texture shows, the same path `GetTexture`
+returns. Returns `nil` when the texture shows no file: it was never set, or
+it is filled with a colour.
+
+```lua
+icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
+icon:GetTextureFilePath()   -- "Interface\\Icons\\INV_Misc_QuestionMark"
+bg:SetColorTexture(0, 0, 0)
+bg:GetTextureFilePath()     -- nil
+```
+
+### `GetTextureInfo(texture)`
+
+Returns `assetName, assetType` and the eight texture coordinates that
+`GetTexCoord` returns. `assetName` is the texture's file path and
+`assetType` is `"File"`. For a texture with no file they are
+`"UnknownAsset"` and `"Unknown"`. Returns nothing for an object that is not
+a texture.
+
+```lua
+local name, kind, ulX, ulY = GetTextureInfo(icon)   -- path, "File", 0, 0
+```
+
+### `TextureInfoGeneratorMixin`
+
+Makes the texture lines of the [frame stack](#fstack-showhidden-showregions-showanchors).
+`FrameStackTooltip` has this mixin.
+
+- `generator:CheckFormatTextureInfo(object)` returns `text, assets` for the
+  textures under the cursor: a frame's textures, or the texture itself.
+  `text` has one line per texture, `"<debug name> : File: <path>"`, followed
+  by the texture coordinates when they are not the whole image. `assets`
+  holds `{ assetName, assetType }` for each line. It returns nothing when no
+  texture is under the cursor.
+- `generator:HandleTextureCommand(assets)` copies each file path in `assets`
+  to the clipboard in turn, so the last one stays there.
+- `generator:SetCheckIsMouseOverRegion(false)` makes `CheckFormatTextureInfo`
+  include textures that are not under the cursor.
+
+```lua
+local generator = CreateFromMixins(TextureInfoGeneratorMixin)
+generator:SetCheckIsMouseOverRegion(false)
+local text, assets = generator:CheckFormatTextureInfo(PlayerFrame)
+generator:HandleTextureCommand(assets)
+```
+
 ---
 
 ## Time
@@ -7949,6 +8025,13 @@ cursor.
 - Left Alt moves the highlight one entry down the list, Right Alt one entry
   up. The new highlight goes into the global `fsobj`, and the tooltip ends
   with a `fsobj = <debug name>` line.
+- Shift turns the texture lines on and off. They come after the list: each
+  texture of the highlighted object that is under the cursor, with its file
+  path (`UnknownAsset` for a colour fill) and its texture coordinates when
+  they are not the whole image. See
+  [`TextureInfoGeneratorMixin`](#textureinfogeneratormixin).
+- Ctrl-C copies the file path from the texture lines to the clipboard. With
+  several textures, the last one is copied.
 
 Each argument is read with
 [`StringToBoolean`](#stringtobooleantext--default--valuetobooleanvalue--unused-default):
