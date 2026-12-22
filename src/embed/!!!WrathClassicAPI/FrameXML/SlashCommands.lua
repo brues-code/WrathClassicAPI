@@ -3,7 +3,8 @@
 -- commands there, so they go into ChatFrame.lua's secure-command table and
 -- work from macros in combat; /tm and /randompet are ordinary ones. The
 -- command names are the SLASH_* strings in Locales. /fstack takes 3.80's
--- arguments, from its Classic SlashCommandsOverrides.lua.
+-- arguments, from its Classic SlashCommandsOverrides.lua. /tinspect leaves out
+-- 3.80's kiosk, beta and dangerous-scripts checks: this client has none.
 
 local _, ns = ...;
 
@@ -75,4 +76,26 @@ SlashCmdList["FRAMESTACK"] = function(msg)
 	local showAnchors = StringToBoolean(showAnchorsArg or "", true);
 
 	FrameStackTooltip_Toggle(showHidden, showRegions, showAnchors);
+end
+
+SlashCmdList["TABLEINSPECT"] = function(msg)
+	forceinsecure();
+	UIParentLoadAddOn("Blizzard_DebugTools");
+
+	local focusedTable = nil;
+	if msg ~= "" and msg ~= " " then
+		local focusedFunction = loadstring(("return %s"):format(msg));
+		focusedTable = focusedFunction and focusedFunction();
+	end
+
+	if focusedTable and type(focusedTable) == "table" then
+		DisplayTableInspectorWindow(focusedTable);
+	else
+		local highlightFrame = FrameStackTooltip:SetFrameStack();
+		if highlightFrame then
+			DisplayTableInspectorWindow(highlightFrame);
+		else
+			DisplayTableInspectorWindow(UIParent);
+		end
+	end
 end

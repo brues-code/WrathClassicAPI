@@ -45,6 +45,9 @@ void *ResolveSelf(void *L, int typeId);
 // null. Raises nothing: the caller reports its own usage error.
 void *Resolve(void *L, int idx, int typeId);
 
+// Whether the script object `object` is of `typeId` (its IsA virtual).
+bool IsA(void *object, int typeId);
+
 // The script type id a class's type variable (e.g. VAR_SIMPLEFRAME_OBJECT_TYPE)
 // holds, assigned from VAR_SCRIPTOBJECT_TYPE_COUNTER on first use as the
 // engine's own script methods do.

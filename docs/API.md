@@ -306,6 +306,7 @@ Conventions:
   - [`AddSourceLocationExclude(fileName)`](#addsourcelocationexcludefilename)
   - [`Region:GetDebugName([preferParentKey])`](#regiongetdebugnamepreferparentkey)
   - [`Region:IsForbidden()` / `CanAccessObject(object)`](#regionisforbidden--canaccessobjectobject)
+  - [`C_Widget.IsWidget(value)` / `IsFrameWidget(value)` / `IsRenderableWidget(value)`](#c_widgetiswidgetvalue--isframewidgetvalue--isrenderablewidgetvalue)
 - [Reputation](#reputation)
   - [`GetFactionIDByIndex(factionIndex)`](#getfactionidbyindexfactionindex)
   - [`C_Reputation.GetFactionDataByIndex(factionSortIndex)`](#c_reputationgetfactiondatabyindexfactionsortindex)
@@ -382,6 +383,9 @@ Conventions:
   - [`C_SwingTimer.EnableRangeCheck(swingType, enable)`](#c_swingtimerenablerangecheckswingtype-enable)
   - [`C_SwingTimer.IsTargetWithinSwingRange(swingType)`](#c_swingtimeristargetwithinswingrangeswingtype)
   - [`Enum.PlayerSwingType`](#enumplayerswingtype)
+- [Table Inspector](#table-inspector)
+  - [`/tinspect [expression]`](#tinspect-expression)
+  - [`DisplayTableInspectorWindow(table [, title [, callback]])`](#displaytableinspectorwindowtable--title--callback)
 - [Talent](#talent)
   - [`GetTalentSpellID(tabIndex, talentIndex[, isInspect, isPet, groupIndex, rank])`](#gettalentspellidtabindex-talentindex-isinspect-ispet-groupindex-rank)
   - [`GetTalentIDByIndex(tabIndex, talentIndex[, isInspect, isPet, groupIndex])`](#gettalentidbyindextabindex-talentindex-isinspect-ispet-groupindex)
@@ -473,6 +477,8 @@ Conventions:
   - [`<KeyValues>`](#keyvalues)
   - [`<Scripts>` `method="Name"`](#scripts-methodname)
   - [`parentArray="Name"`](#parentarrayname)
+  - [`<Anchor relativeKey="$parent.Key">`](#anchor-relativekeyparentkey)
+  - [`<Scripts>` `inherit="prepend"` / `inherit="append"`](#scripts-inheritprepend--inheritappend)
   - [`DoesTemplateExist(templateName)` / `C_XMLUtil.DoesTemplateExist(templateName)`](#doestemplateexisttemplatename--c_xmlutildoestemplateexisttemplatename)
   - [`C_XMLUtil.GetTemplateInfo(templateName)`](#c_xmlutilgettemplateinfotemplatename)
   - [`C_XMLUtil.GetTemplates()`](#c_xmlutilgettemplates)
@@ -5571,6 +5577,25 @@ object: `issecure() or not object:IsForbidden()`.
 if CanAccessObject(frame) then frame:Show() end
 ```
 
+### `C_Widget.IsWidget(value)` / `IsFrameWidget(value)` / `IsRenderableWidget(value)`
+
+Each takes any value and returns `true` or `false`. They do not raise an
+error.
+
+| Function | `true` for |
+|---|---|
+| `IsWidget` | a frame, texture or font string |
+| `IsFrameWidget` | a frame of any type |
+| `IsRenderableWidget` | a texture or font string |
+
+Animations, animation groups, Font objects and plain tables give `false`.
+
+```lua
+C_Widget.IsWidget(UIParent)              -- true
+C_Widget.IsRenderableWidget(UIParent)    -- false
+C_Widget.IsWidget(GameFontNormal)        -- false
+```
+
 ---
 
 ## Reputation
@@ -7350,6 +7375,70 @@ your current target, so no other unit can be asked about.
 
 ---
 
+## Table Inspector
+
+### `/tinspect [expression]`
+
+`/tinspect` (or `/tableinspect`) opens a new table inspector window. With an
+expression, the window shows the table that the expression gives:
+
+```
+/tinspect ChatTypeInfo
+/tinspect PlayerFrame.healthbar
+```
+
+With no expression, or one that does not give a table, the window shows the
+frame under the cursor, or `UIParent` when there is none. The rest of the
+command runs as insecure code.
+
+The window lists the fields of the table, grouped by type: child frames,
+booleans, numbers, strings, tables, regions, functions and then other types.
+A frame, texture or font string that the table holds is in the child frames
+group. For a frame, the list also has its anchors at the top, and its child
+frames and regions.
+
+- To change a number, string or boolean, click its value, type the new value
+  and press Enter. For a boolean, `1` or `true` (in any case) sets `true`,
+  and any other text sets `false`.
+- To inspect a table, frame or region in the list, click its value. Shift-click
+  opens it in a new window.
+- The arrow buttons go back and forward through the tables that the window
+  showed. The button at the top left shows the frame's parent. The plus button
+  opens a copy of the window.
+- **Show** shows or hides the frame. **Highlight** puts a green box on the
+  frame. **Dynamic Updates** reads the fields again on every frame. Editing a
+  value turns it off.
+- The box to the right of the check boxes shows only the lines whose key or
+  value contains its text.
+- Drag the title to move the window. A title that does not fit shows in full
+  in a tooltip.
+
+The `/fstack` tooltip opens the window `TableAttributeDisplay` with Ctrl. To
+open it from code:
+
+```lua
+TableAttributeDisplay:InspectTable(MyAddonDB)
+TableAttributeDisplay:Show()
+```
+
+### `DisplayTableInspectorWindow(table [, title [, callback]])`
+
+Opens a new inspector window on `table` and returns the window. The title is
+`title`, or `"Table Attributes"` for a table and `"Frame Attributes - "` and the
+debug name for a frame. `callback` is called with no arguments each time the
+window shows a table.
+
+```lua
+local window = DisplayTableInspectorWindow(MyAddonDB, "MyAddon settings")
+window:SetDynamicUpdates(true)
+```
+
+The window's methods include `InspectTable(table [, title])`,
+`SetDynamicUpdates(enabled)`, `NavigateBackward()`, `NavigateForward()` and
+`OpenParentDisplay()`.
+
+---
+
 ## Talent
 
 `GetTalentInfo(tab, idx)` returns `(name, icon, tier, column,
@@ -8032,6 +8121,9 @@ cursor.
   [`TextureInfoGeneratorMixin`](#textureinfogeneratormixin).
 - Ctrl-C copies the file path from the texture lines to the clipboard. With
   several textures, the last one is copied.
+- Ctrl, pressed and released alone, opens the
+  [table inspector](#tinspect-expression) window `TableAttributeDisplay` on
+  the highlighted object.
 
 Each argument is read with
 [`StringToBoolean`](#stringtobooleantext--default--valuetobooleanvalue--unused-default):
@@ -9009,7 +9101,8 @@ Frames and actors take three more things in XML: a `mixin` attribute,
 type, whether it comes from an XML file or from `CreateFrame` with a
 template. All three work through `inherits`, and a template's settings
 apply to every frame made from it. Frames, textures and font strings also
-take a `parentArray` attribute.
+take a `parentArray` attribute and anchors with `relativeKey`, and a frame's
+script handlers take `inherit`.
 
 ### `mixin="Name, ..."`
 
@@ -9077,6 +9170,72 @@ is not added.
 ```
 
 `MyList.Buttons[1]` and `MyList.Buttons[2]` are the two buttons.
+
+### `<Anchor relativeKey="$parent.Key">`
+
+On an `<Anchor>` of a frame, texture or font string, in place of
+`relativeTo`. The anchor is relative to the object at the key path, so the
+objects need no global names:
+
+```xml
+<Frame name="MyFrame">
+    <Layers>
+        <Layer level="ARTWORK">
+            <Texture parentKey="Icon">
+                <Size x="16" y="16"/>
+                <Anchors>
+                    <Anchor point="LEFT"/>
+                </Anchors>
+            </Texture>
+            <FontString parentKey="Label" inherits="GameFontNormal">
+                <Anchors>
+                    <Anchor point="LEFT" relativeKey="$parent.Icon" relativePoint="RIGHT" x="4"/>
+                </Anchors>
+            </FontString>
+        </Layer>
+    </Layers>
+</Frame>
+```
+
+The path starts at the object that has the anchor, and its parts are
+separated by dots. `$parent` (in any case) goes to the parent. Any other
+part goes to the object at that key of the current object's table, so
+`"$parent.Child.Icon"` is the parent's `Child`, then that object's `Icon`.
+
+The path is read while the object loads. A key that is set later is not
+found: an object that loads after this one in the XML, or a frame in
+`<Frames>` when the anchor is on a texture or font string (the layers load
+first). Where a part finds no object, the path stops at the object before
+it. These go to the XML log, and the anchor stays on the parent:
+
+- the path stops at the object itself (`... anchored to itself`);
+- `$parent` has no parent (`Couldn't find relative key`);
+- the object is not a frame, texture or font string (`Attempt to anchor to
+  non-region`);
+- the anchor also has `relativeTo` (`has relativeTo AND relativeKey`). The
+  `relativeTo` anchor is kept.
+
+### `<Scripts>` `inherit="prepend"` / `inherit="append"`
+
+On a frame's script handler. The handler adds to the one that the frame's
+templates set, and does not replace it. With `prepend`, the template's
+handler runs first. With `append`, this handler runs first. Both get the
+same arguments.
+
+```xml
+<Button name="MyButton" inherits="MyButtonTemplate">
+    <Scripts>
+        <OnEnter inherit="prepend">self.Highlight:Show();</OnEnter>
+        <OnClick inherit="append" method="OnClick"/>
+    </Scripts>
+</Button>
+```
+
+The handler can be a body, `function` or `method`. An element with
+`inherit` and no handler keeps the template's handler. When a frame has
+more than one template, the handler that its last template sets is the one
+added to. A template's own `inherit` handlers join first, so a chain of
+templates adds up in order.
 
 The functions below look up the virtual frame templates
 (`<Frame virtual="true">` and others) that `inherits=` and the template

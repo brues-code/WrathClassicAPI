@@ -34,6 +34,10 @@ LOSS_OF_CONTROL_DISPLAY_TURN_UNDEAD = "Feared";
 SLASH_PET_DISMISS1 = "/petdismiss";
 SLASH_RANDOMPET1 = "/randompet";
 SLASH_STOPSPELLTARGET1 = "/stopspelltarget";
+SLASH_TABLEINSPECT1 = "/tinspect";
+SLASH_TABLEINSPECT2 = "/tinspect";
+SLASH_TABLEINSPECT3 = "/tableinspect";
+SLASH_TABLEINSPECT4 = "/tableinspect";
 SLASH_TARGET_MARKER1 = "/targetmarker";
 SLASH_TARGET_MARKER2 = "/tm";
 

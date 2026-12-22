@@ -2788,6 +2788,12 @@ enum Offsets {
     // `bool __thiscall(object, int type)` at vtable +0x10.
     VAR_SIMPLEFRAME_OBJECT_TYPE   = 0x00B49984,
     VAR_SCRIPTOBJECT_TYPE_COUNTER = 0x00D3F778,
+    // CScriptRegion's type id: frames (IsA 0x004926C0), textures and font
+    // strings (0x00485390) are regions; animations and Font objects are not.
+    VAR_SCRIPTREGION_OBJECT_TYPE  = 0x00B49978,
+    // CSimpleFont's (Font objects') type id. Their IsA (0x00496610) is this
+    // id alone, not VAR_SCRIPTOBJECT_OBJECT_TYPE's.
+    VAR_FONT_OBJECT_TYPE          = 0x00B499B0,
     VTBL_OFF_SCRIPTOBJECT_IS_A    = 0x10,
 
     // Addon TOC executor — `int __cdecl(char *toc_path, char *addon_name,
@@ -3422,6 +3428,20 @@ enum Offsets {
     // SStrToFloat — `float __stdcall(const char *)`, ret 4: the loaders' number
     // read (CSimpleFrame::LoadXML's `alpha`, `depth`).
     FUN_SSTR_TO_FLOAT = 0x0076FB80,
+    // CLayoutFrame::LoadXML — `__thiscall(layout, XMLNode *, CStatus *)`, ret 8:
+    // <Size>, `setAllPoints` and <Anchors>, run first by CScriptRegion::LoadXML
+    // (0x00488670) for frames, textures and font strings alike. Each <Anchor>
+    // goes through FUN_LAYOUT_SET_POINT(layout, point, relative, relativePoint,
+    // x, y, 0), the relative `relativeTo` or else the layout parent, and the
+    // rect is resolved at the end. Xml::RelativeKey hooks it.
+    FUN_LAYOUT_LOAD_XML = 0x0048B2D0,
+    // StringToFramePoint — `int __cdecl(const char *, int *point)`: 1 and the
+    // FRAMEPOINT for a point name (case-insensitive), else 0.
+    FUN_STRING_TO_FRAME_POINT = 0x00814ED0,
+    // XML dimension read — `bool __cdecl(XMLNode *, float *x, float *y, CStatus
+    // *)`: the node's `x`/`y` or its <AbsDimension>/<RelDimension>, in DDC. The
+    // anchor loader reads an anchor's <Offset> child with it, else the anchor.
+    FUN_XML_READ_DIMENSION = 0x00815740,
     // CSimpleFrame::LoadXML (FUN_SIMPLEFRAME_LOAD_XML) is the base every frame
     // type's loader calls first. For each `inherits` name it loads the template
     // through the layout's own LoadXML (VTBL_LAYOUT_LOAD_XML), so the hook sees

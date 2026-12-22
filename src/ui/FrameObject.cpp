@@ -102,14 +102,14 @@ void *ObjectAt(void *L, int idx) {
     return object;
 }
 
+} // namespace
+
 bool IsA(void *object, int typeId) {
     using IsA_t = bool(__fastcall *)(void *object, void *, int type);
     const void *const *vtable = *static_cast<const void *const *const *>(object);
     return reinterpret_cast<IsA_t>(vtable[Offsets::VTBL_OFF_SCRIPTOBJECT_IS_A / 4])(object, nullptr,
                                                                                    typeId);
 }
-
-} // namespace
 
 void *ResolveSelf(void *L, int typeId) {
     if (Game::Lua::Type(L, 1) != Game::Lua::TYPE_TABLE) {

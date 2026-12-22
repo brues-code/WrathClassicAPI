@@ -8,7 +8,6 @@
 --     the client's tooltip ran when it loaded.
 --   - The tooltip does not take keyboard input. Its key commands read the keys
 --     every update, as retail's do.
---   - Ctrl (inspect) is left out.
 --   - FrameStack_SetCVarEnabled passes "1" or "0": this client's SetCVar sets
 --     "0" for a boolean.
 
@@ -73,6 +72,7 @@ function FrameStackTooltip_OnLoad(self)
 	{
 		KeyCommand_Create(function() FrameStackTooltip_ChangeHighlight(self, 1); end, KeyCommand.RUN_ON_DOWN, KeyCommand_CreateKey("LALT")),
 		KeyCommand_Create(function() FrameStackTooltip_ChangeHighlight(self, -1); end, KeyCommand.RUN_ON_DOWN, KeyCommand_CreateKey("RALT")),
+		KeyCommand_Create(function() FrameStackTooltip_InspectTable(self); end, KeyCommand.RUN_ON_UP, KeyCommand_CreateKey("CTRL")),
 		KeyCommand_Create(function() FrameStackTooltip_ToggleTextureInformation(self); end, KeyCommand.RUN_ON_DOWN, KeyCommand_CreateKey("SHIFT")),
 		KeyCommand_Create(function() FrameStackTooltip_HandleFrameCommand(self); end, KeyCommand.RUN_ON_DOWN, KeyCommand_CreateKey("CTRL", "C")),
 	};
@@ -81,6 +81,21 @@ end
 function FrameStackTooltip_ChangeHighlight(self, direction)
 	self.highlightIndexChanged = direction;
 	self.shouldSetFSObj = true;
+end
+
+function FrameStackTooltip_InspectTable(self)
+	if self.highlightFrame then
+		if DebugInspectionTool then
+			local useExistingFrame = nil;
+			local pollingOff = nil;
+			local fallbackName = nil;
+			local view = DebugInspectionToolViewEnum.Hierarchy;
+			DebugInspectionTool:OpenObject(self.highlightFrame, useExistingFrame, pollingOff, fallbackName, view);
+		else
+			TableAttributeDisplay:InspectTable(self.highlightFrame);
+			TableAttributeDisplay:Show();
+		end
+	end
 end
 
 function FrameStackTooltip_ToggleTextureInformation(self)

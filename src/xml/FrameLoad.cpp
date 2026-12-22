@@ -20,6 +20,8 @@
 //   <KeyValues>             each node's entries, once the node has loaded
 //   <OnX method="Name"/>    each node's handlers set to self.Name, once the
 //                           engine's own <Scripts> pass has run
+//   <OnX inherit="prepend"> each node's handlers joined with its templates'
+//                           (Xml::ScriptInherit), after the `method` pass
 //   other attributes        each subscriber's (Xml::FrameLoad::AutoSubscribe),
 //                           once the node has loaded
 //
@@ -36,6 +38,8 @@
 #include "xml/Method.h"
 #include "xml/Mixin.h"
 #include "xml/Node.h"
+#include "xml/ScriptInherit.h"
+#include "xml/ScriptSlot.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -46,15 +50,6 @@ namespace Xml::FrameLoad {
 namespace {
 
 AutoSubscribe *g_subs = nullptr;
-
-// FrameScript_Object::ScriptIx / ScriptData (LoadXML_Scripts 0x0048FEF0).
-struct ScriptIx {
-    int32_t luaRef;
-    const char *taint;
-};
-struct ScriptData {
-    const char *wrapper;
-};
 
 template <typename T> T VirtualAt(void *object, unsigned slot) {
     return *reinterpret_cast<T *>(*static_cast<uint8_t **>(object) + slot);
@@ -77,13 +72,11 @@ bool HasMethod(const void *scripts) {
 // The handlers of `scripts` that name a method, set to self[method] on the
 // frame at stack index `index`.
 void BindMethods(void *L, int index, void *frame, const void *scripts, void *status) {
-    using GetScript_t = ScriptIx *(__thiscall *)(void *, const char *, ScriptData *);
     for (const void *c = FirstChild(scripts); c != nullptr; c = NextSibling(c)) {
         const char *method = Attr(c, "method");
         if (method == nullptr || *method == '\0')
             continue;
-        ScriptData data{"return function(self) %s end"};
-        ScriptIx *slot = VirtualAt<GetScript_t>(frame, Offsets::VTBL_FRAME_GET_SCRIPT_BY_NAME)(frame, Tag(c), &data);
+        ScriptSlot::ScriptIx *slot = ScriptSlot::Of(frame, Tag(c));
         if (slot == nullptr)
             continue; // the engine's pass has warned about the element
         const int ref = Method::Ref(L, index, method, status, FrameName(frame), Tag(c));
@@ -115,6 +108,7 @@ void __fastcall LoadXML(void *layout, void *edx, const void *node, void *status)
         Game::Lua::SetTop(L, top);
     }
 
+    ScriptInherit::Open(frame, node);
     g_loading.push_back(frame);
     g_orig(layout, edx, node, status);
     g_loading.pop_back();
@@ -125,15 +119,17 @@ void __fastcall LoadXML(void *layout, void *edx, const void *node, void *status)
     const void *scripts = Child(node, "Scripts");
     const bool keyValues = Child(node, "KeyValues") != nullptr;
     const bool methods = HasMethod(scripts);
-    if (L == nullptr || (!keyValues && !methods))
-        return;
-    const int top = Game::Lua::GetTop(L);
-    UI::FrameObject::Push(L, frame);
-    if (keyValues)
-        KeyValues::Apply(L, top + 1, node, status, FrameName(frame));
-    if (methods)
-        BindMethods(L, top + 1, frame, scripts, status);
-    Game::Lua::SetTop(L, top);
+    if (L != nullptr && (keyValues || methods)) {
+        const int top = Game::Lua::GetTop(L);
+        UI::FrameObject::Push(L, frame);
+        if (keyValues)
+            KeyValues::Apply(L, top + 1, node, status, FrameName(frame));
+        if (methods)
+            BindMethods(L, top + 1, frame, scripts, status);
+        Game::Lua::SetTop(L, top);
+    }
+    ScriptInherit::Close(frame, node);
+    ScriptInherit::Capture(frame);
 }
 
 const Game::HookAutoRegister _hook{Offsets::FUN_SIMPLEFRAME_LOAD_XML, reinterpret_cast<void *>(&LoadXML),

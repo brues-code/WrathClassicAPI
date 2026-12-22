@@ -60,9 +60,8 @@ in the embedded addon. `[N]` means native code. ★ marks high value. Sizes:
       `C_Spell.*` are replaced too. Its `C_Timer` is guarded and is fine. Decide:
       ask upstream to guard each method with an "already exists" check, detect it
       and warn, or document "do not run both".
-- [ ] `AddOns/TableInspector` is in the repo but not embedded and not in the
-      README. It is ClassicAPI's old inspector. Decide: delete it, or replace it
-      with the retail TableInspector (§6.4).
+- [x] `AddOns/TableInspector` (ClassicAPI's old inspector) is gone, replaced by
+      the retail TableInspector (§6.4).
 
 ---
 
@@ -267,6 +266,7 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       `GetWidth/GetHeight/GetSize(ignoreRect)`. `[C]` `frame/*`. S each.
 - [x] `IsForbidden` on frames, textures and font strings (always `false`),
       `CanAccessObject`. `frame/Forbidden.cpp`, `DebugTools/DebugObjectUtil.lua`.
+- [x] `C_Widget.IsWidget`, `IsFrameWidget`, `IsRenderableWidget`. `ui/Widget.cpp`.
 - [ ] `IsForbidden` on animations, animation groups and Font objects;
       `SetForbidden`. `SimpleHTML:GetContentHeight`, `GameTooltip:GetLeftLine`/
       `GetRightLine`, `GameTooltip:SetSpellBookItem` (3.80's name for
@@ -367,8 +367,11 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
 ## 5. Engine UI extensions `[N]`
 
 - [x] XML `parentArray` on frames, textures and font strings. `xml/ParentArray.cpp`.
-- [ ] ★ XML attributes: `relativeKey` (145 uses in 3.80),
-      `intrinsic` (+ `CreateFrame` of an intrinsic type, `HookScript`
+- [x] XML `relativeKey` on `<Anchor>` (`xml/RelativeKey.cpp`) and
+      `inherit="prepend|append"` on frame `<Scripts>` handlers
+      (`xml/ScriptInherit.cpp`). Animation script handlers do not take
+      `inherit` yet.
+- [ ] ★ XML attributes: `intrinsic` (+ `CreateFrame` of an intrinsic type, `HookScript`
       binding types), `useParentLevel` (+ `SetUsingParentLevel`),
       `textureSubLevel`, `<MaskTexture>` / `mask=` / `<MaskedTextures>`,
       `desaturated`, `scale`, `registerForDrag`, `<Color color="GLOBAL"/>`,
@@ -478,9 +481,12 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       `FRAMESTACK_VISIBILITY_UPDATED`, `KeyCommand`, `StringToBoolean`.
       `DebugTools/FrameStack.lua`, `tooltip/FrameStackSettings.cpp`.
 - [x] `/fstack` Shift (texture information) and Ctrl-C (copy the texture path).
-- [ ] Modern `/etrace` (`Blizzard_EventTrace`), the retail TableInspector (and
-      `/fstack`'s Ctrl to inspect), in-game AddonList (needs full `C_AddOns`).
-      M each, once ScrollBox exists.
+- [x] The retail TableInspector: `/tinspect`, `DisplayTableInspectorWindow`,
+      `TableAttributeDisplay`, `/fstack`'s Ctrl. Its scroll frame, filter box
+      and list border are stand-ins (`DebugTools/TableInspector.xml`) until
+      ScrollBox, `SearchBoxTemplate` and `TooltipBorderBackdropTemplate` exist.
+- [ ] Modern `/etrace` (`Blizzard_EventTrace`), in-game AddonList (needs full
+      `C_AddOns`). M each, once ScrollBox exists.
 - [ ] (Low) `C_APIDocumentation` + browser. This could embed a filtered set of
       3.80's generated docs instead of ClassicAPI's per-registration
       descriptors. L.
