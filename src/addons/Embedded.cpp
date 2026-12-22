@@ -18,7 +18,7 @@
 //
 // How:
 //
-//   1. The CMake build packs every file under `AddOns/!!!WrathClassicAPI/`
+//   1. The CMake build packs every file under `src/embed/!!!WrathClassicAPI/`
 //      into one gzipped RCDATA resource, plus a generated `{path, index}`
 //      manifest (`embedded_resources.h`). The pack is inflated on the first
 //      file read that needs it (src/embed/Resource.cpp).

@@ -34,7 +34,7 @@ in the embedded addon. `[N]` means native code. ★ marks high value. Sizes:
 
 ## 0. Fix first (found during the survey)
 
-- [x] `SOUNDKIT` is never defined, so `AddOns/!!!WrathClassicAPI/Util/LinkUtil.lua:164`
+- [x] `SOUNDKIT` is never defined, so `src/embed/!!!WrathClassicAPI/Util/LinkUtil.lua:164`
       raises an error (only `GetURLIndexAndLoadURLWithSound` reaches it). This is
       fixed by the `SOUNDKIT` item in §4.1.
 - [ ] The README says the embedded addon has `ItemUtil`, but `Util/ItemUtil.lua`

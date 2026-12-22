@@ -56,12 +56,12 @@ function(wrathclassicapi_add_core target)
     file(GLOB_RECURSE _core_headers CONFIGURE_DEPENDS "${WRATHCLASSICAPI_CORE_ROOT}/src/*.h")
     list(FILTER _core_sources EXCLUDE REGEX "/DllMain\\.cpp$")
 
-    # Pack AddOns/!!!WrathClassicAPI/ into a gzipped RCDATA resource so the
+    # Pack src/embed/!!!WrathClassicAPI/ into a gzipped RCDATA resource so the
     # DLL can surface the addon to the engine even without an on-disk copy.
     # Generated into the caller's own binary dir.
     embed_resources(
         TARGET ${target}
-        ADDON_DIR "${WRATHCLASSICAPI_CORE_ROOT}/AddOns/!!!WrathClassicAPI"
+        ADDON_DIR "${WRATHCLASSICAPI_CORE_ROOT}/src/embed/!!!WrathClassicAPI"
         ADDON_VERSION "${WRATHCLASSICAPI_TOC_VERSION}"
         TEXTURES_ROOT "${WRATHCLASSICAPI_CORE_ROOT}/src/embed/Textures"
         OUT_DIR "${CMAKE_BINARY_DIR}/generated")
