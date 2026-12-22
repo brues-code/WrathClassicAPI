@@ -25,7 +25,7 @@
 // (Xml::NodeLine), as 3.80's region XML load sets it from each node it loads
 // (FUN_1405938A0): templates first, the object's own element last, so its own
 // stays. That is each frame node (Xml::FrameLoad) and each texture and font
-// string node (their LoadXML).
+// string node (Xml::RegionLoad).
 //
 // A script-made object takes its creator's location as 3.80's capture
 // (FUN_1405B7000) finds it: from level 1 of the Lua stack up, the first level
@@ -58,6 +58,7 @@
 #include "texture/Methods.h"
 #include "ui/FrameObject.h"
 #include "xml/FrameLoad.h"
+#include "xml/RegionLoad.h"
 #include "xml/NodeLine.h"
 
 #include <intrin.h>
@@ -162,16 +163,7 @@ void OnFrameNode(void *frame, const void *node, void *) {
     RecordNode(frame, node);
 }
 
-using RegionLoad_t = void(__fastcall *)(void *layout, void *edx, const void *node, void *status);
-RegionLoad_t g_textureLoad = nullptr;
-RegionLoad_t g_fontStringLoad = nullptr;
-
-template <RegionLoad_t *Original>
-void __fastcall RegionLoad_h(void *layout, void *edx, const void *node, void *status) {
-    (*Original)(layout, edx, node, status);
-    if (layout != nullptr && node != nullptr)
-        RecordNode(static_cast<uint8_t *>(layout) - Offsets::OFF_REGION_LAYOUT, node);
-}
+void OnRegionNode(void *region, const void *node, void *) { RecordNode(region, node); }
 
 // --- Script-made textures and font strings --------------------------------
 
@@ -280,16 +272,11 @@ const Game::HookAutoRegister _createFontString{
     Offsets::FUN_SCRIPT_CREATE_FONTSTRING,
     reinterpret_cast<void *>(&CreateRegion_h<&g_createFontString, Offsets::VAR_SIMPLEFONTSTRING_OBJECT_TYPE>),
     reinterpret_cast<void **>(&g_createFontString)};
-const Game::HookAutoRegister _textureLoad{Offsets::FUN_SIMPLETEXTURE_LOAD_XML,
-                                          reinterpret_cast<void *>(&RegionLoad_h<&g_textureLoad>),
-                                          reinterpret_cast<void **>(&g_textureLoad)};
-const Game::HookAutoRegister _fontStringLoad{Offsets::FUN_SIMPLEFONTSTRING_LOAD_XML,
-                                             reinterpret_cast<void *>(&RegionLoad_h<&g_fontStringLoad>),
-                                             reinterpret_cast<void **>(&g_fontStringLoad)};
 const Game::HookAutoRegister _regionDtor{Offsets::FUN_SIMPLEREGION_DESTRUCTOR,
                                          reinterpret_cast<void *>(&RegionDtor_h),
                                          reinterpret_cast<void **>(&g_regionDtor)};
 const Xml::FrameLoad::AutoSubscribe _frameLoad{&OnFrameNode};
+const Xml::RegionLoad::AutoSubscribe _regionLoad{&OnRegionNode};
 const Frame::Lifetime::OnDestroyed _destroyed{&Forget};
 const Game::ReloadAutoRegister _reload{&PrepareForReload};
 const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};

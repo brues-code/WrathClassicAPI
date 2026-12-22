@@ -45,6 +45,7 @@ Conventions:
 - [Client](#client)
   - [`CopyToClipboard(text [, removeMarkup])`](#copytoclipboardtext--removemarkup)
   - [`FlashClientIcon([briefly])`](#flashclienticonbriefly)
+  - [`IsKeyDown(keyOrMouseName [, excludeCurrentBindingState])`](#iskeydownkeyormousename--excludecurrentbindingstate)
 - [Color](#color)
   - [`C_ColorUtil.ConvertRGBToHSV` / `ConvertHSVToRGB`](#c_colorutilconvertrgbtohsv--converthsvtorgb)
   - [`C_ColorUtil.ConvertHSVToHSL` / `ConvertHSLToHSV`](#c_colorutilconverthsvtohsl--converthsltohsv)
@@ -246,6 +247,8 @@ Conventions:
   - [`table.create(arraySizeHint [, nodeSizeHint])`](#tablecreatearraysizehint--nodesizehint)
   - [`C_TableUtil.FindIndexedMismatch(t1, t2)`](#c_tableutilfindindexedmismatcht1-t2)
   - [Error call stack heights](#error-call-stack-heights)
+  - [`StringToBoolean(text [, default])` / `ValueToBoolean(value [, unused, default])`](#stringtobooleantext--default--valuetobooleanvalue--unused-default)
+  - [`KeyCommand`](#keycommand)
 - [Macro](#macro)
   - [`GetMacroIcons` / `GetMacroItemIcons` / `GetLooseMacroIcons` / `GetLooseMacroItemIcons`](#getmacroicons--getmacroitemicons--getloosemacroicons--getloosemacroitemicons)
   - [Macro conditionals](#macro-conditionals)
@@ -415,6 +418,7 @@ Conventions:
   - [`GameTooltip:SetInventoryItemByID(itemID)`](#gametooltipsetinventoryitembyiditemid)
   - [`GameTooltip:SetItemByGUID(itemGUID)`](#gametooltipsetitembyguiditemguid)
   - [`GameTooltip:SetFrameStack([showHidden [, showRegions [, highlightIndexChanged]]])`](#gametooltipsetframestackshowhidden--showregions--highlightindexchanged)
+  - [`/fstack [showHidden [showRegions [showAnchors]]]`](#fstack-showhidden-showregions-showanchors)
 - [UI Color](#ui-color)
   - [`C_UIColor.GetColors()`](#c_uicolorgetcolors)
 - [Unit](#unit)
@@ -463,6 +467,7 @@ Conventions:
   - [`mixin="Name, ..."`](#mixinname-)
   - [`<KeyValues>`](#keyvalues)
   - [`<Scripts>` `method="Name"`](#scripts-methodname)
+  - [`parentArray="Name"`](#parentarrayname)
   - [`DoesTemplateExist(templateName)` / `C_XMLUtil.DoesTemplateExist(templateName)`](#doestemplateexisttemplatename--c_xmlutildoestemplateexisttemplatename)
   - [`C_XMLUtil.GetTemplateInfo(templateName)`](#c_xmlutilgettemplateinfotemplatename)
   - [`C_XMLUtil.GetTemplates()`](#c_xmlutilgettemplates)
@@ -896,6 +901,37 @@ happens when the game window is already in the foreground, or when the
 local f = CreateFrame("Frame")
 f:RegisterEvent("CHAT_MSG_WHISPER")
 f:SetScript("OnEvent", function() FlashClientIcon() end)
+```
+
+### `IsKeyDown(keyOrMouseName [, excludeCurrentBindingState])`
+
+Returns `true` when the key or mouse button is held and `false` when it is
+not. A name that is neither a key nor a mouse button returns nothing. A first
+argument that is not a string raises
+`Usage: IsKeyDown(keyOrMouseName [, excludeCurrentBindingState])`.
+
+- Keys: one character (`"A"`, `"1"`, `";"`), `LSHIFT`, `RSHIFT`, `LCTRL`,
+  `RCTRL`, `LALT`, `RALT`, `SPACE`, `ESCAPE`, `ENTER`, `BACKSPACE`, `TAB`,
+  `LEFT`, `UP`, `RIGHT`, `DOWN`, `INSERT`, `DELETE`, `HOME`, `END`, `PAGEUP`,
+  `PAGEDOWN`, `CAPSLOCK`, `NUMLOCK`, `PRINTSCREEN`, `NUMPAD0` to `NUMPAD9`,
+  `NUMPADPLUS`, `NUMPADMINUS`, `NUMPADMULTIPLY`, `NUMPADDIVIDE`,
+  `NUMPADDECIMAL`, `NUMPADEQUALS` and `F1` to `F19`. Case is ignored, except
+  in a single character and in the `F` of a function key. Letters are held as
+  capitals, so `IsKeyDown("a")` is always `false`.
+- `LMETA`, `RMETA`, `OEMCOMMA`, `OEMPERIOD` and `OEM1` to `OEM8` are always
+  `false`. Use the key's character instead, such as `IsKeyDown(",")`.
+- There is no `SHIFT`, `CTRL` or `ALT`. Use `IsShiftKeyDown()` and the
+  others for either side.
+- Mouse buttons: `LeftButton` or `Button1`, `RightButton` or `Button2`,
+  `MiddleButton` or `Button3`, and `Button4` to `Button31`. Case is ignored.
+
+While a key binding runs, the modifier keys of that binding read as not held,
+as they do for `IsShiftKeyDown()`. Set `excludeCurrentBindingState` to `true`
+to read them as they are.
+
+```lua
+if IsKeyDown("LALT") then print("left Alt") end
+IsKeyDown("SHIFT")   -- nothing: not a key name
 ```
 
 ---
@@ -4278,6 +4314,52 @@ end)
 
 `CallErrorHandler(...)` sets the height to its caller before it calls the
 error handler, and clears it after. Use it as the `msgh` of `xpcall`.
+
+### `StringToBoolean(text [, default])` / `ValueToBoolean(value [, unused, default])`
+
+`StringToBoolean` reads a slash command argument as a boolean. Case is
+ignored.
+
+- `false`: text that starts with `0`, `n` or `f`, and `off` and `disabled`.
+- `true`: text that starts with a digit from `1` to `9`, `y` or `t`, and `on`
+  and `enabled`.
+- Any other text returns `default`.
+
+`ValueToBoolean` returns `false` for `nil`, a boolean as it is, `true` for a
+number that is not 0, `StringToBoolean(value, default)` for a string, and
+`default` for any other type. Its second argument is not used.
+
+```lua
+StringToBoolean("yes")        -- true
+StringToBoolean("Off")        -- false
+StringToBoolean("maybe", 1)   -- 1
+```
+
+### `KeyCommand`
+
+Runs a function when a key, or a combination of keys, goes down or comes up.
+A key command reads the keys only when `KeyCommand_Update` runs, so call that
+from an `OnUpdate` script.
+
+- `KeyCommand_Create(command, runOnUp, key)` returns a key command.
+  `command` is the function. `runOnUp` is `KeyCommand.RUN_ON_DOWN` (run when
+  the whole combination is down) or `KeyCommand.RUN_ON_UP` (run when it is
+  released). `key` is `KeyCommand_CreateKey(...)`, a list of key names: each
+  one is `SHIFT`, `CTRL`, `ALT` or a name that
+  [`IsKeyDown`](#iskeydownkeyormousename--excludecurrentbindingstate) knows.
+- `KeyCommand_Update(commands)` checks each key command in the table.
+
+A command that runs on down marks its keys as used. A command that runs on up
+does not run while one of its keys is marked, so releasing Ctrl after Ctrl-C
+does not also run a command on Ctrl.
+
+```lua
+local commands = {
+    KeyCommand_Create(function() print("Alt") end, KeyCommand.RUN_ON_DOWN, KeyCommand_CreateKey("LALT")),
+    KeyCommand_Create(function() print("Ctrl-C") end, KeyCommand.RUN_ON_DOWN, KeyCommand_CreateKey("CTRL", "C")),
+}
+frame:SetScript("OnUpdate", function() KeyCommand_Update(commands) end)
+```
 
 ---
 
@@ -7853,6 +7935,55 @@ end)
 local highlight = FrameStackTooltip:SetFrameStack(false, true, 1)
 ```
 
+### `/fstack [showHidden [showRegions [showAnchors]]]`
+
+`/fstack` (or `/framestack`) opens the frame stack tooltip, and closes it when
+it is open. The tooltip lists what is under the cursor, as
+[`GameTooltip:SetFrameStack`](#gametooltipsetframestackshowhidden--showregions--highlightindexchanged)
+fills it, 10 times a second. It goes to the corner of the screen away from the
+cursor.
+
+- The highlighted frame or region gets a green box. Each of its anchors gets
+  a yellow box on the object it is anchored to, with a small red square at
+  the anchor point.
+- Left Alt moves the highlight one entry down the list, Right Alt one entry
+  up. The new highlight goes into the global `fsobj`, and the tooltip ends
+  with a `fsobj = <debug name>` line.
+
+Each argument is read with
+[`StringToBoolean`](#stringtobooleantext--default--valuetobooleanvalue--unused-default):
+list hidden frames (default off), list textures and font strings (default
+on), and show the anchor boxes (default on). Opening the tooltip turns
+`fstack_enabled` on. That change fires `FRAMESTACK_VISIBILITY_UPDATED`, and
+on the next frame the tooltip opens again with the settings in the cvars
+below. So the cvars, not the arguments, decide what the tooltip shows.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `fstack_enabled` | `0` | `1` while the frame stack is open. Setting it opens or closes the frame stack. |
+| `fstack_showhidden` | `0` | Lists hidden frames. |
+| `fstack_showregions` | `1` | Lists textures and font strings. |
+| `fstack_showanchors` | `1` | Shows the anchor boxes. |
+| `fstack_showhighlight` | `1` | Shows the highlight box and the anchor boxes. |
+
+`FRAMESTACK_VISIBILITY_UPDATED` (no payload) fires at the start of the next
+frame after one or more of these cvars change.
+
+The tooltip is `FrameStackTooltip`, from the Blizzard_DebugTools addon, which
+`/fstack` loads. `FrameStackTooltip_Toggle(showHidden, showRegions,
+showAnchors)` opens or closes it as `/fstack` does, and
+`FrameStackTooltip_ToggleDefaults()` does the same with the cvar settings.
+`FrameStackTooltip` is a callback registry with the events
+`FrameStackOnHighlightFrameChanged` (with the new `fsobj`),
+`FrameStackOnShow`, `FrameStackOnHide` and `FrameStackOnTooltipCleared`:
+
+```lua
+UIParentLoadAddOn("Blizzard_DebugTools")
+FrameStackTooltip:RegisterCallback("FrameStackOnHighlightFrameChanged", function(owner, object)
+    print("fsobj:", object and object:GetDebugName())
+end, MyAddon)
+```
+
 ---
 
 ## UI Color
@@ -8794,7 +8925,8 @@ Frames and actors take three more things in XML: a `mixin` attribute,
 `<KeyValues>` and `method` script handlers. Frames include every frame
 type, whether it comes from an XML file or from `CreateFrame` with a
 template. All three work through `inherits`, and a template's settings
-apply to every frame made from it.
+apply to every frame made from it. Frames, textures and font strings also
+take a `parentArray` attribute.
 
 ### `mixin="Name, ..."`
 
@@ -8841,6 +8973,27 @@ loads, or the handler stays empty and a warning goes to the XML log.
     </Scripts>
 </Frame>
 ```
+
+### `parentArray="Name"`
+
+On a frame, texture or font string. The object is added to the end of its
+parent's `Name` table, in the order the objects load. The children an XML
+frame defines are in the table when its `OnLoad` runs. The first object makes
+the table, and a `Name` field that holds something other than a table is
+replaced. On a template, every object made from it is added, also by
+`CreateFrame` and `CreateTexture` with the template. An object with no parent
+is not added.
+
+```xml
+<Frame name="MyList">
+    <Frames>
+        <Button parentArray="Buttons"/>
+        <Button parentArray="Buttons"/>
+    </Frames>
+</Frame>
+```
+
+`MyList.Buttons[1]` and `MyList.Buttons[2]` are the two buttons.
 
 The functions below look up the virtual frame templates
 (`<Frame virtual="true">` and others) that `inherits=` and the template

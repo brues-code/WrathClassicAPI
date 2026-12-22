@@ -2,7 +2,8 @@
 -- SlashCommands.lua defines them. /stopspelltarget and /petdismiss are secure
 -- commands there, so they go into ChatFrame.lua's secure-command table and
 -- work from macros in combat; /tm and /randompet are ordinary ones. The
--- command names are the SLASH_* strings in Locales.
+-- command names are the SLASH_* strings in Locales. /fstack takes 3.80's
+-- arguments, from its Classic SlashCommandsOverrides.lua.
 
 local _, ns = ...;
 
@@ -59,3 +60,19 @@ SlashCmdList["RANDOMPET"] = function(msg)
 		end
 	end
 end;
+
+SlashCmdList["FRAMESTACK"] = function(msg)
+	UIParentLoadAddOn("Blizzard_DebugTools");
+
+	local showHiddenArg, showRegionsArg, showAnchorsArg;
+
+	showHiddenArg, msg = string.match(msg or "", "^%s*(%S+)(.*)$");
+	showRegionsArg, msg = string.match(msg or "", "^%s*(%S+)(.*)$");
+	showAnchorsArg, msg =  string.match(msg or "", "^%s*(%S+)(.*)$");
+
+	local showHidden = StringToBoolean(showHiddenArg or "", false);
+	local showRegions = StringToBoolean(showRegionsArg or "", true);
+	local showAnchors = StringToBoolean(showAnchorsArg or "", true);
+
+	FrameStackTooltip_Toggle(showHidden, showRegions, showAnchors);
+end

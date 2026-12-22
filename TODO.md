@@ -236,7 +236,8 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
 
 ### 2.4 Global functions and Lua
 
-- [ ] `GetMaxPlayerLevel` `[L]`, `IsKeyDown`, `StopSound`, `PlaySoundFile` channel
+- [x] `IsKeyDown(keyOrMouseName [, excludeCurrentBindingState])`. `input/KeyState.cpp`.
+- [ ] `GetMaxPlayerLevel` `[L]`, `StopSound`, `PlaySoundFile` channel
       argument + `willPlay, soundHandle` returns, `GetPhysicalScreenSize`,
       `GetMonitorCount`/`GetMonitorName`/`GetMonitorAspectRatio`,
       `IsDualWielding`, `GetMerchantItemID`, `ClosestGameObjectPosition`,
@@ -364,7 +365,8 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
 
 ## 5. Engine UI extensions `[N]`
 
-- [ ] ★ XML attributes: `relativeKey` (145 uses in 3.80), `parentArray`,
+- [x] XML `parentArray` on frames, textures and font strings. `xml/ParentArray.cpp`.
+- [ ] ★ XML attributes: `relativeKey` (145 uses in 3.80),
       `intrinsic` (+ `CreateFrame` of an intrinsic type, `HookScript`
       binding types), `useParentLevel` (+ `SetUsingParentLevel`),
       `textureSubLevel`, `<MaskTexture>` / `mask=` / `<MaskedTextures>`,
@@ -467,9 +469,15 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
 
 ### 6.4 Developer tools `[L]`
 
-- [ ] Modern `/etrace` (`Blizzard_EventTrace`), the retail TableInspector + modern
-      `/fstack` modes, in-game AddonList (needs full `C_AddOns`). M each, once
-      ScrollBox exists.
+- [x] Modern `/fstack`: highlight and anchor boxes, Alt to move the highlight,
+      `fsobj`, its arguments, the `fstack_*` cvars and
+      `FRAMESTACK_VISIBILITY_UPDATED`, `KeyCommand`, `StringToBoolean`.
+      `DebugTools/FrameStack.lua`, `tooltip/FrameStackSettings.cpp`.
+- [ ] `/fstack` Shift (texture information) and Ctrl-C (copy the texture path);
+      needs `IsForbidden`, `GetTextureFilePath`/`FileID`. S–M.
+- [ ] Modern `/etrace` (`Blizzard_EventTrace`), the retail TableInspector (and
+      `/fstack`'s Ctrl to inspect), in-game AddonList (needs full `C_AddOns`).
+      M each, once ScrollBox exists.
 - [ ] (Low) `C_APIDocumentation` + browser. This could embed a filtered set of
       3.80's generated docs instead of ClassicAPI's per-registration
       descriptors. L.

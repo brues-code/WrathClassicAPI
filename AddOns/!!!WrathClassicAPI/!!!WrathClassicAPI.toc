@@ -6,6 +6,7 @@
 ## DefaultState: enabled
 
 Util\EnvironmentUtil.lua
+Util\TypeUtil.lua
 Util\ErrorUtil.lua
 Util\Mixin.lua
 Util\TableUtil.lua
@@ -32,6 +33,7 @@ Util\LinkUtil.lua
 Util\TextureUtil.lua
 Util\IconDataProvider.lua
 Util\InputUtil.lua
+Util\KeyCommand.lua
 Util\FrameUtil.lua
 Util\Vector2D.lua
 Util\Vector3D.lua
@@ -52,6 +54,8 @@ FrameXML\Deprecated_ActionBar.lua
 FrameXML\Deprecated_Item.lua
 FrameXML\ContainerFrame.lua
 FrameXML\ActionButtonUseKeyDown.lua
+DebugTools\FrameStack.lua
+DebugTools\FrameStack.xml
 Options\Choices.lua
 Options\Panel.lua
 Options\CVarList.lua

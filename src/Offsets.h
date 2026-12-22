@@ -5980,7 +5980,8 @@ enum Offsets {
     // CSimpleTexture::LoadXML / CSimpleFontString::LoadXML — `__thiscall(
     // layout, XMLNode *, CStatus *)`, ret 8, `this` the region's layout
     // (region + OFF_REGION_LAYOUT). Each loads its `inherits` template first,
-    // through the same virtual, inside its own call.
+    // through the same virtual, inside its own call. Xml::RegionLoad
+    // (src/xml/RegionLoad.cpp) hooks both.
     FUN_SIMPLETEXTURE_LOAD_XML = 0x00485F40,
     FUN_SIMPLEFONTSTRING_LOAD_XML = 0x004873E0,
 
@@ -6052,4 +6053,24 @@ enum Offsets {
     FUN_TOOLTIP_ADD_LINE = 0x0061FEC0,
     // OnTooltipSetFrameStack's script slot (FUN_GAMETOOLTIP_SCRIPT_RESOLVER).
     OFF_TOOLTIP_ON_SET_FRAME_STACK = 0x51C,
+
+    // ---- Held keys (src/input/KeyState.cpp) --------------------------------
+    //
+    // ParseKeyNameToKeyCode — the name in ESI, the KEY code (or -1) in EAX.
+    // One character above a space is that character; then LSHIFT..RALT (0..5),
+    // SPACE, the NUMPAD names, NUMPAD<c>, ESCAPE..NUMLOCK, PRINTSCREEN, and
+    // F<n> as KEY_F1 - 1 + n. Case-insensitive, except the `F`.
+    FUN_PARSE_KEY_NAME = 0x007DBC70,
+    // StringToMouseButton — the name in ESI, the button's bit in EAX (0 for
+    // none): LeftButton 1, MiddleButton 2, RightButton 4, Button4..Button31
+    // 8..0x40000000. Case-insensitive.
+    FUN_STRING_TO_MOUSE_BUTTON = 0x007DC010,
+    // CGGameUI::IsKeyDown — `int __cdecl(KEY)`: while a key binding runs
+    // (CGUIBindings::m_keyStateOverride), a modifier (0..5) reads the
+    // binding's held-modifier mask, so the binding's own modifiers read up;
+    // otherwise EventIsKeyDown. EventIsKeyDown — `int __cdecl(KEY)`: whether
+    // the key is held. EventIsButtonDown — `bool __cdecl(MOUSEBUTTON)`, in AL.
+    FUN_GAMEUI_IS_KEY_DOWN = 0x00512D20,
+    FUN_EVENT_IS_KEY_DOWN = 0x0047D230,
+    FUN_EVENT_IS_BUTTON_DOWN = 0x0047D1D0,
 };
