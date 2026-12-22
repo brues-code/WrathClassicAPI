@@ -6005,4 +6005,51 @@ enum Offsets {
     // XMLNode::~XMLNode — `__thiscall(node)`: the same, freeing them.
     FUN_XMLNODE_RECYCLE = 0x00814CE0,
     FUN_XMLNODE_DESTRUCTOR = 0x00814960,
+
+    // ---- Frame stack (src/tooltip/FrameStack.cpp) --------------------------
+    //
+    // CSimpleTop::m_frames, every frame: the first at OFF_SIMPLE_TOP_FRAMES_HEAD
+    // (null or odd ends), the next at OFF_FRAME_FRAMES_NEXT. CSimpleTop is a
+    // CLayoutFrame at +0, so FUN_LAYOUT_GET_RECT on the top gives the screen.
+    OFF_SIMPLE_TOP_FRAMES_HEAD = 0xCD4,
+    OFF_FRAME_FRAMES_NEXT = 0x288,
+    // CSimpleFrame::m_regions, the frame's textures and font strings, as
+    // Script GetRegions (0x004A1F10) walks it: the first at
+    // OFF_FRAME_REGIONS_HEAD, the next at `*(region + [frame +
+    // OFF_FRAME_REGIONS_LINK] + 4)`.
+    OFF_FRAME_REGIONS_LINK = 0x20C,
+    OFF_FRAME_REGIONS_HEAD = 0x214,
+    // The strata (GetFrameStrata 0x0049E830) and level (GetFrameLevel
+    // 0x0049E980). Strata 0 is the world frame's, which FrameStrataToString
+    // (`const char *__cdecl(int)`) does not name.
+    OFF_FRAME_STRATA = 0xD0,
+    OFF_FRAME_LEVEL = 0xD4,
+    FRAME_STRATA_WORLD = 0,
+    FUN_FRAME_STRATA_TO_STRING = 0x00814E90,
+    // A texture's or font string's IsVisible bit in OFF_REGION_SHOWN_FLAGS
+    // (Script IsVisible 0x0048C5B0 / 0x0048D240).
+    REGION_VISIBLE_BIT = 0x20,
+    // CLayoutFrame's anchor points, as Script GetPoint (0x0049D950) reads them:
+    // a pointer per FRAMEPOINT slot from layout + OFF_LAYOUT_POINTS, null when
+    // unset. A point is {float x, y offsets in DDC; CLayoutFrame *relative;
+    // uint32 flags}: the low byte the relative point, LAYOUT_POINT_NO_RELATIVE
+    // when GetPoint gives no relative frame, LAYOUT_POINT_UNUSED for a slot
+    // GetPoint skips. A relative of the top itself is the screen; any other is
+    // a region's layout (region + OFF_REGION_LAYOUT). FramePointToString is
+    // `const char *__cdecl(int)`.
+    OFF_LAYOUT_POINTS = 0xC,
+    LAYOUT_POINT_COUNT = 9,
+    OFF_LAYOUT_POINT_RELATIVE = 0x8,
+    OFF_LAYOUT_POINT_FLAGS = 0xC,
+    LAYOUT_POINT_NO_RELATIVE = 0x100,
+    LAYOUT_POINT_UNUSED = 0x800,
+    FUN_FRAME_POINT_TO_STRING = 0x00814F20,
+    // CGTooltip::ClearTooltip — `__thiscall(tooltip)`. AddLine — `__thiscall(
+    // tooltip, const char *left, const char *right, const CImVector *leftColor,
+    // const CImVector *rightColor, int wrap)`, ret 0x14: one line, either side
+    // optional; the tooltip makes more lines as it needs them.
+    FUN_TOOLTIP_CLEAR = 0x0061C620,
+    FUN_TOOLTIP_ADD_LINE = 0x0061FEC0,
+    // OnTooltipSetFrameStack's script slot (FUN_GAMETOOLTIP_SCRIPT_RESOLVER).
+    OFF_TOOLTIP_ON_SET_FRAME_STACK = 0x51C,
 };

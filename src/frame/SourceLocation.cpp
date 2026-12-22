@@ -47,6 +47,8 @@
 // AddSourceLocationExclude appends a name (an empty one is ignored); 3.80
 // matches it against the end of the whole path, case and all.
 
+#include "frame/SourceLocation.h"
+
 #include "Game.h"
 #include "Offsets.h"
 #include "cvar/CVar.h"
@@ -215,13 +217,7 @@ template <uintptr_t TypeVar, bool Region> int __cdecl Script_RegionGetSourceLoca
     void *self = UI::FrameObject::ResolveSelf(L, UI::FrameObject::TypeId(TypeVar));
     if (self == nullptr)
         return 0;
-    const Location *location = Find(self, Region);
-    const char *file = location != nullptr && location->file != nullptr && LookupEnabled()
-                           ? location->file
-                           : kUnknownFile;
-    char text[512];
-    std::snprintf(text, sizeof text, "%s:%d", file, location != nullptr ? location->line : 0);
-    Game::Lua::PushString(L, text);
+    Game::Lua::PushString(L, Text(self, Region).c_str());
     return 1;
 }
 
@@ -300,5 +296,15 @@ const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};
 const Game::GlueModuleAutoRegister _glueAutoreg{&RegisterLuaFunctions};
 
 } // namespace
+
+std::string Text(void *object, bool region) {
+    const Location *location = Find(object, region);
+    const char *file = location != nullptr && location->file != nullptr && LookupEnabled()
+                           ? location->file
+                           : kUnknownFile;
+    char text[512];
+    std::snprintf(text, sizeof text, "%s:%d", file, location != nullptr ? location->line : 0);
+    return text;
+}
 
 } // namespace Frame::SourceLocation

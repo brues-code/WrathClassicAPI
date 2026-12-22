@@ -301,6 +301,7 @@ Conventions:
   - [`Region:GetSourceLocation()`](#regiongetsourcelocation)
   - [`GetSourceLocation()`](#getsourcelocation)
   - [`AddSourceLocationExclude(fileName)`](#addsourcelocationexcludefilename)
+  - [`Region:GetDebugName([preferParentKey])`](#regiongetdebugnamepreferparentkey)
 - [Reputation](#reputation)
   - [`GetFactionIDByIndex(factionIndex)`](#getfactionidbyindexfactionindex)
   - [`C_Reputation.GetFactionDataByIndex(factionSortIndex)`](#c_reputationgetfactiondatabyindexfactionsortindex)
@@ -413,6 +414,7 @@ Conventions:
   - [`GameTooltip:SetItemByID(itemID)`](#gametooltipsetitembyiditemid)
   - [`GameTooltip:SetInventoryItemByID(itemID)`](#gametooltipsetinventoryitembyiditemid)
   - [`GameTooltip:SetItemByGUID(itemGUID)`](#gametooltipsetitembyguiditemguid)
+  - [`GameTooltip:SetFrameStack([showHidden [, showRegions [, highlightIndexChanged]]])`](#gametooltipsetframestackshowhidden--showregions--highlightindexchanged)
 - [UI Color](#ui-color)
   - [`C_UIColor.GetColors()`](#c_uicolorgetcolors)
 - [Unit](#unit)
@@ -5441,6 +5443,36 @@ one does nothing. The names last until the interface reloads. The library's
 `Pools.lua` excludes itself, so a frame from `CreateFramePool` reports the
 line that acquired it.
 
+### `Region:GetDebugName([preferParentKey])`
+
+Returns a name for a frame, texture or font string that the debug tools can
+print:
+
+- an object with a global name: that name;
+- an object that its parent's table holds under a key: the parent's debug
+  name, a dot and the key (`"CharacterFrame.TitleBg"`). A key that starts with
+  a capital letter wins over one that does not;
+- an object with a parent but no key: the parent's debug name, a dot and the
+  object's address in lowercase hex (`"UIParent.1a2b3c4d"`);
+- an object with no parent: its address alone.
+
+With `preferParentKey`, a named object that has a parent uses the parent and
+key form too, or `"ParentName, ObjectName"` when no key holds it. The choice
+applies at every level of the chain. A parent whose debug name is `""` makes
+the result `""`.
+
+```lua
+local f = CreateFrame("Frame", "MyFrame", UIParent)
+f.Icon = f:CreateTexture()
+f.Icon:GetDebugName()           -- "MyFrame.Icon"
+f.Child = CreateFrame("Frame", "MyChild", f)
+f.Child:GetDebugName()          -- "MyChild"
+f.Child:GetDebugName(true)      -- "UIParent, MyFrame.Child"
+```
+
+In the last call, `MyFrame` also takes the parent form: `UIParent` holds it
+under no key, so it reads `"UIParent, MyFrame"`.
+
 ---
 
 ## Reputation
@@ -7764,6 +7796,61 @@ the GUID, it hides the tooltip and returns `false`. A non-string
 local guid = C_Item.GetItemGUID({equipmentSlotIndex = 16})
 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 GameTooltip:SetItemByGUID(guid)
+```
+
+### `GameTooltip:SetFrameStack([showHidden [, showRegions [, highlightIndexChanged]]])`
+
+Fills the tooltip with every frame under the cursor, shows it, and returns the
+highlighted frame or region. `/fstack` calls it to fill its tooltip.
+
+- The first line is `DEBUG_FRAMESTACK` and the cursor position in UI units.
+- The frames are grouped by strata from the top (one line per strata, such as
+  `DIALOG`), then sorted by level from the top. Each line is the level in angle
+  brackets and the frame's [debug name](#regiongetdebugnamepreferparentkey):
+  `"    <5> MyFrame"`.
+- Shown frames are blue (`FRAMESTACK_FRAME_COLOR`). Frames that are not shown
+  are grey (`FRAMESTACK_HIDDEN_COLOR`) and are listed only with `showHidden`.
+  A frame that has never been shown has no position yet, so it is not listed.
+- With `showRegions`, each frame's textures and font strings under the cursor
+  follow the frame, indented four more spaces, in cyan
+  (`FRAMESTACK_REGION_COLOR`). A frame that is not under the cursor but has a
+  region that is gets a grey line of its own.
+- Frames whose names start with `FrameStack` are left out, so the frame stack
+  tooltip does not list itself.
+
+One entry is highlighted: its line starts with `-->`. After the list come the
+highlighted entry's anchors and source:
+
+```
+ANCHORS
+   <1> TOPLEFT MyFrame TOPLEFT 0.00 0.00
+   <2> BOTTOMRIGHT MyFrame BOTTOMRIGHT 0.00 0.00
+SOURCE
+   Interface\AddOns\MyAddon\Core.lua:42
+```
+
+Each anchor line has the point, the relative object's debug name (empty for
+the screen), the relative point and the offsets in UI units. A point with no
+relative object is written as `"   <%d> %s %.2f %f.2"`, so its y offset
+ends in `.2` after six decimals. The source is
+[`GetSourceLocation`](#regiongetsourcelocation)'s text.
+
+Only frames and regions smaller than the screen can be highlighted, and
+`UIParent` and `WorldFrame` cannot. The highlight stays on the same position
+in the list between calls. `highlightIndexChanged` moves it that many entries
+down the list (negative: up). Past the last entry it wraps to the first, and
+above the first it wraps to the last.
+
+The return value is the highlighted frame or region, or nothing when no entry
+can be highlighted. The tooltip's `OnTooltipSetFrameStack` script runs before
+the tooltip shows, with the highlighted object (or `nil`) as its second
+argument:
+
+```lua
+FrameStackTooltip:HookScript("OnTooltipSetFrameStack", function(self, highlightFrame)
+    -- highlightFrame is the object marked "-->"
+end)
+local highlight = FrameStackTooltip:SetFrameStack(false, true, 1)
 ```
 
 ---

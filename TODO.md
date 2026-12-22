@@ -256,8 +256,9 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
 - [ ] ★ Points: `GetScaledRect`, `IsRectValid`, `GetPointByName`,
       `AdjustPointsOffset`, `ClearPointsOffset`, `SetPointsOffset`, `ClearPoint`,
       `GetUnscaledWidth/Height/Size`. `[C]` `frame/Points.cpp`. S–M.
-- [ ] `GetDebugName`, `GetParentKey`/`SetParentKey`/`ClearParentKey` (regions
-      and animations), `DesaturateHierarchy`,
+- [x] `GetDebugName` on frames, textures and font strings. `frame/DebugName.cpp`.
+- [ ] `GetDebugName` on animations, `GetParentKey`/`SetParentKey`/
+      `ClearParentKey` (regions and animations), `DesaturateHierarchy`,
       `GetFontHeight([calculated])`/`SetFontHeight` (font strings and Font
       objects), font string `GetAlphaGradient`/`ClearAlphaGradient`,
       `SetAttributeNoHandler`/`ClearAttribute(s)`/`ExecuteAttribute`,
@@ -273,8 +274,10 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       `GetDisplayText`, `GetNumLines`, `Set/GetVisibleTextByteLimit`,
       `SetSecureText`, `ResetInputMode`, `SetAlphabeticOnly`,
       `SetNumericFullRange`. `[C]` `editbox/Methods.cpp`. S–M.
-- [ ] Tooltips: `GameTooltip:AddSpellByID` (M), the `SetFrameStack` 3.80
-      arguments. `[C]` `tooltip/*`.
+- [ ] Tooltips: `GameTooltip:AddSpellByID` (M). `[C]` `tooltip/*`.
+- [x] `GameTooltip:SetFrameStack(showHidden, showRegions,
+      highlightIndexChanged)`: regions, the highlight, anchors, source and the
+      `OnTooltipSetFrameStack` argument. `tooltip/FrameStack.cpp`.
 
 ---
 
