@@ -2496,6 +2496,20 @@ enum Offsets {
     // bytes. So the title is a null-terminated C string at +0xB4.
     // (1.12's analog is at +0x9C — the layout drifted between builds.)
     OFF_QUEST_TITLE                    = 0xB4,
+    // QuestCache record fields (SMSG_QUEST_QUERY_RESPONSE as the handler
+    // stores it). GetQuestTag (0x005E0070) reads the QuestInfo.dbc ID at
+    // +0x14; IsQuestCompleteEx (0x005E0EA0) tests the template flags at +0x50.
+    OFF_QUEST_INFO_ID                  = 0x14,
+    OFF_QUEST_FLAGS                    = 0x50,
+
+    // QuestInfo.dbc (the quest "tag": Group, PvP, Raid, Dungeon, Heroic, ...).
+    // GetQuestTag looks the record up with WowClientDB::GetRecord (0x0065C290)
+    // on the store at 0x00AD4424: min ID at -0x8, max at -0xC, the record
+    // pointers at +0x8. A record is { int ID; const char *name } (localized).
+    VAR_QUESTINFO_DBC_MAX_INDEX        = 0x00AD4418,
+    VAR_QUESTINFO_DBC_MIN_INDEX        = 0x00AD441C,
+    VAR_QUESTINFO_DBC_INDEX_TABLE      = 0x00AD442C,
+    OFF_QUESTINFO_NAME                 = 0x04,
 
     // QUEST_TURNED_IN event hook. FUN_006D0E10 is the quest-complete processor,
     // invoked from the SMSG_QUESTGIVER_QUEST_COMPLETE handler (FUN_006D1110, the
@@ -2535,19 +2549,11 @@ enum Offsets {
     FUN_LOGIN_VERIFY_WORLD             = 0x00403DE0,
 
     // QUEST_REMOVED event hook. FUN_005E6940 rebuilds the quest-log display array
-    // on every quest-log change (and fires QUEST_LOG_UPDATE at the end);
-    // `__cdecl(uint)`. The array holds `{ questID, logIndex, isHeader, _ }` entries
-    // (stride 0x10) at VAR_QUESTLOG_ENTRIES, with the live count at
-    // VAR_QUESTLOG_ENTRY_COUNT — headers carry isHeader = 1, quests 0. Diffing a
-    // snapshot across a rebuild surfaces every removed quest regardless of cause
-    // (turn-in, abandon, auto-fail). Verified in Script_GetNumQuestLogEntries
-    // (FUN_005DF010) and the rebuild's own array writes.
+    // (VAR_QUEST_LOG_ENTRIES) on every quest-log change and fires
+    // QUEST_LOG_UPDATE at the end; `__cdecl(uint)`. Diffing a snapshot across a
+    // rebuild surfaces every removed quest regardless of cause (turn-in,
+    // abandon, auto-fail).
     FUN_QUESTLOG_REBUILD               = 0x005E6940,
-    VAR_QUESTLOG_ENTRIES               = 0x00C237B0,
-    VAR_QUESTLOG_ENTRY_COUNT           = 0x00C23AD0,
-    QUESTLOG_ENTRY_STRIDE              = 0x10,
-    OFF_QUESTLOG_ENTRY_QUEST_ID        = 0x00,
-    OFF_QUESTLOG_ENTRY_IS_HEADER       = 0x08,
 
     // Gossip-state arrays. Populated by `SMSG_GOSSIP_MESSAGE`'s handler
     // and read by the engine's `Script_GetGossip*` Lua functions. We
@@ -2671,6 +2677,11 @@ enum Offsets {
     VAR_GOSSIP_NPC_GUID               = 0x00C016F0,
     VAR_QUESTGIVER_GUID               = 0x00C0D648,
     VAR_GREETING_NPC_GUID             = 0x00C9D548,
+    // CGQuestInfo::m_currentQuest: the quest the questgiver panel shows (the
+    // detail, progress or reward step), set with the panel's text and left
+    // after the panel closes; 0 after entering the world. AcceptQuest
+    // (0x0058CD20) sends it.
+    VAR_QUEST_FRAME_QUEST_ID          = 0x00C0D65C,
 
     // Greeting quest arrays: available (offered) and active (in-log), 32
     // entries each, stride 0x214. Per-entry (`QuestGiverQuest`): questID
@@ -2724,7 +2735,8 @@ enum Offsets {
     //   i = GetQuestIndex(questID); i > 0 &&
     //   (IsQuestCompleteEx(i - 1, 1) || HasNoObjectives(i - 1))
     // GetQuestIndex: `int __cdecl(int questID)` -> 1-based log index, 0
-    //   when the quest is not in the log.
+    //   when the quest is not in the log (it walks all 50 rows, skipping
+    //   headers).
     // IsQuestCompleteEx: `BOOL __cdecl(uint logIndex0, BOOL requireObjectives)`
     //   -> objectives met; 0 for a failed or expired quest, a header, or a
     //   quest whose cache record is not loaded yet.
@@ -2733,6 +2745,25 @@ enum Offsets {
     FUN_QUEST_LOG_GET_QUEST_INDEX      = 0x005DEEB0,
     FUN_QUEST_IS_COMPLETE_EX           = 0x005E0EA0,
     FUN_QUEST_HAS_NO_OBJECTIVES        = 0x005E10B0,
+
+    // A player's quest log slots, as Script_IsUnitOnQuest (0x005E4070) reads a
+    // party member's: GetQuestLogEntry (0x005E0870, `this` = player +
+    // OFF_CGPLAYER_INFO) gives `[player + OFF_CGPLAYER_INFO] + 0x28 + slot *
+    // 0x14`, a { uint32 questID; uint32 state; uint16 counts[4]; uint32 time }
+    // per slot, 25 slots. It skips a player whose model is disabled
+    // (`player + 0xBC` & 0x10000).
+    OFF_PLAYER_QUEST_LOG               = 0x28,
+    PLAYER_QUEST_LOG_STRIDE            = 0x14,
+    PLAYER_QUEST_LOG_SLOTS             = 25,
+    OFF_OBJECT_MODEL_FLAGS             = 0xBC,
+    OBJECT_MODEL_FLAG_DISABLED         = 0x10000,
+
+    // Script_SendUniqueSignal `void __cdecl(int eventID)`: queues the event
+    // with no unit, once however often it is queued, for the next frame's
+    // deferred dispatch. QuestQueryCallback (0x005DE930), the engine's quest
+    // cache callback for the quest log, queues QUEST_LOG_UPDATE with it when a
+    // quest record arrives.
+    FUN_SCRIPT_SEND_UNIQUE_SIGNAL      = 0x00615020,
 
     // Engine event registry. The "table" at VAR_EVENT_TABLE is a
     // hash-bucketed name → entry map, not a flat array (different

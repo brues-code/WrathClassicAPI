@@ -25,6 +25,7 @@
 #include "Game.h"
 #include "Offsets.h"
 #include "event/Custom.h"
+#include "quest/Log.h"
 
 #include <cstdint>
 
@@ -47,21 +48,11 @@ QuestLogRebuild_t QuestLogRebuild_o = nullptr;
 // Collect the current log's quest questIDs (skipping category headers) into
 // `out`; returns the count written.
 int ReadLogQuests(uint32_t *out, int maxOut) {
-    const int count = *reinterpret_cast<const int *>(
-        static_cast<uintptr_t>(Offsets::VAR_QUESTLOG_ENTRY_COUNT));
-    const auto *base = reinterpret_cast<const uint8_t *>(
-        static_cast<uintptr_t>(Offsets::VAR_QUESTLOG_ENTRIES));
+    const int count = Quest::Log::RowCount();
     int n = 0;
-    for (int i = 0; i < count && n < maxOut; ++i) {
-        const uint8_t *entry = base + i * Offsets::QUESTLOG_ENTRY_STRIDE;
-        if (*reinterpret_cast<const uint32_t *>(
-                entry + Offsets::OFF_QUESTLOG_ENTRY_IS_HEADER) != 0)
-            continue; // category header, not a quest
-        const uint32_t questID = *reinterpret_cast<const uint32_t *>(
-            entry + Offsets::OFF_QUESTLOG_ENTRY_QUEST_ID);
-        if (questID != 0)
+    for (int i = 0; i < count && n < maxOut; ++i)
+        if (const uint32_t questID = Quest::Log::QuestIDForRow(i))
             out[n++] = questID;
-    }
     return n;
 }
 

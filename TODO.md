@@ -502,9 +502,10 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
 - [ ] ★ `C_QuestLog.GetQuestObjectives`, `IsOnQuest`, `GetQuestInfo`,
       `GetMaxNumQuests`, `GetMaxNumQuestsCanAccept`, `GetInfo` (table),
       `GetLogIndexForQuestID`, `IsComplete`. S each.
-- [ ] Globals absent from 3.3.5 but in 3.80: `GetQuestLogIndexByID`,
-      `IsQuestComplete`, `GetQuestID`, `HaveQuestData`, `CanAbandonQuest`
-      (S); `GetQuestTagInfo` (S–M, QuestInfo.dbc + quest cache).
+- [x] Globals absent from 3.3.5 but in 3.80: `GetQuestLogIndexByID`,
+      `IsQuestComplete`, `IsUnitOnQuestByQuestID`, `GetQuestID`,
+      `HaveQuestData`, `CanAbandonQuest`, `GetQuestTagInfo` +
+      `Enum.QuestTag` (src/quest/Log.cpp, Data.cpp, Info.cpp, Frame.cpp).
 - [ ] Super-tracking (`Get/SetSuperTrackedQuestID` + event),
       `QUEST_WATCH_LIST_CHANGED`, the C_QuestInfoSystem reward-spell wrappers. S.
 - [ ] Quest-map calls (`GetQuestUiMapID`, `GetQuestsOnMap`,

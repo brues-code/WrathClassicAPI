@@ -1,17 +1,15 @@
 # QuestLog
 
-A mix of modern accessors. Two flavors:
+Quest calls keyed by questID. Two kinds:
 
-* **Active-log** (`GetQuestIDForLogIndex`, `ReadyForTurnIn`) read the
-  player's current quest log array — the same data 3.3.5's
-  `GetQuestLogTitle(index)` exposes, but reshaped to match retail's
-  questID-keyed surface.
-* **Static-info** (`GetTitleForQuestID`, `RequestLoadQuestByID`) read
-  the `questcache.wdb` store keyed by questID; works for any quest
-  the engine has seen, even ones not in the player's log. Pair them:
-  call `RequestLoadQuestByID` when you want a quest, listen for
-  `QUEST_DATA_LOAD_RESULT`, then read with `GetTitleForQuestID` once
-  the event fires.
+* **Quest log** (`GetQuestIDForLogIndex`, `ReadyForTurnIn`,
+  `GetQuestLogIndexByID`, `IsQuestComplete`, `IsUnitOnQuestByQuestID`)
+  read the quests in your quest log, or a party member's.
+* **Quest data** (`GetTitleForQuestID`, `RequestLoadQuestByID`,
+  `HaveQuestData`, `GetQuestTagInfo`, `CanAbandonQuest`) read a quest's
+  details, which the client keeps for any quest it has seen, even one
+  not in your log. The client asks the server for a quest it has not
+  seen; the details arrive a moment later.
 
 ## `C_QuestLog.GetQuestIDForLogIndex(questLogIndex)`
 
@@ -56,6 +54,46 @@ loaded; for a quest in your log it almost always is.
 Returns `false` for a quest that is not in your log, still in progress,
 failed or expired. A missing or non-number `questID` raises the usage
 error.
+
+## `GetQuestLogIndexByID(questID)`
+
+Returns the quest log index of the quest: the index `GetQuestLogTitle`
+and the other quest log calls take, counting the header rows. Returns `0`
+when the quest is not in your log.
+
+```lua
+local index = GetQuestLogIndexByID(70)
+if index > 0 then
+    SelectQuestLogEntry(index)
+end
+```
+
+The index changes when the quest log changes. A missing or non-number
+`questID` raises `Usage: GetQuestLogIndexByID(questID)`.
+
+## `IsQuestComplete(questID)`
+
+Returns `true` when the quest is in your log and you can hand it in:
+its objectives are done, or it has none. Returns `false` for a quest
+that is not in your log, still in progress, failed or expired. It gives
+the same answer as `C_QuestLog.ReadyForTurnIn`.
+
+A missing or non-number `questID` raises `Usage: IsQuestComplete(questID`.
+
+## `IsUnitOnQuestByQuestID(questID, unit)`
+
+Returns `true` when `unit` has the quest in its quest log. `unit` can be
+`"player"` or a party member near enough for you to see; any other unit
+returns `false`.
+
+```lua
+if IsUnitOnQuestByQuestID(70, "party1") then
+    print(UnitName("party1") .. " is on it too")
+end
+```
+
+`questID` must be a number and `unit` a string, else the call raises
+`Usage: IsUnitOnQuestByQuestID(questID, "unit")`.
 
 ## `C_QuestLog.GetTitleForQuestID(questID)`
 
@@ -107,6 +145,97 @@ end
 
 Returns nothing — same as modern WoW. The completion event is the
 contract.
+
+## `HaveQuestData(questID)`
+
+Returns `true` when the client has the quest's details. When it does
+not, it returns `false` and asks the server for them; `QUEST_LOG_UPDATE`
+fires when they arrive, and from then on it returns `true`.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterEvent("QUEST_LOG_UPDATE")
+f:SetScript("OnEvent", function()
+    if HaveQuestData(12000) then
+        f:UnregisterAllEvents()
+        print(GetQuestTagInfo(12000))
+    end
+end)
+HaveQuestData(12000)
+```
+
+A `questID` of 0 or below returns `false` and asks for nothing. A missing
+or non-number `questID` raises `Usage: HaveQuestData(questID`.
+
+## `GetQuestTagInfo(questID)`
+
+Returns the quest's tag, the label quests like group, dungeon and raid
+quests carry:
+
+| Return | Type | |
+|---|---|---|
+| `tagID` | number | `Enum.QuestTag`: `Group` (1), `PvP` (41), `Raid` (62), `Dungeon` (81), `Legendary` (83), `Heroic` (85), `Raid10` (88), `Raid25` (89); or a tag the enum leaves out: Life (21), World Event (82), Escort (84) |
+| `tagName` | string | The tag's name, as `GetQuestLogTitle` gives it: `"Group"`, `"Dungeon"`, `"Raid (10)"`, ... |
+
+Returns nothing for a quest with no tag, and for a quest whose details
+the client does not have yet. Like `HaveQuestData`, it then asks the
+server for them, and `QUEST_LOG_UPDATE` fires when they arrive. It works
+for any quest, not only the ones in your log.
+
+```lua
+local tagID, tagName = GetQuestTagInfo(questID)
+if tagID == Enum.QuestTag.Dungeon then
+    print("dungeon quest: " .. tagName)
+end
+```
+
+A missing or non-number `questID` raises `Usage: GetQuestTagInfo(questID)`.
+
+## `Enum.QuestTag`
+
+| Name | Value |
+|---|---|
+| `Group` | 1 |
+| `PvP` | 41 |
+| `Raid` | 62 |
+| `Dungeon` | 81 |
+| `Legendary` | 83 |
+| `Heroic` | 85 |
+| `Raid10` | 88 |
+| `Raid25` | 89 |
+| `Scenario` | 98 |
+| `Account` | 102 |
+| `Delve` | 288 |
+
+`Enum.QuestTagMeta` holds `NumValues` (11), `MinValue` (1) and
+`MaxValue` (288).
+
+## `CanAbandonQuest(questID)`
+
+Returns `true` when you could abandon the quest. Every quest can be
+abandoned once the client has its details; until then (see
+`HaveQuestData`) it returns `false` and asks the server for them. A
+`questID` of 0 or below returns `false`.
+
+A missing or non-number `questID` raises `Usage: CanAbandonQuest(questID)`.
+
+## `GetQuestID()`
+
+Returns the questID of the quest the quest giver window shows: the quest
+you are offered, the one you are handing in, or the one whose rewards
+you are picking. Use it in `QUEST_DETAIL`, `QUEST_PROGRESS` and
+`QUEST_COMPLETE` handlers.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterEvent("QUEST_DETAIL")
+f:SetScript("OnEvent", function()
+    print("offered quest " .. GetQuestID() .. ": " .. GetTitleText())
+end)
+```
+
+After the window closes it still returns the last quest. It is `0` until
+a quest giver has shown you a quest.
 
 ## `C_QuestLog.IsQuestFlaggedCompleted(questID)`
 

@@ -11,29 +11,39 @@
 // You should have received a copy of the GNU General Public License along with
 // WrathClassicAPI. If not, see <https://www.gnu.org/licenses/>.
 
-// `C_QuestLog.GetQuestIDForLogIndex(questLogIndex)` and
-// `C_QuestLog.ReadyForTurnIn(questID)` — modern WoW backports. Both
-// read the same engine-side quest log array that
-// `Script_GetQuestLogTitle` (FUN_005E5CC0) walks. The log holds
-// quests AND category headers; helpers below skip headers (`+0x08
-// != 0`) so callers see modern questID-keyed semantics.
+// Quest log lookups by questID.
+//
+// As 3.80.2 has them (WowClassicGM-China.exe 3.80.2.69496, the quest log
+// table at 0x1444CAAF0):
+//   - GetQuestLogIndexByID(questID) (FUN_141704070): the 1-based row, 0 when
+//     the quest is not in the log.
+//   - IsQuestComplete(questID) (FUN_141704F20): in the log and ready to hand
+//     in (objectives met, or none).
+//   - IsUnitOnQuestByQuestID(questID, unit) (FUN_1416FCC80): the unit has the
+//     quest in its log. 3.3.5's IsUnitOnQuest (0x005E4070) shows which units
+//     those are: the player and the party members near enough to be seen.
+// Each raises its "Usage:" line (luaL_error) for a missing or non-number
+// questID, and reads the number as lua_tointeger does.
+//
+// And the modern C_QuestLog.GetQuestIDForLogIndex and ReadyForTurnIn.
 
 #include "quest/Log.h"
 
 #include "Game.h"
 #include "Offsets.h"
+#include "lua/Arg.h"
+#include "object/Object.h"
+#include "unit/Resolve.h"
 
 #include <cstdint>
 
 namespace Quest::Log {
 
 bool IsReadyForTurnIn(uint32_t questID) {
-    using GetQuestIndex_t = int(__cdecl *)(int questID);
     using IsQuestCompleteEx_t = int(__cdecl *)(uint32_t logIndex0, int requireObjectives);
     using HasNoObjectives_t = bool(__cdecl *)(uint32_t logIndex0);
 
-    const int index1 = reinterpret_cast<GetQuestIndex_t>(
-        Offsets::FUN_QUEST_LOG_GET_QUEST_INDEX)(static_cast<int>(questID));
+    const int index1 = IndexForQuestID(static_cast<int>(questID));
     if (index1 <= 0)
         return false;
     const uint32_t index0 = static_cast<uint32_t>(index1 - 1);
@@ -43,39 +53,59 @@ bool IsReadyForTurnIn(uint32_t questID) {
 
 namespace {
 
-// Returns base pointer of the active entry array. Used by both
-// helpers below; kept as a one-liner to keep the call sites tidy.
-inline const uint8_t *EntriesBase() {
-    return reinterpret_cast<const uint8_t *>(Offsets::VAR_QUEST_LOG_ENTRIES);
+// The questID argument of the legacy globals: lua_tointeger's int.
+int QuestIDArg(void *L) {
+    return static_cast<int32_t>(Game::Lua::Arg::ToInteger64(Game::Lua::ToNumber(L, 1)));
 }
 
-inline int EntryCount() {
-    return *reinterpret_cast<const int *>(Offsets::VAR_QUEST_LOG_COUNT);
+// The unit has `questID` in one of its quest log slots: the player, or a party
+// member the client can see (Script_IsUnitOnQuest's test).
+bool UnitHasQuest(const char *token, int questID) {
+    const uint64_t guid = Unit::GuidForToken(token);
+    using IsMember_t = int(__cdecl *)(const uint64_t *guid);
+    if (guid == 0 || reinterpret_cast<IsMember_t>(Offsets::FUN_PARTY_IS_MEMBER)(&guid) == 0)
+        return false;
+    const void *player = Object::ByGuid(guid, Offsets::OBJ_FLAGS_PLAYER);
+    if (player == nullptr ||
+        (Object::Read<uint32_t>(player, Offsets::OFF_OBJECT_MODEL_FLAGS) & Offsets::OBJECT_MODEL_FLAG_DISABLED) != 0)
+        return false;
+    const auto *data = Object::Read<const uint8_t *>(player, Offsets::OFF_CGPLAYER_INFO);
+    if (data == nullptr)
+        return false;
+    for (int slot = 0; slot < Offsets::PLAYER_QUEST_LOG_SLOTS; ++slot)
+        if (Object::Read<int32_t>(data, Offsets::OFF_PLAYER_QUEST_LOG + slot * Offsets::PLAYER_QUEST_LOG_STRIDE) ==
+            questID)
+            return true;
+    return false;
 }
 
-inline const uint8_t *EntryAt(int index0) {
-    return EntriesBase() + static_cast<size_t>(index0) * Offsets::QUEST_LOG_ENTRY_STRIDE;
+int __cdecl Script_GetQuestLogIndexByID(void *L) {
+    if (!Game::Lua::IsNumber(L, 1))
+        return Game::Lua::Error(L, "Usage: GetQuestLogIndexByID(questID)");
+    Game::Lua::PushNumber(L, static_cast<double>(IndexForQuestID(QuestIDArg(L))));
+    return 1;
 }
 
-inline bool IsHeader(const uint8_t *entry) {
-    return *reinterpret_cast<const uint32_t *>(entry + Offsets::OFF_QUEST_LOG_IS_HEADER) != 0;
+int __cdecl Script_IsQuestComplete(void *L) {
+    if (!Game::Lua::IsNumber(L, 1))
+        return Game::Lua::Error(L, "Usage: IsQuestComplete(questID");
+    Game::Lua::PushBool(L, IsReadyForTurnIn(static_cast<uint32_t>(QuestIDArg(L))));
+    return 1;
+}
+
+int __cdecl Script_IsUnitOnQuestByQuestID(void *L) {
+    if (!Game::Lua::IsNumber(L, 1) || !Game::Lua::IsString(L, 2))
+        return Game::Lua::Error(L, "Usage: IsUnitOnQuestByQuestID(questID, \"unit\")");
+    const int questID = QuestIDArg(L);
+    Game::Lua::PushBool(L, questID != 0 && UnitHasQuest(Game::Lua::ToString(L, 2), questID));
+    return 1;
 }
 
 int __cdecl Script_GetQuestIDForLogIndex(void *L) {
     if (!Game::Lua::IsNumber(L, 1))
         return Game::Lua::ArgError(L, 1,
             "Usage: C_QuestLog.GetQuestIDForLogIndex(questLogIndex)");
-    const int index1 = static_cast<int>(Game::Lua::ToNumber(L, 1));
-    const int index0 = index1 - 1;
-    if (index0 < 0 || index0 >= EntryCount())
-        return 0;
-
-    const uint8_t *entry = EntryAt(index0);
-    if (IsHeader(entry))
-        return 0;
-
-    const uint32_t questID =
-        *reinterpret_cast<const uint32_t *>(entry + Offsets::OFF_QUEST_LOG_QUEST_ID);
+    const uint32_t questID = QuestIDForRow(static_cast<int>(Game::Lua::ToNumber(L, 1)) - 1);
     if (questID == 0)
         return 0;
     Game::Lua::PushNumber(L, static_cast<double>(questID));
@@ -95,6 +125,9 @@ int __cdecl Script_ReadyForTurnIn(void *L) {
 }
 
 void RegisterLuaFunctions() {
+    Game::Lua::RegisterGlobalFunction("GetQuestLogIndexByID", &Script_GetQuestLogIndexByID);
+    Game::Lua::RegisterGlobalFunction("IsQuestComplete", &Script_IsQuestComplete);
+    Game::Lua::RegisterGlobalFunction("IsUnitOnQuestByQuestID", &Script_IsUnitOnQuestByQuestID);
     Game::Lua::RegisterTableFunction("C_QuestLog", "GetQuestIDForLogIndex",
                                      &Script_GetQuestIDForLogIndex);
     Game::Lua::RegisterTableFunction("C_QuestLog", "ReadyForTurnIn",
