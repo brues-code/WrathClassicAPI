@@ -74,3 +74,59 @@ local deps = { C_AddOns.GetAddOnOptionalDependencies("MyAddon") }
 Returns nothing for an addon without optional dependencies or one that
 isn't installed. The required list (`## Dependencies`) comes from the
 stock `GetAddOnDependencies`.
+
+## `/reload` picks up new addons and new files
+
+`/reload` reads the addon folders again, as a restart of the game does:
+
+- A new folder under `Interface\AddOns\` loads as an addon.
+- A new file in an addon loads. Add the file and its TOC line, then
+  `/reload`.
+- A file that you deleted no longer loads.
+- A change to a `##` TOC line takes effect, for example to
+  `## SavedVariables:` or `## Dependencies:`.
+- The first SavedVariables file that a new addon saves is kept.
+- A deleted addon folder leaves the addon list.
+
+A return to character select does the same for the AddOns list there.
+Folders whose names start with a dot, such as `.git`, are not read.
+
+## Modern TOC files
+
+An addon `.toc` written for modern clients loads:
+
+- `## Interface:` can hold a list of versions. The addon is up to date when
+  `30300` is anywhere in the list.
+- A file line can hold `[...]` directives. `[Game]` reads `Wrath`,
+  `[Family]` reads `Classic` and `[TextLocale]` reads your locale.
+  `[AllowLoadGameType wrath]`, `[AllowLoadTextLocale <locale>]` and
+  `[AllowLoad game]` decide whether the file loads. All the conditions on a
+  line must pass.
+
+```
+## Interface: 110000, 40400, 30300
+## Title: MyAddon
+Core.lua
+Locales\[TextLocale].lua
+Wrath.lua [AllowLoadGameType wrath]
+```
+
+## SavedVariables loaded first
+
+An addon whose TOC has `## LoadSavedVariablesFirst: 1` gets its
+SavedVariables before its files run. Code at file scope sees the saved
+values, and does not have to wait for `ADDON_LOADED`. Values that the addon
+writes at file scope are kept.
+
+```
+## SavedVariables: MyAddonDB
+## LoadSavedVariablesFirst: 1
+```
+
+```lua
+-- In MyAddon's file:
+local db = MyAddonDB   -- the saved table, not nil
+```
+
+A SavedVariables file exists only after the first save, so at the first
+login the value is still `nil`.

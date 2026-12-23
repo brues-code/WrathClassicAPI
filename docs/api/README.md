@@ -21,6 +21,9 @@ installation and build instructions.
   - [`C_AddOns.GetAddOnLocalTable(name)`](AddOns.md#c_addonsgetaddonlocaltablename)
   - [`C_AddOns.IsAddOnLoaded(name)`](AddOns.md#c_addonsisaddonloadedname)
   - [`C_AddOns.GetAddOnOptionalDependencies(name)`](AddOns.md#c_addonsgetaddonoptionaldependenciesname)
+  - [`/reload` picks up new addons and new files](AddOns.md#reload-picks-up-new-addons-and-new-files)
+  - [Modern TOC files](AddOns.md#modern-toc-files)
+  - [SavedVariables loaded first](AddOns.md#savedvariables-loaded-first)
 
 - [Buttons](Buttons.md)
   - [`Button:SetEnabled([enabled])`](Buttons.md#buttonsetenabledenabled)
