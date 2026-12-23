@@ -24,6 +24,16 @@
 //     neither, so a cached quest can be abandoned.
 // Both raise their "Usage:" line (luaL_error) for a missing or non-number
 // questID.
+//
+// C_QuestLog, as its 3.80.2 registration (FUN_140D8E400) has it:
+//   - GetQuestInfo(questID) (FUN_140D8D7D0 → FUN_1417000A0): the title, nil
+//     for an uncached quest.
+//   - ShouldShowQuestRewards(questID) (FUN_140D8E320 → FUN_1417003C0): the
+//     quest does not hide its rewards (QUEST_FLAGS_HIDDEN_REWARDS); false
+//     for an uncached quest.
+//   - IsQuestFromContentPush(questID) (FUN_140D8E0F0): false; the list it
+//     searches does not exist here.
+// They read questID as an int32 argument (Game::Lua::Arg::Int32).
 
 #include "Game.h"
 #include "Offsets.h"
@@ -67,9 +77,43 @@ int __cdecl Script_CanAbandonQuest(void *L) {
     return 1;
 }
 
-// Enum.QuestTag and its Meta, as C_QuestLog's registration (FUN_140D8E400)
-// has them. QuestInfo.dbc also has Life (21), World Event (82) and Escort
-// (84), which the enum leaves out.
+int __cdecl Script_GetQuestInfo(void *L) {
+    int32_t questID = 0;
+    Game::Lua::Arg::Int32(L, 1, "Usage: local title = C_QuestLog.GetQuestInfo(questID)", questID);
+    const uint8_t *quest = Data::Load(questID);
+    if (quest == nullptr)
+        return 0;
+    Game::Lua::PushString(L, reinterpret_cast<const char *>(quest + Offsets::OFF_QUEST_TITLE));
+    return 1;
+}
+
+int __cdecl Script_ShouldShowQuestRewards(void *L) {
+    int32_t questID = 0;
+    Game::Lua::Arg::Int32(L, 1, "Usage: local shouldShow = C_QuestLog.ShouldShowQuestRewards(questID)", questID);
+    const uint8_t *quest = Data::Load(questID);
+    Game::Lua::PushBool(L, quest != nullptr &&
+                               (Object::Read<uint32_t>(quest, Offsets::OFF_QUEST_FLAGS) &
+                                Offsets::QUEST_FLAG_HIDDEN_REWARDS) == 0);
+    return 1;
+}
+
+int __cdecl Script_IsQuestFromContentPush(void *L) {
+    int32_t questID = 0;
+    Game::Lua::Arg::Int32(L, 1, "Usage: local isFromContentPush = C_QuestLog.IsQuestFromContentPush(questID)",
+                          questID);
+    Game::Lua::PushBool(L, false);
+    return 1;
+}
+
+// Enum.QuestFrequency, Enum.QuestTag and their Meta, as C_QuestLog's
+// registration (FUN_140D8E400) has them. QuestInfo.dbc also has Life (21),
+// World Event (82) and Escort (84), which the enum leaves out.
+constexpr Game::Lua::EnumIntegerEntry kQuestFrequency[] = {
+    {"Default", 0}, {"Daily", 1}, {"Weekly", 2}, {"ResetByScheduler", 3},
+};
+constexpr Game::Lua::EnumIntegerEntry kQuestFrequencyMeta[] = {
+    {"NumValues", 4}, {"MinValue", 0}, {"MaxValue", 3},
+};
 constexpr Game::Lua::EnumIntegerEntry kQuestTag[] = {
     {"Group", 1},       {"PvP", 41},     {"Raid", 62},     {"Dungeon", 81},   {"Legendary", 83}, {"Heroic", 85},
     {"Raid10", 88},     {"Raid25", 89},  {"Scenario", 98}, {"Account", 102},  {"Delve", 288},
@@ -81,6 +125,13 @@ constexpr Game::Lua::EnumIntegerEntry kQuestTagMeta[] = {
 void RegisterLuaFunctions() {
     Game::Lua::RegisterGlobalFunction("GetQuestTagInfo", &Script_GetQuestTagInfo);
     Game::Lua::RegisterGlobalFunction("CanAbandonQuest", &Script_CanAbandonQuest);
+    Game::Lua::RegisterTableFunction("C_QuestLog", "GetQuestInfo", &Script_GetQuestInfo);
+    Game::Lua::RegisterTableFunction("C_QuestLog", "ShouldShowQuestRewards", &Script_ShouldShowQuestRewards);
+    Game::Lua::RegisterTableFunction("C_QuestLog", "IsQuestFromContentPush", &Script_IsQuestFromContentPush);
+    Game::Lua::RegisterIntegerEnum("Enum", "QuestFrequency", kQuestFrequency,
+                                   static_cast<int>(std::size(kQuestFrequency)));
+    Game::Lua::RegisterIntegerEnum("Enum", "QuestFrequencyMeta", kQuestFrequencyMeta,
+                                   static_cast<int>(std::size(kQuestFrequencyMeta)));
     Game::Lua::RegisterIntegerEnum("Enum", "QuestTag", kQuestTag, static_cast<int>(std::size(kQuestTag)));
     Game::Lua::RegisterIntegerEnum("Enum", "QuestTagMeta", kQuestTagMeta, static_cast<int>(std::size(kQuestTagMeta)));
 }

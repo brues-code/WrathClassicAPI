@@ -51,4 +51,14 @@ inline int IndexForQuestID(int questID) {
 // failed or expired quest.
 bool IsReadyForTurnIn(uint32_t questID);
 
+// The engine's IsQuestCompleteEx(row, requireObjectives = 1) for the quest's
+// row: its objectives are met (false for one not in the log, failed, expired,
+// or with nothing to do).
+bool ObjectivesComplete(int questID);
+
+// The local player's quest log slot holding the quest (PLAYER_QUEST_LOG_*:
+// questID, state, the uint16 objective counts at OFF_PLAYER_QUEST_LOG_COUNTS),
+// or null when the quest is not in the log.
+const uint8_t *PlayerSlot(int questID);
+
 } // namespace Quest::Log

@@ -25,6 +25,12 @@
 // Each raises its "Usage:" line (luaL_error) for a missing or non-number
 // questID, and reads the number as lua_tointeger does.
 //
+// C_QuestLog, as its 3.80.2 registration (FUN_140D8E400) has it:
+//   - GetMaxNumQuests() (FUN_140D8D690), GetMaxNumQuestsCanAccept()
+//     (FUN_140D8D720): 25.
+//   - IsOnQuest(questID) (FUN_140D8DEE0): the quest is in one of the player's
+//     quest log slots (3.3.5's CGQuestLog::IsOnQuest).
+//
 // And the modern C_QuestLog.GetQuestIDForLogIndex and ReadyForTurnIn.
 
 #include "quest/Log.h"
@@ -33,14 +39,20 @@
 #include "Offsets.h"
 #include "lua/Arg.h"
 #include "object/Object.h"
+#include "unit/Player.h"
 #include "unit/Resolve.h"
 
 #include <cstdint>
 
 namespace Quest::Log {
 
+namespace {
+
+using IsQuestCompleteEx_t = int(__cdecl *)(uint32_t logIndex0, int requireObjectives);
+
+} // namespace
+
 bool IsReadyForTurnIn(uint32_t questID) {
-    using IsQuestCompleteEx_t = int(__cdecl *)(uint32_t logIndex0, int requireObjectives);
     using HasNoObjectives_t = bool(__cdecl *)(uint32_t logIndex0);
 
     const int index1 = IndexForQuestID(static_cast<int>(questID));
@@ -49,6 +61,27 @@ bool IsReadyForTurnIn(uint32_t questID) {
     const uint32_t index0 = static_cast<uint32_t>(index1 - 1);
     return reinterpret_cast<IsQuestCompleteEx_t>(Offsets::FUN_QUEST_IS_COMPLETE_EX)(index0, 1) != 0 ||
            reinterpret_cast<HasNoObjectives_t>(Offsets::FUN_QUEST_HAS_NO_OBJECTIVES)(index0);
+}
+
+bool ObjectivesComplete(int questID) {
+    // The engine passes GetQuestIndex(questID) - 1 as it is: -1 for a quest
+    // not in the log, which IsQuestCompleteEx rejects.
+    const auto index0 = static_cast<uint32_t>(IndexForQuestID(questID) - 1);
+    return reinterpret_cast<IsQuestCompleteEx_t>(Offsets::FUN_QUEST_IS_COMPLETE_EX)(index0, 1) != 0;
+}
+
+const uint8_t *PlayerSlot(int questID) {
+    const int row = IndexForQuestID(questID) - 1;
+    const void *player = Unit::LocalPlayer();
+    if (row < 0 || player == nullptr)
+        return nullptr;
+    const auto *entry = reinterpret_cast<const uint8_t *>(static_cast<uintptr_t>(Offsets::VAR_QUEST_LOG_ENTRIES)) +
+                        static_cast<uintptr_t>(row) * Offsets::QUEST_LOG_ENTRY_STRIDE;
+    const auto slot = Object::Read<uint32_t>(entry, Offsets::OFF_QUEST_LOG_SLOT);
+    const auto *data = Object::Read<const uint8_t *>(player, Offsets::OFF_CGPLAYER_INFO);
+    if (slot >= static_cast<uint32_t>(Offsets::PLAYER_QUEST_LOG_SLOTS) || data == nullptr)
+        return nullptr;
+    return data + Offsets::OFF_PLAYER_QUEST_LOG + slot * Offsets::PLAYER_QUEST_LOG_STRIDE;
 }
 
 namespace {
@@ -101,6 +134,27 @@ int __cdecl Script_IsUnitOnQuestByQuestID(void *L) {
     return 1;
 }
 
+// The log holds as many quests as the player has quest log slots. 3.80.2
+// gives 20 for GetMaxNumQuestsCanAccept on an account its client flags
+// (FUN_140D8D720); 3.3.5 has no such limit.
+int __cdecl Script_GetMaxNumQuests(void *L) {
+    Game::Lua::PushNumber(L, Offsets::PLAYER_QUEST_LOG_SLOTS);
+    return 1;
+}
+
+int __cdecl Script_GetMaxNumQuestsCanAccept(void *L) {
+    Game::Lua::PushNumber(L, Offsets::PLAYER_QUEST_LOG_SLOTS);
+    return 1;
+}
+
+int __cdecl Script_IsOnQuest(void *L) {
+    int32_t questID = 0;
+    Game::Lua::Arg::Int32(L, 1, "Usage: local isOnQuest = C_QuestLog.IsOnQuest(questID)", questID);
+    using HasQuest_t = int(__cdecl *)(int questID);
+    Game::Lua::PushBool(L, reinterpret_cast<HasQuest_t>(Offsets::FUN_QUEST_LOG_HAS_QUEST)(questID) != 0);
+    return 1;
+}
+
 int __cdecl Script_GetQuestIDForLogIndex(void *L) {
     if (!Game::Lua::IsNumber(L, 1))
         return Game::Lua::ArgError(L, 1,
@@ -128,6 +182,9 @@ void RegisterLuaFunctions() {
     Game::Lua::RegisterGlobalFunction("GetQuestLogIndexByID", &Script_GetQuestLogIndexByID);
     Game::Lua::RegisterGlobalFunction("IsQuestComplete", &Script_IsQuestComplete);
     Game::Lua::RegisterGlobalFunction("IsUnitOnQuestByQuestID", &Script_IsUnitOnQuestByQuestID);
+    Game::Lua::RegisterTableFunction("C_QuestLog", "GetMaxNumQuests", &Script_GetMaxNumQuests);
+    Game::Lua::RegisterTableFunction("C_QuestLog", "GetMaxNumQuestsCanAccept", &Script_GetMaxNumQuestsCanAccept);
+    Game::Lua::RegisterTableFunction("C_QuestLog", "IsOnQuest", &Script_IsOnQuest);
     Game::Lua::RegisterTableFunction("C_QuestLog", "GetQuestIDForLogIndex",
                                      &Script_GetQuestIDForLogIndex);
     Game::Lua::RegisterTableFunction("C_QuestLog", "ReadyForTurnIn",

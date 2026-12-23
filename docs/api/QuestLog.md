@@ -3,12 +3,14 @@
 Quest calls keyed by questID. Two kinds:
 
 * **Quest log** (`GetQuestIDForLogIndex`, `ReadyForTurnIn`,
-  `GetQuestLogIndexByID`, `IsQuestComplete`, `IsUnitOnQuestByQuestID`)
-  read the quests in your quest log, or a party member's.
+  `GetQuestLogIndexByID`, `IsQuestComplete`, `IsOnQuest`,
+  `IsUnitOnQuestByQuestID`, `GetMaxNumQuests`) read the quests in your
+  quest log, or a party member's.
 * **Quest data** (`GetTitleForQuestID`, `RequestLoadQuestByID`,
-  `HaveQuestData`, `GetQuestTagInfo`, `CanAbandonQuest`) read a quest's
-  details, which the client keeps for any quest it has seen, even one
-  not in your log. The client asks the server for a quest it has not
+  `HaveQuestData`, `GetQuestInfo`, `GetQuestObjectives`,
+  `GetQuestTagInfo`, `CanAbandonQuest`, `ShouldShowQuestRewards`) read a
+  quest's details, which the client keeps for any quest it has seen, even
+  one not in your log. The client asks the server for a quest it has not
   seen; the details arrive a moment later.
 
 ## `C_QuestLog.GetQuestIDForLogIndex(questLogIndex)`
@@ -70,6 +72,30 @@ end
 
 The index changes when the quest log changes. A missing or non-number
 `questID` raises `Usage: GetQuestLogIndexByID(questID)`.
+
+## `C_QuestLog.IsOnQuest(questID)`
+
+Returns `true` when the quest is in your quest log, whether it is in
+progress, complete or failed.
+
+```lua
+if not C_QuestLog.IsOnQuest(70) then
+    print("pick up Hare Today, Gone Tomorrow")
+end
+```
+
+A missing `questID`, or one that is not a number from -2147483648 to
+2147483647, raises
+`Usage: local isOnQuest = C_QuestLog.IsOnQuest(questID)`.
+
+## `C_QuestLog.GetMaxNumQuests()` / `C_QuestLog.GetMaxNumQuestsCanAccept()`
+
+Both return `25`, the number of quests your quest log holds.
+
+```lua
+local _, numQuests = GetNumQuestLogEntries()
+print(("%d of %d quests"):format(numQuests, C_QuestLog.GetMaxNumQuests()))
+```
 
 ## `IsQuestComplete(questID)`
 
@@ -167,6 +193,50 @@ HaveQuestData(12000)
 A `questID` of 0 or below returns `false` and asks for nothing. A missing
 or non-number `questID` raises `Usage: HaveQuestData(questID`.
 
+## `C_QuestLog.GetQuestInfo(questID)`
+
+Returns the quest's title, for any quest, in your log or not. Returns
+`nil` when the client does not have the quest's details yet; it then
+asks the server for them, and `QUEST_LOG_UPDATE` fires when they arrive
+(see `HaveQuestData`).
+
+```lua
+print(C_QuestLog.GetQuestInfo(70)) -- "Hare Today, Gone Tomorrow"
+```
+
+A missing or non-number `questID` raises
+`Usage: local title = C_QuestLog.GetQuestInfo(questID)`.
+
+## `C_QuestLog.GetQuestObjectives(questID)`
+
+Returns an array with a table per objective of the quest, in the order
+the quest log lists them:
+
+| Field | Type | |
+|---|---|---|
+| `text` | string | The objective as the quest log shows it, e.g. `"Kobold Vermin slain: 3/10"` |
+| `type` | string | `"monster"`, `"object"`, `"item"`, `"player"` (players to kill), `"reputation"`, `"event"` (something to do, like exploring a place), or `"log"` (the quest's objective text, once everything is done) |
+| `finished` | bool | The objective is done |
+| `numFulfilled` | number | How many you have: kills, or the items you carry (bank included, at most `numRequired`). For an `event`, `reputation` or `log` objective, 1 when done, else 0 |
+| `numRequired` | number | How many the objective needs; 1 for an `event`, `reputation` or `log` objective |
+
+```lua
+for _, objective in ipairs(C_QuestLog.GetQuestObjectives(questID) or {}) do
+    print(objective.text, objective.finished and "done" or "")
+end
+```
+
+For a quest that is not in your log the progress is 0 and nothing is
+finished. A quest with nothing to do but talk to someone gives an empty
+array. Returns `nil` when the client does
+not have the quest's details yet; it then asks the server for them, and
+`QUEST_LOG_UPDATE` fires when they arrive. A creature, object or item
+name the client has not seen shows as a space until its name arrives;
+`QUEST_LOG_UPDATE` fires then too.
+
+A missing or non-number `questID` raises
+`Usage: local objectives = C_QuestLog.GetQuestObjectives(questID)`.
+
 ## `GetQuestTagInfo(questID)`
 
 Returns the quest's tag, the label quests like group, dungeon and raid
@@ -218,6 +288,34 @@ abandoned once the client has its details; until then (see
 `questID` of 0 or below returns `false`.
 
 A missing or non-number `questID` raises `Usage: CanAbandonQuest(questID)`.
+
+## `C_QuestLog.ShouldShowQuestRewards(questID)`
+
+Returns `true` unless the quest hides its rewards until you hand it in.
+Returns `false` when the client does not have the quest's details yet; it
+then asks the server for them (see `HaveQuestData`).
+
+A missing or non-number `questID` raises
+`Usage: local shouldShow = C_QuestLog.ShouldShowQuestRewards(questID)`.
+
+## `C_QuestLog.IsQuestFromContentPush(questID)`
+
+Always returns `false`: no quest comes from a content push.
+
+A missing or non-number `questID` raises
+`Usage: local isFromContentPush = C_QuestLog.IsQuestFromContentPush(questID)`.
+
+## `Enum.QuestFrequency`
+
+| Name | Value |
+|---|---|
+| `Default` | 0 |
+| `Daily` | 1 |
+| `Weekly` | 2 |
+| `ResetByScheduler` | 3 |
+
+`Enum.QuestFrequencyMeta` holds `NumValues` (4), `MinValue` (0) and
+`MaxValue` (3).
 
 ## `GetQuestID()`
 

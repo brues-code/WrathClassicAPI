@@ -2501,6 +2501,25 @@ enum Offsets {
     // +0x14; IsQuestCompleteEx (0x005E0EA0) tests the template flags at +0x50.
     OFF_QUEST_INFO_ID                  = 0x14,
     OFF_QUEST_FLAGS                    = 0x50,
+    QUEST_FLAG_HIDDEN_REWARDS          = 0x200,
+    // The objectives, as GetNumQuestLeaderBoards (0x005E1300) counts them:
+    // the "event" text (char[512], an objective when not empty), 4 creature
+    // or game object objectives (ID < 0 a game object) with their required
+    // counts, 6 items to collect with their counts (one is no objective when
+    // it is the item that starts the quest and only 1 is needed), 4
+    // intermediate items, a friendly faction, and players to kill.
+    OFF_QUEST_FRIENDLY_FACTION         = 0x1C,
+    OFF_QUEST_STARTING_ITEM            = 0x4C,
+    OFF_QUEST_END_TEXT                 = 0x1A24,
+    OFF_QUEST_OBJECTIVE_ID             = 0x1C24,
+    OFF_QUEST_OBJECTIVE_COUNT          = 0x1C34,
+    OFF_QUEST_COLLECT_ITEM_ID          = 0x1C44,
+    OFF_QUEST_COLLECT_ITEM_COUNT       = 0x1C5C,
+    OFF_QUEST_INTERMEDIATE_ITEM_ID     = 0x1C74,
+    OFF_QUEST_PLAYERS_KILLED           = 0x2098,
+    QUEST_OBJECTIVES                   = 4,
+    QUEST_COLLECT_ITEMS                = 6,
+    QUEST_INTERMEDIATE_ITEMS           = 4,
 
     // QuestInfo.dbc (the quest "tag": Group, PvP, Raid, Dungeon, Heroic, ...).
     // GetQuestTag looks the record up with WowClientDB::GetRecord (0x0065C290)
@@ -2728,6 +2747,7 @@ enum Offsets {
     VAR_QUEST_LOG_COUNT                = 0x00C23AD0,
     QUEST_LOG_ENTRY_STRIDE             = 0x10,
     OFF_QUEST_LOG_QUEST_ID             = 0x00,
+    OFF_QUEST_LOG_SLOT                 = 0x04,
     OFF_QUEST_LOG_IS_HEADER            = 0x08,
 
     // The engine's "ready to turn in" test, as GetGossipActiveQuests,
@@ -2750,11 +2770,13 @@ enum Offsets {
     // party member's: GetQuestLogEntry (0x005E0870, `this` = player +
     // OFF_CGPLAYER_INFO) gives `[player + OFF_CGPLAYER_INFO] + 0x28 + slot *
     // 0x14`, a { uint32 questID; uint32 state; uint16 counts[4]; uint32 time }
-    // per slot, 25 slots. It skips a player whose model is disabled
+    // per slot, 25 slots (PLAYER_QUEST_LOG_1_1 .. PLAYER_QUEST_LOG_25_5: the
+    // most quests a log can hold). It skips a player whose model is disabled
     // (`player + 0xBC` & 0x10000).
     OFF_PLAYER_QUEST_LOG               = 0x28,
     PLAYER_QUEST_LOG_STRIDE            = 0x14,
     PLAYER_QUEST_LOG_SLOTS             = 25,
+    OFF_PLAYER_QUEST_LOG_COUNTS        = 0x08,
     OFF_OBJECT_MODEL_FLAGS             = 0xBC,
     OBJECT_MODEL_FLAG_DISABLED         = 0x10000,
 
@@ -2764,6 +2786,27 @@ enum Offsets {
     // cache callback for the quest log, queues QUEST_LOG_UPDATE with it when a
     // quest record arrives.
     FUN_SCRIPT_SEND_UNIQUE_SIGNAL      = 0x00615020,
+
+    // The quest log's objective lines, which Script_GetNumQuestLeaderBoards
+    // and Script_GetQuestLogLeaderBoard (0x005E5F60) show:
+    //   GetNumQuestLeaderBoards `int __cdecl(int questID, callback, void
+    //     *param)`: the lines (see OFF_QUEST_END_TEXT), or 1 for a quest that
+    //     has none and is complete (its "log" line).
+    //   GetQuestLeaderBoardByID `int __cdecl(int questID, Params *)`: line
+    //     `index` (0-based) — the event text first, then creatures and game
+    //     objects, items, the intermediate items while the quest is not
+    //     complete, players killed, the faction, the "log" line. Writes the
+    //     text, the type ("event", "monster", "object", "item", "player",
+    //     "reputation", "log") and whether it is done; 0 when there is no
+    //     such line or the record is not loaded. With requireLogEntry the
+    //     counts come from the quest's log slot (a quest not in the log
+    //     takes the selected quest's); without it they are 0.
+    //   QuestLogLeaderBoardParams::ctor `__thiscall` (0x005DFD70): index -1,
+    //     no log entry, showProgress ("x: 3/10"), the engine's name-query
+    //     callbacks for the creature, object and item names.
+    FUN_QUEST_NUM_LEADERBOARDS         = 0x005E1300,
+    FUN_QUEST_LEADERBOARD_BY_ID        = 0x005E1460,
+    FUN_QUEST_LEADERBOARD_PARAMS_CTOR  = 0x005DFD70,
 
     // Engine event registry. The "table" at VAR_EVENT_TABLE is a
     // hash-bucketed name → entry map, not a flat array (different

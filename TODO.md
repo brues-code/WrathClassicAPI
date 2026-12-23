@@ -499,9 +499,11 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
 
 ## 7. Quests
 
-- [ ] ★ `C_QuestLog.GetQuestObjectives`, `IsOnQuest`, `GetQuestInfo`,
-      `GetMaxNumQuests`, `GetMaxNumQuestsCanAccept`, `GetInfo` (table),
-      `GetLogIndexForQuestID`, `IsComplete`. S each.
+- [x] ★ `C_QuestLog.GetQuestObjectives`, `IsOnQuest`, `GetQuestInfo`,
+      `GetMaxNumQuests`, `GetMaxNumQuestsCanAccept`, `ShouldShowQuestRewards`,
+      `IsQuestFromContentPush`, `Enum.QuestFrequency` (src/quest/Objectives.cpp,
+      Log.cpp, Info.cpp). 3.80 has no `GetInfo`, `GetLogIndexForQuestID` or
+      `IsComplete`.
 - [x] Globals absent from 3.3.5 but in 3.80: `GetQuestLogIndexByID`,
       `IsQuestComplete`, `IsUnitOnQuestByQuestID`, `GetQuestID`,
       `HaveQuestData`, `CanAbandonQuest`, `GetQuestTagInfo` +

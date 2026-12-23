@@ -545,10 +545,6 @@ int __cdecl Script_CloseGossip(void *L) {
 }
 
 void RegisterLuaFunctions() {
-    static const Game::Lua::EnumIntegerEntry kQuestFrequency[] = {
-        {"Default", 0}, {"Daily", 1}, {"Weekly", 2}, {"ResetByScheduler", 3},
-    };
-    Game::Lua::RegisterIntegerEnum("Enum", "QuestFrequency", kQuestFrequency, 4);
     Game::Lua::RegisterTableFunction("C_GossipInfo", "GetText", &Script_GetText);
     Game::Lua::RegisterTableFunction("C_GossipInfo", "GetOptions",
                                      &Script_GetOptions);
