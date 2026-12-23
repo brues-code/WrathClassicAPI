@@ -26,7 +26,6 @@ Conventions:
   - [`C_ActionBar` pages and bonus bars](#c_actionbar-pages-and-bonus-bars)
   - [Special bar events](#special-bar-events)
   - [Range and usable events](#range-and-usable-events)
-  - [Action bar globals](#action-bar-globals)
   - [`ActionButtonUseKeyDown`](#actionbuttonusekeydown)
   - [`C_ActionBar` spell and pet action search](#c_actionbar-spell-and-pet-action-search)
 - [AddOns](#addons)
@@ -46,6 +45,7 @@ Conventions:
   - [`CopyToClipboard(text [, removeMarkup])`](#copytoclipboardtext--removemarkup)
   - [`FlashClientIcon([briefly])`](#flashclienticonbriefly)
   - [`IsKeyDown(keyOrMouseName [, excludeCurrentBindingState])`](#iskeydownkeyormousename--excludecurrentbindingstate)
+  - [`GetCursorDelta()`](#getcursordelta)
 - [Color](#color)
   - [`C_ColorUtil.ConvertRGBToHSV` / `ConvertHSVToRGB`](#c_colorutilconvertrgbtohsv--converthsvtorgb)
   - [`C_ColorUtil.ConvertHSVToHSL` / `ConvertHSLToHSV`](#c_colorutilconverthsvtohsl--converthsltohsv)
@@ -88,7 +88,6 @@ Conventions:
   - [`Cooldown` frame methods](#cooldown-frame-methods)
   - [Countdown numbers](#countdown-numbers)
   - [`<Cooldown>` XML](#cooldown-xml)
-  - [Cooldown helpers](#cooldown-helpers)
 - [Curve](#curve)
   - [`C_CurveUtil.CreateCurve()`](#c_curveutilcreatecurve)
   - [`C_CurveUtil.CreateColorCurve()`](#c_curveutilcreatecolorcurve)
@@ -104,9 +103,6 @@ Conventions:
   - [`C_CVar.GetCVarBitfield(name, index)` / `C_CVar.SetCVarBitfield(name, index, value)`](#c_cvargetcvarbitfieldname-index--c_cvarsetcvarbitfieldname-index-value)
   - [`C_CVar.SetTempCVar(name, value)` / `C_CVar.RemoveTempCVar(name)`](#c_cvarsettempcvarname-value--c_cvarremovetempcvarname)
   - [`CVAR_UPDATE(cvarName, value)`](#cvar_updatecvarname-value)
-  - [`CVarCallbackRegistry`](#cvarcallbackregistry)
-  - [`CreateCVarAccessor(cvar, variableType)`](#createcvaraccessorcvar-variabletype)
-  - [CVar helper globals](#cvar-helper-globals)
 - [Duration](#duration)
   - [`C_DurationUtil.CreateDuration()`](#c_durationutilcreateduration)
   - [`UnitCastingDuration(unit)` / `UnitChannelDuration(unit)`](#unitcastingdurationunit--unitchanneldurationunit)
@@ -215,9 +211,7 @@ Conventions:
   - [`C_Item.LockItem(itemLocation)` / `UnlockItem(itemLocation)` / `LockItemByGUID(itemGUID)` / `UnlockItemByGUID(itemGUID)`](#c_itemlockitemitemlocation--unlockitemitemlocation--lockitembyguiditemguid--unlockitembyguiditemguid)
   - [Item confirmations](#item-confirmations)
   - [`C_Item.CanBeRefunded(itemLocation)`](#c_itemcanberefundeditemlocation)
-  - [Item globals](#item-globals)
   - [`GetInventoryItemRepairCost(invSlot)`](#getinventoryitemrepaircostinvslot)
-  - [`ContinuableContainer`](#continuablecontainer)
 - [Login](#login)
   - [Cached credentials](#cached-credentials)
   - [`C_Login.Login(accountName, passwordEditBox)`](#c_loginloginaccountname-passwordeditbox)
@@ -247,22 +241,17 @@ Conventions:
   - [`table.create(arraySizeHint [, nodeSizeHint])`](#tablecreatearraysizehint--nodesizehint)
   - [`C_TableUtil.FindIndexedMismatch(t1, t2)`](#c_tableutilfindindexedmismatcht1-t2)
   - [Error call stack heights](#error-call-stack-heights)
-  - [`StringToBoolean(text [, default])` / `ValueToBoolean(value [, unused, default])`](#stringtobooleantext--default--valuetobooleanvalue--unused-default)
-  - [`KeyCommand`](#keycommand)
 - [Macro](#macro)
   - [`GetMacroIcons` / `GetMacroItemIcons` / `GetLooseMacroIcons` / `GetLooseMacroItemIcons`](#getmacroicons--getmacroitemicons--getloosemacroicons--getloosemacroitemicons)
   - [Macro conditionals](#macro-conditionals)
   - [Slash commands](#slash-commands)
 - [Mixins](#mixins)
-  - [`Mixin(object, ...)` / `CreateFromMixins(...)`](#mixinobject--createfrommixins)
-  - [`CreateAndInitFromMixin(mixin, ...)`](#createandinitfrommixinmixin-)
-  - [`CreateSecureMixinCopy(mixin)`](#createsecuremixincopymixin)
+  - [`Mixin(object, ...)` / `CreateFromMixins(...)`](#mixinobject---createfrommixins)
 - [Model Scene](#model-scene)
   - [`ModelScene` frame methods](#modelscene-frame-methods)
   - [`ModelSceneActor` methods](#modelsceneactor-methods)
   - [Scene templates](#scene-templates)
   - [`C_ModelInfo`](#c_modelinfo)
-  - [Vectors, rectangles, splines and cursor helpers](#vectors-rectangles-splines-and-cursor-helpers)
 - [Nameplates](#nameplates)
   - [`C_NamePlate.GetNamePlates()`](#c_nameplategetnameplates)
   - [`C_NamePlate.GetNamePlateForUnit(unitToken [, includeForbidden])`](#c_nameplategetnameplateforunitunittoken--includeforbidden)
@@ -305,7 +294,7 @@ Conventions:
   - [`GetSourceLocation()`](#getsourcelocation)
   - [`AddSourceLocationExclude(fileName)`](#addsourcelocationexcludefilename)
   - [`Region:GetDebugName([preferParentKey])`](#regiongetdebugnamepreferparentkey)
-  - [`Region:IsForbidden()` / `CanAccessObject(object)`](#regionisforbidden--canaccessobjectobject)
+  - [`Region:IsForbidden()`](#regionisforbidden)
   - [`C_Widget.IsWidget(value)` / `IsFrameWidget(value)` / `IsRenderableWidget(value)`](#c_widgetiswidgetvalue--isframewidgetvalue--isrenderablewidgetvalue)
 - [Reputation](#reputation)
   - [`GetFactionIDByIndex(factionIndex)`](#getfactionidbyindexfactionindex)
@@ -333,9 +322,8 @@ Conventions:
   - [`PLAYER_SOFT_INTERACT_CHANGED` event](#player_soft_interact_changed-event)
   - [`PLAYER_SOFT_TARGET_INTERACTION` event](#player_soft_target_interaction-event)
 - [Sound](#sound)
-  - [`PlaySound(soundKitID [, channel, forceNoDuplicates, runFinishCallback])`](#playsoundsoundkitid-channel-forcenoduplicates-runfinishcallback)
-  - [`SOUNDKIT`](#soundkit)
-  - [`C_Sound.PlaySound(soundKitID [, channel, forceNoDuplicates, runFinishCallback])`](#c_soundplaysoundsoundkitid-channel-forcenoduplicates-runfinishcallback)
+  - [`PlaySound(soundKitID [, channel, forceNoDuplicates, runFinishCallback])`](#playsoundsoundkitid--channel-forcenoduplicates-runfinishcallback)
+  - [`C_Sound.PlaySound(soundKitID [, channel, forceNoDuplicates, runFinishCallback])`](#c_soundplaysoundsoundkitid--channel-forcenoduplicates-runfinishcallback)
   - [`C_Sound.PlaySoundWithOptions(params)`](#c_soundplaysoundwithoptionsparams)
   - [`C_Sound.IsPlaying(soundHandle)`](#c_soundisplayingsoundhandle)
   - [`C_Sound.GetSoundScaledVolume(soundHandle)`](#c_soundgetsoundscaledvolumesoundhandle)
@@ -399,8 +387,6 @@ Conventions:
   - [`Texture:SetDesaturation(amount)` / `Texture:GetDesaturation()`](#texturesetdesaturationamount--texturegetdesaturation)
   - [`Texture:SetColorTexture(colorR, colorG, colorB [, a])`](#texturesetcolortexturecolorr-colorg-colorb--a)
   - [`Texture:GetTextureFilePath()`](#texturegettexturefilepath)
-  - [`GetTextureInfo(texture)`](#gettextureinfotexture)
-  - [`TextureInfoGeneratorMixin`](#textureinfogeneratormixin)
 - [Time](#time)
   - [`GetServerTime()`](#getservertime)
   - [`GetTickTime()`](#getticktime)
@@ -613,17 +599,6 @@ frame:SetScript("OnEvent", function(_, _, slot, isInRange, checksRange)
 end)
 C_ActionBar.EnableActionRangeCheck(1, true)
 ```
-
-### Action bar globals
-
-These globals call the `C_ActionBar` function of the same name and
-return its result: `IsItemAction`, `GetBonusBarIndex`, `GetExtraBarIndex`,
-`GetMultiCastBarIndex`, `GetOverrideBarIndex`, `GetOverrideBarSkin`,
-`GetTempShapeshiftBarIndex`, `GetVehicleBarIndex`, `HasBonusActionBar`,
-`HasExtraActionBar`, `HasOverrideActionBar`, `HasTempShapeshiftActionBar`
-and `HasVehicleActionBar`. `GetActionCharges(actionID)` returns the fields
-of `C_ActionBar.GetActionCharges` in order: `currentCharges, maxCharges,
-cooldownStartTime, cooldownDuration, chargeModRate`.
 
 ### `ActionButtonUseKeyDown`
 
@@ -945,6 +920,19 @@ if IsKeyDown("LALT") then print("left Alt") end
 IsKeyDown("SHIFT")   -- nothing: not a key name
 ```
 
+### `GetCursorDelta()`
+
+Returns `deltaX, deltaY`: how far the cursor moved since the last frame, in
+`GetCursorPosition` units. Both are `0` when it did not move. Every handler
+in a frame gets the same values.
+
+```lua
+frame:SetScript("OnUpdate", function()
+    local dx, dy = GetCursorDelta()
+    if dx ~= 0 then model:SetFacing(model:GetFacing() + dx * 0.01) end
+end)
+```
+
 ---
 
 ## Color
@@ -1218,16 +1206,12 @@ Returns how many slots a container has: 16 for the backpack, 28 for the bank,
 bag slot and for a number that names no container.
 
 ```lua
-for bag = Enum.BagIndex.Backpack, NUM_TOTAL_BAG_FRAMES do
+for bag = Enum.BagIndex.Backpack, NUM_BAG_SLOTS do
     for slot = 1, C_Container.GetContainerNumSlots(bag) do
         -- ...
     end
 end
 ```
-
-`NUM_TOTAL_BAG_FRAMES` is the number of equipped bags (4), and
-`ContainerFrame_GetContainerNumSlots(bagID)` returns the same as
-`C_Container.GetContainerNumSlots`.
 
 ### `C_Container.GetContainerItemInfo(bagID, slot)`
 
@@ -1642,14 +1626,6 @@ Attributes: `reverse`, `drawEdge`, `drawSwipe`, `drawBling`,
 </Cooldown>
 ```
 
-### Cooldown helpers
-
-| Function | Description |
-|---|---|
-| `CooldownFrame_Set(self, start, duration, enable [, forceShowDrawEdge [, modRate]])` | Starts the cooldown when `enable` is true or non-zero and `start` and `duration` are above `0`, with the edge line set from `forceShowDrawEdge`. Otherwise clears it. |
-| `CooldownFrame_Clear(self)` | Clears the cooldown. |
-| `CooldownFrame_SetDisplayAsPercentage(self, percentage)` | Shows a paused sweep with `percentage` (`0` to `1`) of the cooldown done. |
-
 ---
 
 ## Curve
@@ -1680,7 +1656,7 @@ curve:Evaluate(20)   -- 100
 |---|---|
 | `AddPoint(x, y)` | Adds a point. If points with the same `x` exist, the new point goes before them. |
 | `SetPoints(points)` | Replaces all points with a list of `{ x = number, y = number }` tables. The curve sorts the points by `x`. If one table is not correct, the points do not change. |
-| `GetPoint(index)` | Returns point `index` as a new `Vector2DMixin` table (see [`CreateVector2D`](#vectors-rectangles-splines-and-cursor-helpers)). Point `1` has the smallest `x`. If there is no point `index`, the result is `nil`. |
+| `GetPoint(index)` | Returns point `index` as a new `Vector2DMixin` table. Point `1` has the smallest `x`. If there is no point `index`, the result is `nil`. |
 | `GetPoints()` | Returns a new list of all points, sorted by `x`. |
 | `GetPointCount()` | Returns the number of points. |
 | `RemovePoint(index)` | Removes point `index`. If there is no point `index`, the method raises an error. |
@@ -1971,87 +1947,6 @@ end)
   `scriptCVar` argument, `CVAR_UPDATE(scriptCVar, value)` also fires at once,
   inside the call. The change fires again by the cvar's name at the start of
   the next frame.
-
-### `CVarCallbackRegistry`
-
-A callback registry for cvar changes, in the world. Register a function for
-one cvar by the cvar's name:
-
-```lua
-CVarCallbackRegistry:RegisterCallback("cameraDistanceMax", function(owner, value)
-    print("Max camera distance is now", value)
-end, MyAddon)
-
-CVarCallbackRegistry:UnregisterCallback("cameraDistanceMax", MyAddon)
-```
-
-The function runs when `CVAR_UPDATE` fires for that cvar, and gets the owner
-and the new value. Without an owner, `RegisterCallback` makes one and returns
-it. `RegisterCallbackForAllCVarUpdates(func [, owner])` registers for every
-cvar; its function gets `(owner, cvarName, value)`. The registry is a
-`CallbackRegistryMixin`, so its other methods work too.
-
-| Method | Returns |
-|---|---|
-| `GetCVarValue(cvar)` | The value, as `GetCVar` returns it. |
-| `GetCVarValueBool(cvar)` | `false` for `"0"` and for a name that isn't a cvar, else `true`. |
-| `GetCVarNumberOrDefault(cvar)` | The value as a number, or the default as a number when the value isn't one. |
-| `GetCVarBitfieldIndex(cvar, index)` | One bit of the cvar, as `C_CVar.GetCVarBitfield` reads it. |
-| `GetCVarBitfieldDefault(cvar)` | The bits of the cvar's default as one number. Index 1 is the lowest bit. |
-
-`SetCVarBitfieldMask(cvar, mask)` sets all the bits of a cvar from one number,
-index 1 being the lowest bit.
-
-`SetCVarCachable(cvar)` makes the registry keep the value it reads, and
-update it when `CVAR_UPDATE` fires; `ClearCache(cvar)` drops the kept value.
-Only Blizzard's own code fills the cache: for an addon, `GetCVarValue` always
-reads the cvar.
-
-### `CreateCVarAccessor(cvar, variableType)`
-
-Returns an object that reads and writes one cvar as one Lua type:
-`"boolean"`, `"number"` or `"string"`. Any other type raises an error.
-
-```lua
-local autoLoot = CreateCVarAccessor("autoLootDefault", "boolean")
-autoLoot:GetValue()          -- true or false
-autoLoot:SetValue(true)      -- sets "1"
-autoLoot:GetDefaultValue()   -- the default, as a boolean
-autoLoot:SetValue("1")       -- error: SetValue requires 'boolean' type
-```
-
-| Type | `GetValue()` and `GetDefaultValue()` | `SetValue(value)` |
-|---|---|---|
-| `"boolean"` | `false` for `"0"`, `true` for any other value | `"1"` or `"0"` |
-| `"number"` | `tonumber` of the value | the number as text |
-| `"string"` | the value | the string |
-
-For a name that isn't a cvar, `GetValue` returns `nil` for the boolean and
-number types and `""` for the string type. `SetValue` raises an error for a
-value of another type. `CVarAccessorMixin` is the mixin behind the object.
-
-### CVar helper globals
-
-In the world:
-
-| Function | What it does |
-|---|---|
-| `SetCVarToDefault(name)` | Sets the cvar to its default. |
-| `GetCVarNumberOrDefault(name)` | Returns the value as a number, or the default as a number when the value isn't one. |
-| `GetCVarBitfield(name, index)` / `SetCVarBitfield(name, index, value [, scriptCVar])` | `C_CVar.GetCVarBitfield` and `C_CVar.SetCVarBitfield` as globals. |
-| `SetCVarTable(name, table)` | Stores a Lua table in the cvar, as text. |
-| `GetCVarTable(name)` | Returns the table `SetCVarTable` stored, or `{}` for an empty cvar. |
-| `GetCVarTableValue(name, key [, default])` | Returns one value of the stored table, or `default`. |
-| `SetCVarTableValue(name, key, value)` | Changes one value of the stored table. |
-
-The table goes through `C_EncodingUtil.SerializeCBOR` and `EncodeBase64`, so
-it can hold what `SerializeCBOR` can.
-
-```lua
-RegisterCVar("myAddonState", "")
-SetCVarTable("myAddonState", { scale = 1.2, locked = true })
-GetCVarTableValue("myAddonState", "scale")   -- 1.2
-```
 
 ---
 
@@ -2485,7 +2380,7 @@ Payload: `soundHandle`
 
 Fires when a sound played with `runFinishCallback` set to `true` ends.
 `soundHandle` is the handle
-[`PlaySound`](#playsoundsoundkitid-channel-forcenoduplicates-runfinishcallback)
+[`PlaySound`](#playsoundsoundkitid--channel-forcenoduplicates-runfinishcallback)
 returned for it.
 
 ```lua
@@ -3813,13 +3708,6 @@ refund: you bought it with a refund, it has no enchant, and less than two hours
 of play time have passed since you bought it. An empty or invalid location
 raises a usage error.
 
-### Item globals
-
-`GetItemInfoInstant`, `GetDetailedItemLevelInfo`, `GetItemClassInfo`,
-`GetItemSubClassInfo`, `GetItemInventorySlotInfo`, `GetItemSetInfo`,
-`ActionBindsItem`, `ConfirmOnUse` and `ConfirmNoRefundOnUse` are the same
-functions as their `C_Item` versions.
-
 ### `GetInventoryItemRepairCost(invSlot)`
 
 Returns the copper it costs to repair the item you have equipped in
@@ -3836,38 +3724,6 @@ end
 Returns `0` for an empty slot and for an item that doesn't need or
 can't take repair. While a merchant window is open, the cost includes
 that merchant's reputation discount; otherwise it's the full price.
-
-### `ContinuableContainer`
-
-Waits for the data of several items to load, then runs one callback.
-Add `Item` objects (from `Item:CreateFromItemID`, `Item:CreateFromItemLink`,
-`Item:CreateFromBagAndSlot` and so on), then call `:ContinueOnLoad`. If
-all the data is already cached, the callback runs before `ContinueOnLoad`
-returns.
-
-```lua
-local container = ContinuableContainer:Create()
-for _, itemID in ipairs({ 6948, 2589, 33312 }) do
-    container:AddContinuable(Item:CreateFromItemID(itemID))
-end
-container:ContinueOnLoad(function()
-    for _, itemID in ipairs({ 6948, 2589, 33312 }) do
-        print(C_Item.GetItemNameByID(itemID))
-    end
-end)
-```
-
-| Method | Does |
-|---|---|
-| `ContinuableContainer:Create()` | Returns a new, empty container |
-| `container:AddContinuable(item)` | Adds an `Item` and requests its data |
-| `container:ContinueOnLoad(callback)` | Runs `callback` once every added item has loaded |
-| `container:Cancel()` | Drops the pending callback; it never runs |
-| `container:AreAnyLoadsOutstanding()` | `true` while any added item has not loaded yet |
-| `container:GetNumOutstandingLoads()` | The number of added items that have not loaded yet |
-
-If the server has no such item for one of the added items, the callback
-never runs.
 
 ---
 
@@ -4326,52 +4182,6 @@ end)
 `CallErrorHandler(...)` sets the height to its caller before it calls the
 error handler, and clears it after. Use it as the `msgh` of `xpcall`.
 
-### `StringToBoolean(text [, default])` / `ValueToBoolean(value [, unused, default])`
-
-`StringToBoolean` reads a slash command argument as a boolean. Case is
-ignored.
-
-- `false`: text that starts with `0`, `n` or `f`, and `off` and `disabled`.
-- `true`: text that starts with a digit from `1` to `9`, `y` or `t`, and `on`
-  and `enabled`.
-- Any other text returns `default`.
-
-`ValueToBoolean` returns `false` for `nil`, a boolean as it is, `true` for a
-number that is not 0, `StringToBoolean(value, default)` for a string, and
-`default` for any other type. Its second argument is not used.
-
-```lua
-StringToBoolean("yes")        -- true
-StringToBoolean("Off")        -- false
-StringToBoolean("maybe", 1)   -- 1
-```
-
-### `KeyCommand`
-
-Runs a function when a key, or a combination of keys, goes down or comes up.
-A key command reads the keys only when `KeyCommand_Update` runs, so call that
-from an `OnUpdate` script.
-
-- `KeyCommand_Create(command, runOnUp, key)` returns a key command.
-  `command` is the function. `runOnUp` is `KeyCommand.RUN_ON_DOWN` (run when
-  the whole combination is down) or `KeyCommand.RUN_ON_UP` (run when it is
-  released). `key` is `KeyCommand_CreateKey(...)`, a list of key names: each
-  one is `SHIFT`, `CTRL`, `ALT` or a name that
-  [`IsKeyDown`](#iskeydownkeyormousename--excludecurrentbindingstate) knows.
-- `KeyCommand_Update(commands)` checks each key command in the table.
-
-A command that runs on down marks its keys as used. A command that runs on up
-does not run while one of its keys is marked, so releasing Ctrl after Ctrl-C
-does not also run a command on Ctrl.
-
-```lua
-local commands = {
-    KeyCommand_Create(function() print("Alt") end, KeyCommand.RUN_ON_DOWN, KeyCommand_CreateKey("LALT")),
-    KeyCommand_Create(function() print("Ctrl-C") end, KeyCommand.RUN_ON_DOWN, KeyCommand_CreateKey("CTRL", "C")),
-}
-frame:SetScript("OnUpdate", function() KeyCommand_Update(commands) end)
-```
-
 ---
 
 ## Macro
@@ -4466,27 +4276,6 @@ local o = Mixin({ x = 1 }, { y = 2 }, { z = 3 })
 -- o = { x = 1, y = 2, z = 3 }
 
 local color = CreateFromMixins(ColorMixin)  -- fresh object carrying the mixin's methods
-```
-
-### `CreateAndInitFromMixin(mixin, ...)`
-
-Creates an object from a single `mixin` (via `CreateFromMixins`), calls its
-`:Init(...)` method with the trailing arguments, and returns the object.
-
-```lua
-local obj = CreateAndInitFromMixin(SomeMixin, arg1, arg2)
--- local o = CreateFromMixins(SomeMixin); o:Init(arg1, arg2); return o
-```
-
-### `CreateSecureMixinCopy(mixin)`
-
-Returns a shallow copy of `mixin` whose metatable is locked:
-`getmetatable(copy)` returns `false`, and `setmetatable(copy, ...)` raises an
-error. Code that keeps a private copy of a mixin at load uses it, so that
-later changes to the shared mixin don't reach the copy.
-
-```lua
-local PrivateMixin = CreateSecureMixinCopy(SomeMixin)
 ```
 
 ---
@@ -4714,23 +4503,6 @@ are `Vector3D` objects.
   to `AzeriteRewardGlow` (15). Scene 596 is `PartyPose` (12).
 - `Enum.UIModelSceneFlags`, the scene `flags`: `SheatheWeapon` (1),
   `HideWeapon` (2), `Autodress` (4), `NoCameraSpin` (8).
-
-### Vectors, rectangles, splines and cursor helpers
-
-The Lua library that the scene templates use. Addons can use it too.
-
-| Function | Description |
-|---|---|
-| `CreateVector3D(x, y, z)` | A `Vector3DMixin` object, with `GetXYZ`, `SetXYZ`, `ScaleBy`, `DivideBy`, `Add`, `Subtract`, `Cross`, `Dot`, `GetLength`, `GetLengthSquared`, `Normalize`, `IsEqualTo` and `Clone`. |
-| `Vector3D_Add`, `Vector3D_Subtract`, `Vector3D_Cross`, `Vector3D_Dot`, `Vector3D_Normalize` and the other `Vector3D_*` functions | The same operations on plain numbers. |
-| `CreateVector2D(x, y)` | A `Vector2DMixin` object, with `GetXY`, `SetXY`, `ScaleBy`, `DivideBy`, `Add`, `Subtract`, `Cross`, `Dot`, `IsZero`, `GetLength`, `GetLengthSquared`, `Normalize`, `RotateDirection`, `IsEqualTo` and `Clone`. `AreVector2DEqual(left, right)` compares two of them, or `nil`s. |
-| `Vector2D_Add`, `Vector2D_Subtract`, `Vector2D_Cross`, `Vector2D_Dot`, `Vector2D_Normalize`, `Vector2D_RotateDirection`, `Vector2D_CalculateAngleBetween` and the other `Vector2D_*` functions | The same operations on plain numbers. |
-| `CreateRectangle(left, right, top, bottom)` | A `RectangleMixin` object, with `GetLeft`, `GetRight`, `GetTop`, `GetBottom`, `GetWidth`, `GetHeight`, `GetCenter`, `SetSides`, `SetSize`, `SetCenter`, `Move`, `Stretch`, `Lerp`, `EnclosesPoint`, `EnclosesRect`, `IntersectsRect`, `IsEmpty`, `IsInsideOut` and `Reset`. |
-| `CreateCatmullRomSpline(numDimensions)` | A Catmull-Rom spline of 1 to 4 dimensions: `AddPoint`, `GetPoint`, `GetNumPoints`, `ClearPoints`, `CalculatePointOnGlobalCurve(t)`. |
-| `GetCursorDelta()` | How far the cursor moved since the last frame, in `GetCursorPosition` units. Every handler in a frame gets the same value. |
-| `InputUtil.GetCursorPosition(parent)` / `InputUtil.GetCursorDelta(parent)` | The same, divided by `parent`'s effective scale. |
-| `GetScaledCursorDelta()` | `GetCursorDelta()` divided by `UIParent`'s effective scale. |
-| `GetAppropriateTopLevelParent()` | `UIParent`, or the frame set with `SetAlternateTopLevelParent(frame)` while it is shown. `ClearAlternateTopLevelParent()` removes that frame. |
 
 ---
 
@@ -5566,16 +5338,10 @@ f.Child:GetDebugName(true)      -- "UIParent, MyFrame.Child"
 In the last call, `MyFrame` also takes the parent form: `UIParent` holds it
 under no key, so it reads `"UIParent, MyFrame"`.
 
-### `Region:IsForbidden()` / `CanAccessObject(object)`
+### `Region:IsForbidden()`
 
-`IsForbidden` returns whether insecure code is kept from using the frame,
-texture or font string. No object is forbidden, so it returns `false`.
-`CanAccessObject(object)` returns whether the calling code may use the
-object: `issecure() or not object:IsForbidden()`.
-
-```lua
-if CanAccessObject(frame) then frame:Show() end
-```
+Returns whether insecure code is kept from using the frame, texture or font
+string. No object is forbidden, so it returns `false`.
 
 ### `C_Widget.IsWidget(value)` / `IsFrameWidget(value)` / `IsRenderableWidget(value)`
 
@@ -6350,21 +6116,9 @@ It returns nothing when the sound can't start:
 | `forceNoDuplicates` | Pass `true` to not start the sound while it is already playing. Without it, a second copy plays over the first. |
 | `runFinishCallback` | Pass `true` to get [`SOUNDKIT_FINISHED`](#soundkit_finished-event) when this sound ends. |
 
-### `SOUNDKIT`
-
-A table of the modern client's sound kit names and their SoundKitIDs.
-`SOUNDKIT_ALLOW_DUPLICATES` is `false`.
-
-```lua
-PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-```
-
-Some ids name sounds that do not exist here. `PlaySound` returns nothing for
-them.
-
 ### `C_Sound.PlaySound(soundKitID [, channel, forceNoDuplicates, runFinishCallback])`
 
-The same as [`PlaySound`](#playsoundsoundkitid-channel-forcenoduplicates-runfinishcallback).
+The same as [`PlaySound`](#playsoundsoundkitid--channel-forcenoduplicates-runfinishcallback).
 
 ### `C_Sound.PlaySoundWithOptions(params)`
 
@@ -7616,41 +7370,6 @@ bg:SetColorTexture(0, 0, 0)
 bg:GetTextureFilePath()     -- nil
 ```
 
-### `GetTextureInfo(texture)`
-
-Returns `assetName, assetType` and the eight texture coordinates that
-`GetTexCoord` returns. `assetName` is the texture's file path and
-`assetType` is `"File"`. For a texture with no file they are
-`"UnknownAsset"` and `"Unknown"`. Returns nothing for an object that is not
-a texture.
-
-```lua
-local name, kind, ulX, ulY = GetTextureInfo(icon)   -- path, "File", 0, 0
-```
-
-### `TextureInfoGeneratorMixin`
-
-Makes the texture lines of the [frame stack](#fstack-showhidden-showregions-showanchors).
-`FrameStackTooltip` has this mixin.
-
-- `generator:CheckFormatTextureInfo(object)` returns `text, assets` for the
-  textures under the cursor: a frame's textures, or the texture itself.
-  `text` has one line per texture, `"<debug name> : File: <path>"`, followed
-  by the texture coordinates when they are not the whole image. `assets`
-  holds `{ assetName, assetType }` for each line. It returns nothing when no
-  texture is under the cursor.
-- `generator:HandleTextureCommand(assets)` copies each file path in `assets`
-  to the clipboard in turn, so the last one stays there.
-- `generator:SetCheckIsMouseOverRegion(false)` makes `CheckFormatTextureInfo`
-  include textures that are not under the cursor.
-
-```lua
-local generator = CreateFromMixins(TextureInfoGeneratorMixin)
-generator:SetCheckIsMouseOverRegion(false)
-local text, assets = generator:CheckFormatTextureInfo(PlayerFrame)
-generator:HandleTextureCommand(assets)
-```
-
 ---
 
 ## Time
@@ -8117,16 +7836,16 @@ cursor.
 - Shift turns the texture lines on and off. They come after the list: each
   texture of the highlighted object that is under the cursor, with its file
   path (`UnknownAsset` for a colour fill) and its texture coordinates when
-  they are not the whole image. See
-  [`TextureInfoGeneratorMixin`](#textureinfogeneratormixin).
+  they are not the whole image.
 - Ctrl-C copies the file path from the texture lines to the clipboard. With
   several textures, the last one is copied.
 - Ctrl, pressed and released alone, opens the
   [table inspector](#tinspect-expression) window `TableAttributeDisplay` on
   the highlighted object.
 
-Each argument is read with
-[`StringToBoolean`](#stringtobooleantext--default--valuetobooleanvalue--unused-default):
+Each argument is on or off. Text that starts with a digit from `1` to `9`,
+`y` or `t`, and `on` and `enabled`, are on. Text that starts with `0`, `n` or
+`f`, and `off` and `disabled`, are off. Case is ignored. The arguments are:
 list hidden frames (default off), list textures and font strings (default
 on), and show the anchor boxes (default on). Opening the tooltip turns
 `fstack_enabled` on. That change fires `FRAMESTACK_VISIBILITY_UPDATED`, and
