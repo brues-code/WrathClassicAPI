@@ -15,6 +15,8 @@
 //   * `:HasSpell()` / `:HasItem()` / `:HasUnit()` / `:HasGameObject()` —
 //     boolean predicates.
 //   * `:GetGameObject()` — (name, id, guid) of the gameobject shown.
+//   * `:GetItem()` — a post-hook on the engine's method appends the
+//     itemID after its (name, link).
 //
 // 3.3.5 already has `:GetSpell()` / `:GetItem()` / `:GetUnit()`, which
 // return nil when the tooltip isn't displaying that content type, so
@@ -166,6 +168,29 @@ int __cdecl Script_GetGameObject(void *L) {
     Game::Lua::PushString(L, Guid::Format(guid, buf, sizeof buf));
     return 3;
 }
+
+// `:GetItem()` → name, link, itemID. The engine's method pushes (name, link)
+// only when the tooltip shows an item; its usage check has already passed, so
+// `self` is a tooltip.
+Game::Lua::CFunction GetItem_o = nullptr;
+
+int __cdecl Script_GetItem_h(void *L) {
+    const int count = GetItem_o(L);
+    if (count != 2)
+        return count;
+    auto *frame = static_cast<const uint8_t *>(FrameFromSelf(L));
+    if (frame == nullptr)
+        return count;
+    const int32_t itemID = *reinterpret_cast<const int32_t *>(
+        frame + Offsets::OFF_TOOLTIP_ITEM_ID);
+    Game::Lua::PushNumber(L, static_cast<double>(itemID));
+    return 3;
+}
+
+const Game::HookAutoRegister _getItemHook{
+    Offsets::FUN_SCRIPT_TOOLTIP_GET_ITEM,
+    reinterpret_cast<void *>(&Script_GetItem_h),
+    reinterpret_cast<void **>(&GetItem_o)};
 
 void __cdecl Walker_h(void *L) {
     Walker_o(L);  // stock 69 entries

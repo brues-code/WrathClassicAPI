@@ -112,7 +112,7 @@ conflicts addons hit most.
 `GetTotemInfo` gains `modRate, spellID`,
 `UnitClass` gains classID, `UnitInRange` gains `checkedRange`,
 `GetAchievementInfo`, `GetSavedInstanceInfo` (`numEncounters`, `instanceID`),
-`GetGuildRosterInfo` (`guid`), `GameTooltip:GetItem` gains `itemID`,
+`GetGuildRosterInfo` (`guid`),
 `GetMirrorTimerInfo` gains spellID, `CONFIRM_SUMMON` and `PARTY_INVITE_REQUEST`
 gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
 

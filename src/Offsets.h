@@ -1912,6 +1912,10 @@ enum Offsets {
     OFF_TOOLTIP_GAMEOBJECT_GUID_LO = 0x330,
     OFF_TOOLTIP_GAMEOBJECT_GUID_HI = 0x334,
 
+    // GameTooltip:GetItem — `int __cdecl(L)`. Returns 0 when
+    // OFF_TOOLTIP_ITEM_ID is 0, else pushes name, link and returns 2.
+    FUN_SCRIPT_TOOLTIP_GET_ITEM = 0x0061EF10,
+
     // CGGameTooltip script-name resolver — vtable slot at 0x00A24E2C,
     // `int __thiscall(this, const char *name, const char **argsTemplate)`
     // (2 stack args). Chains to the base-frame resolver (FUN_0048E680),

@@ -20,6 +20,16 @@ GameTooltip:HasSpell()  -- false
 Returns `true` iff the tooltip is currently displaying an item.
 Same shape as `:HasSpell()`; reads the item-state slot.
 
+## `GameTooltip:GetItem()` — itemID
+
+Returns a third value after `name, link`: the `itemID` of the item that the
+tooltip shows. Returns nothing if the tooltip does not show an item.
+
+```lua
+GameTooltip:SetItemByID(6948)
+local name, link, itemID = GameTooltip:GetItem()  -- "Hearthstone", link, 6948
+```
+
 ## `GameTooltip:HasUnit()`
 
 Returns `true` iff the tooltip is currently displaying a unit.

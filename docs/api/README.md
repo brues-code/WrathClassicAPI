@@ -458,6 +458,7 @@ installation and build instructions.
 - [Tooltip](Tooltip.md)
   - [`GameTooltip:HasSpell()`](Tooltip.md#gametooltiphasspell)
   - [`GameTooltip:HasItem()`](Tooltip.md#gametooltiphasitem)
+  - [`GameTooltip:GetItem()` — itemID](Tooltip.md#gametooltipgetitem--itemid)
   - [`GameTooltip:HasUnit()`](Tooltip.md#gametooltiphasunit)
   - [`GameTooltip:HasGameObject()`](Tooltip.md#gametooltiphasgameobject)
   - [`GameTooltip:GetGameObject()`](Tooltip.md#gametooltipgetgameobject)
