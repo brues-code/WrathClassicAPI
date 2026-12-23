@@ -633,10 +633,8 @@ ClassicAPI cannot port any of these, because 1.12 lacks the system.
       `LOOT_HISTORY_*` events. `src/loot/History.cpp`.
 - [ ] `CanLootUnit`, `LOOT_READY`, `LOOT_ROLLS_COMPLETE`, `LOOT_ITEM_ROLL_WON`,
       `LOOT_SLOT_CHANGED`. S–M.
-- [ ] Bags: slot flags (`Get/SetBagSlotFlag`, `Enum.BagSlotFlags`, the 2
-      events), with the class assignments steering the sort. S–M. `[C]`
-      `container/SlotFlags.cpp`. `SortBags`/`SortBankBags` and their settings
-      are done (`src/container/Sort.cpp`).
+- [x] Bags: `SortBags`/`SortBankBags`, their settings and the bag slot flags
+      steering them (`src/container/Sort.cpp`, `src/container/SlotFlags.cpp`).
 - [ ] AH multi-stack posting as 3.80's
       `PostAuction(minBid, buyout, runTime, stackSize, numStacks)` +
       `AUCTION_MULTISELL_*`. `[C]` `auctionhouse/PostItem.cpp`. M.

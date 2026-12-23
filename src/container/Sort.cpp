@@ -54,6 +54,13 @@
 // the setting picks the bag a sort starts in, and every bag fills from its
 // upper left. Junk then collects at the end of the backpack (or bank).
 //
+// BAG SLOT FLAGS (container/SlotFlags.cpp) steer it as retail's do. A bag
+// with DisableAutoSort is left out. A general bag assigned item classes
+// (ClassEquipment, ClassConsumables, ClassProfessionGoods, ClassJunk,
+// ClassQuestItems, ClassReagents) takes those items first, from its first
+// slot, and the rest only once the unassigned bags are full. A specialty bag
+// takes what fits it whatever it is assigned.
+//
 // The settings are saved with the character, in hidden cvars: retail keeps
 // them on its server, so no client names a cvar for them. The backpack and
 // the bank have no bag slot to carry a "leave out of sorts" flag, so each has
@@ -73,6 +80,7 @@
 #include "Game.h"
 #include "Offsets.h"
 #include "container/Bag.h"
+#include "container/SlotFlags.h"
 #include "cursor/Cursor.h"
 #include "cvar/CVar.h"
 #include "frame/Protection.h"
@@ -88,6 +96,7 @@
 #include "unit/Player.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <utility>
@@ -146,6 +155,27 @@ enum Category : uint8_t {
     kCatOtherPlain,
     kCatJunk,
 };
+
+// The bag assignment (Enum.BagSlotFlags Class*) that takes an item of this
+// category, 0 for none.
+uint32_t AssignmentFor(uint8_t category) {
+    switch (category) {
+    case kCatGear:
+        return SlotFlags::CLASS_EQUIPMENT;
+    case kCatConsumable:
+        return SlotFlags::CLASS_CONSUMABLES;
+    case kCatReagent:
+        return SlotFlags::CLASS_REAGENTS;
+    case kCatTradeGoods:
+        return SlotFlags::CLASS_PROFESSION_GOODS;
+    case kCatQuest:
+        return SlotFlags::CLASS_QUEST_ITEMS;
+    case kCatJunk:
+        return SlotFlags::CLASS_JUNK;
+    default:
+        return 0;
+    }
+}
 
 uint8_t CategoryFor(uint32_t itemID, uint32_t itemClass, uint32_t quality) {
     if (itemID == kHearthstoneItemID)
@@ -471,11 +501,19 @@ struct Pool {
     size_t next;
 };
 
+// A general bag assigned item classes (SlotFlags::CLASSES bits), with its cells.
+struct Assigned {
+    uint32_t classes;
+    std::vector<Cell> cells;
+    size_t next;
+};
+
 // True when it sent anything.
 bool Place() {
     std::vector<Entry> items;
     std::vector<Cell> general;
     std::vector<Pool> specialty;
+    std::vector<Assigned> assigned;
     std::vector<std::pair<int, uint32_t>> bagFamilies;
     auto familyOfBag = [&](int bag) {
         for (const auto &[id, family] : bagFamilies)
@@ -493,6 +531,10 @@ bool Place() {
             continue;
         const uint32_t bagFamily = Bag::Family(view);
         bagFamilies.emplace_back(bag, bagFamily);
+        // A specialty bag takes what fits it, whatever it is assigned.
+        const uint32_t classes = bagFamily == 0 ? SlotFlags::Of(bag) & SlotFlags::CLASSES : 0;
+        if (classes != 0)
+            assigned.push_back({classes, {}, 0});
         for (int i = 0; i < view.count; ++i) {
             const int slot = i + 1;
             const uint64_t guid = Bag::SlotGuid(view, static_cast<uint32_t>(i));
@@ -513,7 +555,9 @@ bool Place() {
                     continue;
             }
 
-            if (bagFamily == 0) {
+            if (classes != 0) {
+                assigned.back().cells.push_back({bag, slot});
+            } else if (bagFamily == 0) {
                 general.push_back({bag, slot});
             } else {
                 auto pool = std::find_if(specialty.begin(), specialty.end(),
@@ -554,37 +598,54 @@ bool Place() {
 
     std::sort(items.begin(), items.end(), Precedes);
 
-    // Everything but junk from the front: a specialty bag the item fits
-    // first, then the general cells. Junk then fills the general cells from
-    // the far end, so the two passes never claim the same cell.
-    size_t genFront = 0;
-    size_t genBack = general.size();
+    // Each pass places, in the sort order, what the passes before it left. An
+    // item with no cell at the end stays where it is.
+    auto place = [](Entry &e, const Cell &cell) {
+        e.destBag = cell.bag;
+        e.destSlot = cell.slot;
+    };
+    auto placeFrontBack = [&](std::vector<Cell> &cells) {
+        // Everything but junk from the front, junk from the far end: the two
+        // never claim the same cell.
+        size_t front = 0, back = cells.size();
+        for (Entry &e : items)
+            if (e.destSlot < 0 && e.category != kCatJunk && front < back)
+                place(e, cells[front++]);
+        for (auto it = items.rbegin(); it != items.rend(); ++it)
+            if (it->destSlot < 0 && it->category == kCatJunk && front < back)
+                place(*it, cells[--back]);
+    };
+
+    // 1. A specialty bag the item fits (junk aside).
     for (Entry &e : items) {
-        if (e.category == kCatJunk)
+        if (e.category == kCatJunk || e.family == 0)
             continue;
-        const Cell *cell = nullptr;
-        if (e.family != 0) {
-            for (Pool &p : specialty) {
-                if (Fits(e.family, p.family) && p.next < p.cells.size()) {
-                    cell = &p.cells[p.next++];
-                    break;
-                }
+        for (Pool &p : specialty) {
+            if (Fits(e.family, p.family) && p.next < p.cells.size()) {
+                place(e, p.cells[p.next++]);
+                break;
             }
         }
-        if (cell == nullptr && genFront < genBack)
-            cell = &general[genFront++];
-        if (cell == nullptr)
-            continue; // no room left: it stays where it is
-        e.destBag = cell->bag;
-        e.destSlot = cell->slot;
     }
-    for (auto it = items.rbegin(); it != items.rend() && genFront < genBack; ++it) {
-        if (it->category != kCatJunk)
+    // 2. The bags assigned the item's class, each from its first slot.
+    for (Entry &e : items) {
+        const uint32_t assignment = AssignmentFor(e.category);
+        if (e.destSlot >= 0 || assignment == 0)
             continue;
-        const Cell &cell = general[--genBack];
-        it->destBag = cell.bag;
-        it->destSlot = cell.slot;
+        for (Assigned &a : assigned) {
+            if ((a.classes & assignment) != 0 && a.next < a.cells.size()) {
+                place(e, a.cells[a.next++]);
+                break;
+            }
+        }
     }
+    // 3. The bags with no assignment.
+    placeFrontBack(general);
+    // 4. The assigned bags' free cells, once the others are full.
+    std::vector<Cell> spare;
+    for (const Assigned &a : assigned)
+        spare.insert(spare.end(), a.cells.begin() + static_cast<std::ptrdiff_t>(a.next), a.cells.end());
+    placeFrontBack(spare);
 
     // Never plan a swap of two stacks of one item: the server merges them,
     // or evens out their counts, and leaves both where they are, so every
@@ -748,7 +809,7 @@ bool LeftOut(int bag) {
         return IsOn(g_backpackAutosortDisabled);
     if (bag == Offsets::BAG_INDEX_BANK)
         return IsOn(g_bankAutosortDisabled);
-    return false;
+    return (SlotFlags::Of(bag) & SlotFlags::DISABLE_AUTO_SORT) != 0;
 }
 
 // One sort at a time, of the bags or of the bank: a call while one runs does

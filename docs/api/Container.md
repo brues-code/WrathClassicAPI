@@ -459,6 +459,22 @@ first slot, and junk collects at the end of the backpack. With
 [`SetBackpackAutosortDisabled`](#c_containersetbackpackautosortdisableddisable--getbackpackautosortdisabled)
 on, the backpack is left as it is and only the bags are sorted.
 
+The [bag slot flags](#c_containergetbagslotflagbagindex-flag--setbagslotflagbagindex-flag-isset)
+steer the sort too. A bag with `DisableAutoSort` is left as it is. A bag
+assigned an item type takes those items first, from its first slot, and other
+items only once the unassigned bags are full:
+
+| Flag | Items it takes |
+|---|---|
+| `ClassEquipment` | Weapons and armor |
+| `ClassConsumables` | Consumables |
+| `ClassProfessionGoods` | Trade goods and gems |
+| `ClassJunk` | Poor-quality items |
+| `ClassQuestItems` | Quest items |
+| `ClassReagents` | Reagents |
+
+A specialty bag takes the items that fit it, whatever it is assigned.
+
 The sort takes a moment: the items grey out while they move, as when you drag
 them, and `BAG_UPDATE` fires as they land. Locked items (on the cursor, in a
 trade) stay where they are, except that an item held on the cursor is put back
@@ -500,3 +516,58 @@ by default. Saved for the character.
 C_Container.SetBackpackAutosortDisabled(true) -- keep the backpack as arranged
 C_Container.SortBags()                         -- sorts bags 1 to 4 only
 ```
+
+## `Enum.BagSlotFlags`
+
+| Field | Value |
+|---|---|
+| `DisableAutoSort` | `0x1` |
+| `ClassEquipment` | `0x2` |
+| `ClassConsumables` | `0x4` |
+| `ClassProfessionGoods` | `0x8` |
+| `ClassJunk` | `0x10` |
+| `ClassQuestItems` | `0x20` |
+| `ExcludeJunkSell` | `0x40` |
+| `ClassReagents` | `0x80` |
+| `ExpansionCurrent` | `0x100` |
+| `ExpansionLegacy` | `0x200` |
+
+`LE_BAG_FILTER_FLAG_IGNORE_CLEANUP` (1), `LE_BAG_FILTER_FLAG_EQUIPMENT` (2),
+`LE_BAG_FILTER_FLAG_CONSUMABLES` (3), `LE_BAG_FILTER_FLAG_TRADE_GOODS` (4),
+`LE_BAG_FILTER_FLAG_JUNK` (5) and `NUM_LE_BAG_FILTER_FLAGS` (5) are the older
+numbering of the first five.
+
+## `C_Container.GetBagSlotFlag(bagIndex, flag)` / `SetBagSlotFlag(bagIndex, flag, isSet)`
+
+Flags belong to a bag slot: an equipped bag (`bagIndex` 1 to 4) or a bank bag
+(5 to 11). They stay with the slot when you change the bag in it, and are
+saved for the character. `flag` is one `Enum.BagSlotFlags` value or several
+added together.
+
+`GetBagSlotFlag` returns `true` when any of the flags in `flag` is set.
+`SetBagSlotFlag` sets them, or clears them when `isSet` is `false`. Any other
+`bagIndex` has no flags: `GetBagSlotFlag` returns `false` and `SetBagSlotFlag`
+does nothing.
+
+A change fires `BAG_SLOT_FLAGS_UPDATED` with the bag's `bagIndex`, or
+`BANK_BAG_SLOT_FLAGS_UPDATED` with the bank bag's number (1 to 7, its
+`bagIndex` minus 4).
+
+`DisableAutoSort` and the six item-type flags steer
+[`SortBags`](#c_containersortbags) and `SortBankBags`. `ExcludeJunkSell`,
+`ExpansionCurrent` and `ExpansionLegacy` are stored and returned, and change
+nothing.
+
+```lua
+-- Bag 4 holds consumables, bag 3 is never sorted.
+C_Container.SetBagSlotFlag(4, Enum.BagSlotFlags.ClassConsumables, true)
+C_Container.SetBagSlotFlag(3, Enum.BagSlotFlags.DisableAutoSort, true)
+C_Container.SortBags()
+```
+
+## `C_Container.IsBagSlotFlagEnabledOnOtherBankBags(bagIndex, flagIndex)`
+
+Returns `true` when a bank bag slot has the flag numbered `flagIndex`,
+counting the `Enum.BagSlotFlags` bits from 1 (`DisableAutoSort` is 1,
+`ClassEquipment` 2, and so on). It skips the bank bag whose number is
+`bagIndex`, so pass the bank bag's number (1 to 7), not its `bagIndex`.

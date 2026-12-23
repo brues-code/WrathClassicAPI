@@ -92,6 +92,9 @@ installation and build instructions.
   - [`C_Container.SetSortBagsRightToLeft(enable)` / `GetSortBagsRightToLeft()`](Container.md#c_containersetsortbagsrighttoleftenable--getsortbagsrighttoleft)
   - [`C_Container.SetBackpackAutosortDisabled(disable)` / `GetBackpackAutosortDisabled()`](Container.md#c_containersetbackpackautosortdisableddisable--getbackpackautosortdisabled)
   - [`C_Container.SetBankAutosortDisabled(disable)` / `GetBankAutosortDisabled()`](Container.md#c_containersetbankautosortdisableddisable--getbankautosortdisabled)
+  - [`Enum.BagSlotFlags`](Container.md#enumbagslotflags)
+  - [`C_Container.GetBagSlotFlag(bagIndex, flag)` / `SetBagSlotFlag(bagIndex, flag, isSet)`](Container.md#c_containergetbagslotflagbagindex-flag--setbagslotflagbagindex-flag-isset)
+  - [`C_Container.IsBagSlotFlagEnabledOnOtherBankBags(bagIndex, flagIndex)`](Container.md#c_containerisbagslotflagenabledonotherbankbagsbagindex-flagindex)
 
 - [Cooldown](Cooldown.md)
   - [`Cooldown` frame methods](Cooldown.md#cooldown-frame-methods)
