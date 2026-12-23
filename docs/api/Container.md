@@ -453,7 +453,11 @@ first, then the items are arranged in this order:
 Within a group, items sort by type, subtype and name, then the fuller stack
 first, then the one with more charges left first. An item that fits a
 specialty bag (herb bag, soul bag, quiver, ammo pouch, and so on) goes there
-first.
+first. With [`SetSortBagsRightToLeft`](#c_containersetsortbagsrighttoleftenable--getsortbagsrighttoleft)
+on, the sort starts in the last bag instead, each bag still filled from its
+first slot, and junk collects at the end of the backpack. With
+[`SetBackpackAutosortDisabled`](#c_containersetbackpackautosortdisableddisable--getbackpackautosortdisabled)
+on, the backpack is left as it is and only the bags are sorted.
 
 The sort takes a moment: the items grey out while they move, as when you drag
 them, and `BAG_UPDATE` fires as they land. Locked items (on the cursor, in a
@@ -465,4 +469,34 @@ call in combat or while you are dead.
 local button = CreateFrame("Button", nil, ContainerFrame1, "UIPanelButtonTemplate")
 button:SetText("Sort")
 button:SetScript("OnClick", function() C_Container.SortBags() end)
+```
+
+## `C_Container.SortBankBags()`
+
+Sorts the bank and the bank bags in the same order as `SortBags`, while the
+bank window is open; otherwise it does nothing. With
+[`SetBankAutosortDisabled`](#c_containersetbankautosortdisableddisable--getbankautosortdisabled)
+on, the bank's own 28 slots are left as they are and only the bank bags are
+sorted. A call while a bag or bank sort is running does nothing.
+
+## `C_Container.SetSortBagsRightToLeft(enable)` / `GetSortBagsRightToLeft()`
+
+Sets or returns whether `SortBags` and `SortBankBags` start in the last bag
+and work back to the backpack (or the bank's own slots). Each bag still fills
+from its first slot; junk collects at the end of the backpack (or bank). Off
+by default. Saved for the character; the next sort uses it.
+
+## `C_Container.SetBackpackAutosortDisabled(disable)` / `GetBackpackAutosortDisabled()`
+
+Sets or returns whether `SortBags` leaves the backpack alone. Off by default.
+Saved for the character.
+
+## `C_Container.SetBankAutosortDisabled(disable)` / `GetBankAutosortDisabled()`
+
+Sets or returns whether `SortBankBags` leaves the bank's own slots alone. Off
+by default. Saved for the character.
+
+```lua
+C_Container.SetBackpackAutosortDisabled(true) -- keep the backpack as arranged
+C_Container.SortBags()                         -- sorts bags 1 to 4 only
 ```

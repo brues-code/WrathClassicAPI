@@ -88,6 +88,10 @@ installation and build instructions.
   - [`C_Container.SetItemSearch(searchString)`](Container.md#c_containersetitemsearchsearchstring)
   - [`C_Container.IsContainerFiltered(bagID)`](Container.md#c_containeriscontainerfilteredbagid)
   - [`C_Container.SortBags()`](Container.md#c_containersortbags)
+  - [`C_Container.SortBankBags()`](Container.md#c_containersortbankbags)
+  - [`C_Container.SetSortBagsRightToLeft(enable)` / `GetSortBagsRightToLeft()`](Container.md#c_containersetsortbagsrighttoleftenable--getsortbagsrighttoleft)
+  - [`C_Container.SetBackpackAutosortDisabled(disable)` / `GetBackpackAutosortDisabled()`](Container.md#c_containersetbackpackautosortdisableddisable--getbackpackautosortdisabled)
+  - [`C_Container.SetBankAutosortDisabled(disable)` / `GetBankAutosortDisabled()`](Container.md#c_containersetbankautosortdisableddisable--getbankautosortdisabled)
 
 - [Cooldown](Cooldown.md)
   - [`Cooldown` frame methods](Cooldown.md#cooldown-frame-methods)

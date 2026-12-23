@@ -11,11 +11,14 @@
 // You should have received a copy of the GNU General Public License along with
 // WrathClassicAPI. If not, see <https://www.gnu.org/licenses/>.
 
-// C_Container.SortBags(), as retail has it: 3.80.2 has no bag sort (its
-// ContainerFrame's sort button is commented out). Retail asks its server to
-// sort; a 3.3.5 server has no such request, so the client plans the layout
+// C_Container.SortBags() and SortBankBags(), with the settings that steer
+// them (Get/SetSortBagsRightToLeft, Get/SetBackpackAutosortDisabled,
+// Get/SetBankAutosortDisabled), as retail has them: 3.80.2 has no bag sort
+// (its ContainerFrame's sort button is commented out). Retail asks its server
+// to sort; a 3.3.5 server has no such request, so the client plans the layout
 // and sends the moves a player's drags would, through Item::Swap's
-// caller-named senders.
+// caller-named senders. SortBags arranges the backpack and bags 1-4,
+// SortBankBags the bank and bank bags 5-11 while a banker is open.
 //
 // Two phases, because the second reads counts the first changes.
 //
@@ -46,7 +49,15 @@
 // class, subclass, name, fuller stacks first, then more charges left first.
 // Gear also groups by equip slot ahead of the class (kSlotOrder), and puts
 // the better quality first ahead of the name. An item that fits a specialty
-// bag (herbs, soul shards, arrows, ...) goes there first.
+// bag (herbs, soul shards, arrows, ...) goes there first. Right to left
+// takes the bags last first, each still from its first slot, as retail does:
+// the setting picks the bag a sort starts in, and every bag fills from its
+// upper left. Junk then collects at the end of the backpack (or bank).
+//
+// The settings are saved with the character, in hidden cvars: retail keeps
+// them on its server, so no client names a cvar for them. The backpack and
+// the bank have no bag slot to carry a "leave out of sorts" flag, so each has
+// its own setting.
 //
 // An item that is locked (on the cursor, in a trade, in flight) or has no
 // record yet stays where it is, and its slot is left out of the plan: the
@@ -54,7 +65,8 @@
 // in the batch in the wrong place. The next sort places it.
 //
 // A sort does nothing in combat lockdown, while the player is dead or a ghost
-// (the server refuses every move), or while one is running. An item held on
+// (the server refuses every move), while one is running, or, for the bank,
+// while no banker is open. An item held on
 // the cursor is put back first: the engine's swap sender empties the cursor
 // without unlocking what it held.
 
@@ -62,12 +74,14 @@
 #include "Offsets.h"
 #include "container/Bag.h"
 #include "cursor/Cursor.h"
+#include "cvar/CVar.h"
 #include "frame/Protection.h"
 #include "item/Data.h"
 #include "item/ID.h"
 #include "item/Instance.h"
 #include "item/Lock.h"
 #include "item/Swap.h"
+#include "lua/Arg.h"
 #include "object/Object.h"
 #include "tick/FrameTick.h"
 #include "time/Clock.h"
@@ -85,8 +99,20 @@ namespace {
 
 using Object::Read;
 
-// The containers SortBags arranges.
-constexpr int kBags[] = {Offsets::BAG_INDEX_BACKPACK, 1, 2, 3, 4};
+// The containers SortBags and SortBankBags arrange.
+constexpr int kInventoryBags[] = {Offsets::BAG_INDEX_BACKPACK, 1, 2, 3, 4};
+constexpr int kBankBags[] = {Offsets::BAG_INDEX_BANK, 5, 6, 7, 8, 9, 10, 11};
+
+// The running sort's containers, without those its settings leave out.
+std::vector<int> g_bags;
+bool g_bank = false;
+
+// The settings (RegisterLuaFunctions creates them).
+CVar::Handle g_rightToLeft = nullptr;
+CVar::Handle g_backpackAutosortDisabled = nullptr;
+CVar::Handle g_bankAutosortDisabled = nullptr;
+
+bool IsOn(CVar::Handle cvar) { return cvar != nullptr && CVar::Int(cvar) != 0; }
 
 // Item classes and qualities the order uses.
 constexpr uint32_t kClassConsumable = 0;
@@ -261,7 +287,7 @@ struct Group {
 // server would refuse to move it.
 std::vector<Group> GatherGroups() {
     std::vector<Group> groups;
-    for (const int bag : kBags) {
+    for (const int bag : g_bags) {
         Bag::View view;
         if (!Bag::ViewFor(bag, view))
             continue;
@@ -458,7 +484,10 @@ bool Place() {
         return 0u;
     };
 
-    for (const int bag : kBags) {
+    std::vector<int> order = g_bags;
+    if (IsOn(g_rightToLeft))
+        std::reverse(order.begin(), order.end());
+    for (const int bag : order) {
         Bag::View view;
         if (!Bag::ViewFor(bag, view))
             continue;
@@ -650,8 +679,10 @@ Phase g_phase = kIdle;
 size_t g_lastPending = 0;
 uint32_t g_deadline = 0;
 
+// A bank sort also needs the banker: the server refuses a bank move without one.
 bool CanSort() {
-    return !Frame::Protection::InCombatLockdown() && !Unit::LocalPlayerDeadOrGhost();
+    return !Frame::Protection::InCombatLockdown() && !Unit::LocalPlayerDeadOrGhost() &&
+           (!g_bank || Bag::BankerOpen());
 }
 
 void PutBackCursor() {
@@ -711,8 +742,26 @@ void OnFrame() {
 
 const Tick::FrameTick::AutoSubscribe _tick{&OnFrame};
 
-void StartSort() {
-    if (g_phase != kIdle || !CanSort())
+// Whether a sort leaves the container alone.
+bool LeftOut(int bag) {
+    if (bag == Offsets::BAG_INDEX_BACKPACK)
+        return IsOn(g_backpackAutosortDisabled);
+    if (bag == Offsets::BAG_INDEX_BANK)
+        return IsOn(g_bankAutosortDisabled);
+    return false;
+}
+
+// One sort at a time, of the bags or of the bank: a call while one runs does
+// nothing.
+template <size_t N> void StartSort(const int (&bags)[N], bool bank) {
+    if (g_phase != kIdle)
+        return;
+    g_bank = bank;
+    g_bags.clear();
+    for (const int bag : bags)
+        if (!LeftOut(bag))
+            g_bags.push_back(bag);
+    if (g_bags.empty() || !CanSort())
         return;
     PutBackCursor();
     g_waiting.clear();
@@ -723,11 +772,52 @@ void StartSort() {
         RunPlacement();
 }
 
-// C_Container.SortBags(): no arguments, no returns. The work spans several
-// frames.
+// C_Container.SortBags() / SortBankBags(): no arguments, no returns. The work
+// spans several frames.
 int __cdecl Script_SortBags(void * /*L*/) {
-    StartSort();
+    StartSort(kInventoryBags, false);
     return 0;
+}
+
+int __cdecl Script_SortBankBags(void * /*L*/) {
+    StartSort(kBankBags, true);
+    return 0;
+}
+
+// The setters take any value, as a bool argument does; nil is the usage error.
+// A change applies to the next sort.
+int SetSetting(void *L, CVar::Handle cvar, const char *usage) {
+    bool value = false;
+    Game::Lua::Arg::Bool(L, 1, usage, value);
+    CVar::Set(cvar, value ? "1" : "0", true);
+    return 0;
+}
+
+int GetSetting(void *L, CVar::Handle cvar) {
+    Game::Lua::PushBool(L, IsOn(cvar));
+    return 1;
+}
+
+int __cdecl Script_SetSortBagsRightToLeft(void *L) {
+    return SetSetting(L, g_rightToLeft, "Usage: C_Container.SetSortBagsRightToLeft(enable)");
+}
+
+int __cdecl Script_GetSortBagsRightToLeft(void *L) { return GetSetting(L, g_rightToLeft); }
+
+int __cdecl Script_SetBackpackAutosortDisabled(void *L) {
+    return SetSetting(L, g_backpackAutosortDisabled, "Usage: C_Container.SetBackpackAutosortDisabled(disable)");
+}
+
+int __cdecl Script_GetBackpackAutosortDisabled(void *L) { return GetSetting(L, g_backpackAutosortDisabled); }
+
+int __cdecl Script_SetBankAutosortDisabled(void *L) {
+    return SetSetting(L, g_bankAutosortDisabled, "Usage: C_Container.SetBankAutosortDisabled(disable)");
+}
+
+int __cdecl Script_GetBankAutosortDisabled(void *L) { return GetSetting(L, g_bankAutosortDisabled); }
+
+CVar::Handle RegisterSetting(const char *name) {
+    return CVar::Register(name, nullptr, "0", nullptr, Offsets::CVAR_FLAG_CHARACTER | Offsets::CVAR_FLAG_HIDDEN);
 }
 
 // Runs on every login and reload: a sort in flight ends, since its items may
@@ -735,7 +825,20 @@ int __cdecl Script_SortBags(void * /*L*/) {
 void RegisterLuaFunctions() {
     g_phase = kIdle;
     g_waiting.clear();
+    g_rightToLeft = RegisterSetting("sortBagsRightToLeft");
+    g_backpackAutosortDisabled = RegisterSetting("backpackAutosortDisabled");
+    g_bankAutosortDisabled = RegisterSetting("bankAutosortDisabled");
+
     Game::Lua::RegisterTableFunction("C_Container", "SortBags", &Script_SortBags);
+    Game::Lua::RegisterTableFunction("C_Container", "SortBankBags", &Script_SortBankBags);
+    Game::Lua::RegisterTableFunction("C_Container", "SetSortBagsRightToLeft", &Script_SetSortBagsRightToLeft);
+    Game::Lua::RegisterTableFunction("C_Container", "GetSortBagsRightToLeft", &Script_GetSortBagsRightToLeft);
+    Game::Lua::RegisterTableFunction("C_Container", "SetBackpackAutosortDisabled",
+                                     &Script_SetBackpackAutosortDisabled);
+    Game::Lua::RegisterTableFunction("C_Container", "GetBackpackAutosortDisabled",
+                                     &Script_GetBackpackAutosortDisabled);
+    Game::Lua::RegisterTableFunction("C_Container", "SetBankAutosortDisabled", &Script_SetBankAutosortDisabled);
+    Game::Lua::RegisterTableFunction("C_Container", "GetBankAutosortDisabled", &Script_GetBankAutosortDisabled);
 }
 
 const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};
