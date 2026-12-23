@@ -37,9 +37,10 @@ in the embedded addon. `[N]` means native code. ★ marks high value. Sizes:
 - [x] `SOUNDKIT` is never defined, so `src/embed/!!!WrathClassicAPI/Util/LinkUtil.lua:164`
       raises an error (only `GetURLIndexAndLoadURLWithSound` reaches it). This is
       fixed by the `SOUNDKIT` item in §4.1.
-- [ ] The README says the embedded addon has `ItemUtil`, but `Util/ItemUtil.lua`
+- [x] The README says the embedded addon has `ItemUtil`, but `Util/ItemUtil.lua`
       holds only the `Item`/`ItemMixin` object API. Either port the real
-      `ItemUtil` table (§4.1) or fix the README.
+      `ItemUtil` table (§4.1) or fix the README. Fixed by the `ItemUtil` port
+      in §4.1; the `Item` object API is now `Util/Item.lua`.
 - [ ] `C_GossipInfo.ForceGossip`: `gossip/Info.cpp` already has
       `NpcForcesGossip()`, but nothing registers it. Also add
       `Enum.GossipOptionStatus`.
@@ -321,7 +322,10 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       `AuraUtil` (`ForEachAura`, `FindAura`, `FindAuraByName`,
       `UnpackAuraData`, filters), the `ItemUtil` table (`IterateBagSlots`,
       `IteratePlayerInventory`, `GetItemDetails`, `Transform*ToItems`,
-      `FilterOwnedItems`, …) + `ItemButtonUtil`.
+      `FilterOwnedItems`, …) + `ItemButtonUtil`. The `ItemUtil` table, with
+      `ItemTransmogInfoMixin` and `Constants.Transmog`, is done
+      (`Util/ItemUtil.lua`, `src/item/TransmogConstants.cpp`). `ItemButtonUtil`
+      and `ItemUtil.DoesAnyItemSlotMatchItemContext` are not.
 - [ ] ★ `DataProvider`, `IndexRangeDataProvider`, `TreeListDataProvider`,
       `FrameFactory`, `TemplateInfoCache` (ScrollBox needs these first).
 - [ ] `ColorPickerFrame:SetupColorPickerAndShow`/`GetColorAlpha`/

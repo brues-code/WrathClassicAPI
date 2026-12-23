@@ -21,6 +21,7 @@ Util\Constants.lua
 Util\SoundKitConstants.lua
 Util\ItemLocation.lua
 Util\EventUtil.lua
+Util\Item.lua
 Util\ItemUtil.lua
 Util\ContinuableContainer.lua
 Util\FunctionUtil.lua
