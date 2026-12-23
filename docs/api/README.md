@@ -87,6 +87,7 @@ installation and build instructions.
   - [`C_Container.SetBagPortraitTexture(texture, bagID)`](Container.md#c_containersetbagportraittexturetexture-bagid)
   - [`C_Container.SetItemSearch(searchString)`](Container.md#c_containersetitemsearchsearchstring)
   - [`C_Container.IsContainerFiltered(bagID)`](Container.md#c_containeriscontainerfilteredbagid)
+  - [`C_Container.SortBags()`](Container.md#c_containersortbags)
 
 - [Cooldown](Cooldown.md)
   - [`Cooldown` frame methods](Cooldown.md#cooldown-frame-methods)

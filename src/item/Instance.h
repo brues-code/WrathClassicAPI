@@ -34,4 +34,12 @@ bool IsBound(const uint8_t *item);
 // Locked by a move, trade or mail still in flight (the client's own flag).
 bool IsLocked(const uint8_t *item);
 
+// The charges left on the item's use (CGItem_C::GetCurrentSpellCharges): the
+// tooltip's "N Charges". Below 0 when the item goes with its last charge.
+int SpellCharges(const uint8_t *item);
+
+// The charges the item's use starts with (CGItem_C::GetUsableSpellCharges);
+// 0 when it has no charges.
+int UsableSpellCharges(const uint8_t *item);
+
 } // namespace Item::Instance

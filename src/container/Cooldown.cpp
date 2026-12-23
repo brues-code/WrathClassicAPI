@@ -30,6 +30,7 @@
 #include "Game.h"
 #include "Offsets.h"
 #include "container/Bag.h"
+#include "item/Instance.h"
 #include "lua/Arg.h"
 
 #include <cstdint>
@@ -38,7 +39,6 @@ namespace Container::Cooldown {
 
 namespace {
 
-using Charges_t = int(__thiscall *)(const uint8_t *item);
 using ItemCooldown_t = bool(__cdecl *)(const void *item, uint32_t *duration, uint32_t *start, uint32_t *enable);
 using ItemIDCooldown_t = bool(__cdecl *)(int itemID, uint32_t *duration, uint32_t *start, uint32_t *enable);
 using FindUseEnchant_t = const void *(__cdecl *)(int itemID);
@@ -61,8 +61,7 @@ int __cdecl Script_GetContainerItemCooldown(void *L) {
                                           "C_Container.GetContainerItemCooldown(containerIndex, slotIndex)");
     Times t;
     if (item != nullptr &&
-        !(reinterpret_cast<Charges_t>(Offsets::FUN_ITEM_GET_USABLE_SPELL_CHARGES)(item) > 0 &&
-          reinterpret_cast<Charges_t>(Offsets::FUN_ITEM_GET_SPELL_CHARGES)(item) == 0))
+        !(Item::Instance::UsableSpellCharges(item) > 0 && Item::Instance::SpellCharges(item) == 0))
         reinterpret_cast<ItemCooldown_t>(Offsets::FUN_SPELL_GET_ITEM_COOLDOWN)(item, &t.duration, &t.start, &t.enable);
     return Push(L, t);
 }

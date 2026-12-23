@@ -48,4 +48,20 @@ inline void *LocalPlayer() {
     return Guid::ResolveObject(guid, Offsets::OBJ_FLAGS_PLAYER);
 }
 
+// The local player is dead or a ghost, as the server's IsAlive sees it: no
+// health, or PLAYER_FLAGS_GHOST (a released spirit is left with 1 health).
+// True before the player exists.
+inline bool LocalPlayerDeadOrGhost() {
+    const auto *player = static_cast<const uint8_t *>(LocalPlayer());
+    if (player == nullptr)
+        return true;
+    const auto *unitFields = *reinterpret_cast<const uint8_t *const *>(player + Offsets::OFF_UNIT_DESCRIPTOR);
+    const auto *playerFields = *reinterpret_cast<const uint8_t *const *>(player + Offsets::OFF_CGPLAYER_INFO);
+    if (unitFields == nullptr || playerFields == nullptr)
+        return true;
+    return *reinterpret_cast<const uint32_t *>(unitFields + Offsets::OFF_UNIT_FIELD_HEALTH) == 0 ||
+           (*reinterpret_cast<const uint32_t *>(playerFields + Offsets::OFF_PLAYER_FIELD_FLAGS) &
+            Offsets::PLAYER_FLAG_GHOST) != 0;
+}
+
 } // namespace Unit

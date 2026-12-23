@@ -40,6 +40,7 @@
 #include "Guid.h"
 #include "Offsets.h"
 #include "item/ID.h"
+#include "item/Instance.h"
 #include "lua/Arg.h"
 #include "tooltip/Methods.h"
 #include "ui/FrameObject.h"
@@ -60,7 +61,6 @@ using SetItem_t = int(__thiscall *)(void *tooltip, int itemID, const uint64_t *r
                                     int nameOnly, int compare, int useLinkInfo, int append, uint64_t owner,
                                     int socketPreview, void *stream, int hideCharges, const void *link,
                                     int minimumLevel, int skipLock, int skipSellPrice);
-using ItemCall_t = int(__thiscall *)(const void *item);
 using GetItemCooldown_t = bool(__cdecl *)(const void *item, int *duration, uint32_t *start, uint32_t *enable);
 using Clear_t = void(__thiscall *)(void *info);
 using AsyncTime_t = uint32_t(__cdecl *)();
@@ -82,9 +82,8 @@ int Show(void *tooltip, int itemID, uint64_t guid, bool useLinkInfo) {
 
 // The tooltip of an item copy, with its running cooldown and its charges.
 int ShowCopy(void *tooltip, const uint8_t *item) {
-    const auto charges = reinterpret_cast<ItemCall_t>(Offsets::FUN_ITEM_GET_SPELL_CHARGES);
     bool useLinkInfo = false;
-    if (reinterpret_cast<ItemCall_t>(Offsets::FUN_ITEM_GET_USABLE_SPELL_CHARGES)(item) == 0 || charges(item) != 0) {
+    if (Item::Instance::UsableSpellCharges(item) == 0 || Item::Instance::SpellCharges(item) != 0) {
         int duration = 0;
         uint32_t start = 0;
         uint32_t enable = 0;
@@ -94,7 +93,7 @@ int ShowCopy(void *tooltip, const uint8_t *item) {
             reinterpret_cast<Clear_t>(Offsets::FUN_ITEM_LINK_INFO_CLEAR)(info);
             At<uint32_t>(info, Offsets::OFF_ITEM_LINK_INFO_COOLDOWN) =
                 start + static_cast<uint32_t>(duration) - reinterpret_cast<AsyncTime_t>(Offsets::FUN_OS_GET_ASYNC_TIME_MS)();
-            At<int>(info, Offsets::OFF_ITEM_LINK_INFO_SPELL_CHARGES) = charges(item);
+            At<int>(info, Offsets::OFF_ITEM_LINK_INFO_SPELL_CHARGES) = Item::Instance::SpellCharges(item);
             useLinkInfo = true;
         }
     }

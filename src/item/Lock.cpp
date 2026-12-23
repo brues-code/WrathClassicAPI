@@ -28,6 +28,8 @@
 // The location must hold an item (else the usage error); a GUID that names no
 // item the client has loaded changes nothing.
 
+#include "item/Lock.h"
+
 #include "Game.h"
 #include "Guid.h"
 #include "Offsets.h"
@@ -39,13 +41,12 @@
 
 namespace Item::Lock {
 
-namespace {
-
-using LockItem_t = void(__cdecl *)(uint64_t item);
-
 void Set(uint64_t guid, bool locked) {
+    using LockItem_t = void(__cdecl *)(uint64_t item);
     reinterpret_cast<LockItem_t>(locked ? Offsets::FUN_UI_LOCK_ITEM : Offsets::FUN_UI_UNLOCK_ITEM)(guid);
 }
+
+namespace {
 
 int ByLocation(void *L, const char *usage, bool locked) {
     Set(Item::ID::GuidOf(Item::Location::RequireItem(L, 1, usage)), locked);

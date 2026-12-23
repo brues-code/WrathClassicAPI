@@ -19,6 +19,14 @@
 
 namespace Frame::Protection {
 
+// InCombatLockdown (Script_InCombatLockdown 0x00511CC0): protected actions
+// are not allowed.
+inline bool InCombatLockdown() {
+    const auto *top =
+        *reinterpret_cast<const uint8_t *const *>(static_cast<uintptr_t>(Offsets::VAR_SIMPLE_TOP));
+    return top == nullptr || *reinterpret_cast<const int *>(top + Offsets::OFF_SIMPLE_TOP_ALLOW_PROTECTED) == 0;
+}
+
 // True when the running code may change `frame` (CScriptRegion::
 // ProtectedFunctionsAllowed: the frame is not protected, the code is not
 // tainted, or protected actions are allowed). Otherwise reports the blocked

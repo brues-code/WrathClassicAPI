@@ -13,6 +13,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace Item::Swap {
 
 // Atomic server-side swap of two container slots — the same engine primitive
@@ -62,5 +64,19 @@ bool Containers(int srcBag, int srcSlot, int dstBag, int dstSlot);
 // is comparing against pre-batch counts; drive such a batch from your own
 // bookkeeping rather than from what the client currently reports.
 bool MoveCount(int srcBag, int srcSlot, int dstBag, int dstSlot, int count);
+
+// The two packets for a batch planned ahead of the server's replies, where
+// the slots the client shows are not yet the ones the batch has made: the
+// caller names the source `item` and picks the packet, and nothing is read
+// from either slot. The server applies the batch in order, so each send
+// acts on the slots the earlier ones produced.
+//
+// `ContainersFrom` sends the swap. `SplitFrom` sends the split as it is, with
+// no reroute: the server refuses a split that would empty its source, so
+// the caller sends the swap for a whole stack. Both return false, sending
+// nothing, for what `Containers` rejects other than an empty source; `SplitFrom`
+// also for a `count` below 1.
+bool ContainersFrom(const uint8_t *item, int srcBag, int srcSlot, int dstBag, int dstSlot);
+bool SplitFrom(const uint8_t *item, int srcBag, int srcSlot, int dstBag, int dstSlot, int count);
 
 } // namespace Item::Swap

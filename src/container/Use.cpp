@@ -43,8 +43,10 @@
 #include "cache/Cache.h"
 #include "container/Action.h"
 #include "container/Bag.h"
+#include "cursor/Cursor.h"
 #include "item/ID.h"
 #include "item/Instance.h"
+#include "item/Lock.h"
 #include "lua/Arg.h"
 #include "object/Object.h"
 #include "unit/Player.h"
@@ -58,8 +60,6 @@ namespace {
 
 using Object::ReadGlobal;
 
-using ClearCursor_t = void(__cdecl *)(int unlock, int sendEvent);
-using LockItem_t = void(__cdecl *)(uint64_t item);
 using IsTargeting_t = bool(__cdecl *)();
 using StopTargeting_t = void(__cdecl *)();
 using CastItemSpell_t = void(__cdecl *)(uint64_t item, int confirmed);
@@ -88,8 +88,6 @@ constexpr uint8_t kMaxBankType = 2;
 // ENCHANT_ITEM, ENCHANT_ITEM_TEMPORARY, ENCHANT_ITEM_PRISMATIC, OPEN_LOCK.
 constexpr int kTradeEnchantEffects[] = {53, 54, 156, 33};
 
-void LockItem(uint64_t guid) { reinterpret_cast<LockItem_t>(Offsets::FUN_UI_LOCK_ITEM)(guid); }
-
 void SignalEvent(int eventID) {
     reinterpret_cast<SignalEvent_t>(Offsets::FUN_FRAMESCRIPT_SIGNAL_EVENT_VARARGS)(eventID, nullptr);
 }
@@ -110,8 +108,8 @@ void PutUpForAuction(const uint8_t *item, uint64_t guid, uint64_t container, uin
     uint8_t previousSlot = 0;
     reinterpret_cast<GetSellItem_t>(Offsets::FUN_AUCTION_GET_SELL_ITEM)(&previous, &previousContainer, &previousSlot);
     if (previous != 0)
-        reinterpret_cast<LockItem_t>(Offsets::FUN_UI_UNLOCK_ITEM)(previous);
-    LockItem(guid);
+        Item::Lock::Set(previous, false);
+    Item::Lock::Set(guid, true);
     reinterpret_cast<SetSellItem_t>(Offsets::FUN_AUCTION_SET_SELL_ITEM)(guid, container, slot & 0xFF);
     SignalEvent(Offsets::EVENT_NEW_AUCTION_UPDATE);
 }
@@ -138,7 +136,7 @@ void UseOutsideBank(void *player, uint8_t *item, uint64_t container, uint32_t sl
     const uint64_t merchant = ReadGlobal<uint64_t>(Offsets::VAR_MERCHANT_GUID);
     if (merchant != 0) {
         reinterpret_cast<SellItem_t>(Offsets::FUN_MERCHANT_SELL_ITEM)(merchant, guid, 0);
-        LockItem(guid);
+        Item::Lock::Set(guid, true);
         return;
     }
     if (ReadGlobal<uint8_t>(Offsets::VAR_SEND_MAIL_SHOWING) != 0 &&
@@ -193,7 +191,7 @@ int __cdecl Script_UseContainerItem(void *L) {
     if (player == nullptr || !Bag::ViewFor(bagID, view) || !Bag::HasSlot(view, slot0) ||
         !Unit::TokenToGuid(token, target, true))
         return 0;
-    reinterpret_cast<ClearCursor_t>(Offsets::FUN_CLEAR_CURSOR)(1, 1);
+    Cursor::Clear(true);
     auto *item = const_cast<uint8_t *>(Bag::ItemAt(view, slot0));
     if (item == nullptr || Item::Instance::IsLocked(item))
         return 0;
@@ -217,7 +215,7 @@ int __cdecl Script_UseContainerItem(void *L) {
         return 0;
     }
     SetLastUsedItem(guid, Item::ID::FromCGItem(item));
-    LockItem(guid);
+    Item::Lock::Set(guid, true);
     return 0;
 }
 

@@ -42,8 +42,10 @@
 #include "cache/Cache.h"
 #include "container/Action.h"
 #include "container/Bag.h"
+#include "cursor/Cursor.h"
 #include "item/ID.h"
 #include "item/Instance.h"
+#include "item/Lock.h"
 #include "lua/Arg.h"
 #include "object/Object.h"
 #include "unit/Player.h"
@@ -56,8 +58,6 @@ namespace {
 
 using Object::ReadGlobal;
 
-using ClearCursor_t = void(__cdecl *)(int unlock, int sendEvent);
-using LockItem_t = void(__cdecl *)(uint64_t item);
 using IsTargeting_t = bool(__cdecl *)();
 using StopTargeting_t = void(__cdecl *)();
 using SetCursorItem_t = void(__cdecl *)(uint64_t item, uint64_t container, uint32_t slot, int clearUnlock, int split,
@@ -75,10 +75,6 @@ using GuildBankToBag_t = void(__thiscall *)(void *player, int itemID, uint32_t g
 using GuildBankCount_t = int(__cdecl *)(int itemID, uint32_t guildBankSlot, int);
 using GuildBankUnlock_t = void(__cdecl *)(int itemID, uint32_t guildBankSlot, int);
 using SetCursorMode_t = void(__cdecl *)(int mode);
-
-void ClearCursor(int unlock) { reinterpret_cast<ClearCursor_t>(Offsets::FUN_CLEAR_CURSOR)(unlock, 1); }
-
-void LockItem(uint64_t guid) { reinterpret_cast<LockItem_t>(Offsets::FUN_UI_LOCK_ITEM)(guid); }
 
 bool IsTargeting() { return reinterpret_cast<IsTargeting_t>(Offsets::FUN_SPELL_IS_TARGETING)(); }
 
@@ -126,14 +122,14 @@ void FromGuildBank(void *player, int itemID, uint32_t from, const Target &to) {
                                     : reinterpret_cast<GuildBankCount_t>(Offsets::FUN_GUILD_BANK_ITEM_COUNT)(itemID, from, 0);
         count = want < room ? want : room;
     } else if (here == itemID) {
-        ClearCursor(1);
+        Cursor::Clear(true);
         reinterpret_cast<GuildBankUnlock_t>(Offsets::FUN_GUILD_BANK_UNLOCK_ITEM)(itemID, from, 0);
         return;
     }
     const uint8_t bag = reinterpret_cast<GetBagIndex_t>(Offsets::FUN_PLAYER_GET_BAG_INDEX)(player, to.container);
     reinterpret_cast<GuildBankToBag_t>(Offsets::FUN_PLAYER_GUILD_BANK_TO_BAG)(player, itemID, from, bag,
                                                                               to.slot & 0xFF, count);
-    ClearCursor(1);
+    Cursor::Clear(true);
 }
 
 // The cursor's merchant, loot or guild vault item (VAR_CURSOR_VIRTUAL_*)
@@ -162,14 +158,14 @@ void DropVirtual(void *player, const Target &to) {
     default:
         break;
     }
-    ClearCursor(1);
+    Cursor::Clear(true);
 }
 
 // The cursor's bag item `held` dropped on `to`.
 void DropHeld(void *player, uint64_t held, const Target &to) {
     const uint64_t here = to.item != nullptr ? Item::ID::GuidOf(to.item) : 0;
     if (here == held) {
-        ClearCursor(1);
+        Cursor::Clear(true);
         return;
     }
     const uint64_t from = ReadGlobal<uint64_t>(Offsets::VAR_CURSOR_ITEM_CONTAINER_GUID);
@@ -178,12 +174,12 @@ void DropHeld(void *player, uint64_t held, const Target &to) {
     if (split != 0) {
         reinterpret_cast<Move_t>(Offsets::FUN_INVENTORY_SPLIT)(player, held, from, fromSlot, to.container, to.slot,
                                                                split);
-        ClearCursor(0);
+        Cursor::Clear(false);
         return;
     }
     if ((here != 0 && from == 0) || (to.item != nullptr && Item::Instance::IsLocked(to.item)))
         return;
-    LockItem(here);
+    Item::Lock::Set(here, true);
     reinterpret_cast<Move_t>(Offsets::FUN_INVENTORY_SWAP)(player, held, from, fromSlot, to.container, to.slot, 0);
 }
 
@@ -201,7 +197,7 @@ void PickUp(void *player, const Target &at) {
         return;
     const uint64_t guid = Item::ID::GuidOf(at.item);
     SetCursorItem(guid, at.container, at.slot, 0);
-    LockItem(guid);
+    Item::Lock::Set(guid, true);
 }
 
 int __cdecl Script_PickupContainerItem(void *L) {
@@ -235,11 +231,11 @@ int __cdecl Script_SplitContainerItem(void *L) {
     const int stack = Item::ID::StackCount(at.item);
     if (amount <= 0 || amount > stack)
         return 0;
-    ClearCursor(1);
+    Cursor::Clear(true);
     StopTargeting();
     const uint64_t guid = Item::ID::GuidOf(at.item);
     SetCursorItem(guid, at.container, at.slot, amount == stack ? 0 : amount);
-    LockItem(guid);
+    Item::Lock::Set(guid, true);
     return 0;
 }
 

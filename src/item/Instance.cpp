@@ -72,4 +72,14 @@ bool IsLocked(const uint8_t *item) {
     return (Object::Read<uint32_t>(item, Offsets::OFF_ITEM_CLIENT_FLAGS) & Offsets::ITEM_CLIENT_FLAG_LOCKED) != 0;
 }
 
+int SpellCharges(const uint8_t *item) {
+    using Charges_t = int(__thiscall *)(const uint8_t *item);
+    return reinterpret_cast<Charges_t>(Offsets::FUN_ITEM_GET_SPELL_CHARGES)(item);
+}
+
+int UsableSpellCharges(const uint8_t *item) {
+    using Charges_t = int(__thiscall *)(const uint8_t *item);
+    return reinterpret_cast<Charges_t>(Offsets::FUN_ITEM_GET_USABLE_SPELL_CHARGES)(item);
+}
+
 } // namespace Item::Instance

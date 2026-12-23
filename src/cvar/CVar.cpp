@@ -14,6 +14,7 @@
 #include "cvar/CVar.h"
 
 #include "Offsets.h"
+#include "frame/Protection.h"
 #include "storm/List.h"
 
 #include <algorithm>
@@ -92,12 +93,7 @@ bool IsReadOnly(Handle cvar) {
 }
 
 bool IsBlocked(Handle cvar) {
-    if ((Flags(cvar) & Offsets::CVAR_FLAG_PROTECTED) == 0)
-        return false;
-    const auto *top = *reinterpret_cast<const uint8_t *const *>(
-        static_cast<uintptr_t>(Offsets::VAR_SIMPLE_TOP));
-    return top == nullptr ||
-           *reinterpret_cast<const int *>(top + Offsets::OFF_SIMPLE_TOP_ALLOW_PROTECTED) == 0;
+    return (Flags(cvar) & Offsets::CVAR_FLAG_PROTECTED) != 0 && Frame::Protection::InCombatLockdown();
 }
 
 void Set(Handle cvar, const char *value, bool persist) {

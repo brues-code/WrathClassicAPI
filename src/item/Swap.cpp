@@ -152,7 +152,8 @@ struct Request {
     Endpoint dst;
 };
 
-bool Prepare(int srcBag, int srcSlot, int dstBag, int dstSlot, Request *out) {
+// `item` names the source; null reads it from the source slot.
+bool Prepare(int srcBag, int srcSlot, int dstBag, int dstSlot, const uint8_t *item, Request *out) {
     if (srcBag == dstBag && srcSlot == dstSlot)
         return false; // a slot onto itself sends a packet that does nothing
 
@@ -161,7 +162,7 @@ bool Prepare(int srcBag, int srcSlot, int dstBag, int dstSlot, Request *out) {
 
     // Source has to hold something — the engine builds the packet either way,
     // and the server answers an empty source with an error toast.
-    out->srcItem = Item::Location::ResolveBagSlot(srcBag, srcSlot);
+    out->srcItem = item != nullptr ? item : Item::Location::ResolveBagSlot(srcBag, srcSlot);
     if (out->srcItem == nullptr)
         return false;
 
@@ -173,13 +174,7 @@ bool Prepare(int srcBag, int srcSlot, int dstBag, int dstSlot, Request *out) {
     return true;
 }
 
-} // namespace
-
-bool Containers(int srcBag, int srcSlot, int dstBag, int dstSlot) {
-    Request r;
-    if (!Prepare(srcBag, srcSlot, dstBag, dstSlot, &r))
-        return false;
-
+void SendSwap(const Request &r) {
     auto fn = reinterpret_cast<SwapFn_t>(
         static_cast<uintptr_t>(Offsets::FUN_INVENTORY_SWAP));
     fn(r.player, nullptr,
@@ -187,6 +182,26 @@ bool Containers(int srcBag, int srcSlot, int dstBag, int dstSlot) {
        r.src.container.lo, r.src.container.hi, r.src.linearSlot,
        r.dst.container.lo, r.dst.container.hi, r.dst.linearSlot,
        0);
+}
+
+// `count` is at least 1: the engine traps on less.
+void SendSplit(const Request &r, int count) {
+    auto fn = reinterpret_cast<SplitFn_t>(
+        static_cast<uintptr_t>(Offsets::FUN_INVENTORY_SPLIT));
+    fn(r.player, nullptr,
+       r.srcItemGuid.lo, r.srcItemGuid.hi,
+       r.src.container.lo, r.src.container.hi, r.src.linearSlot,
+       r.dst.container.lo, r.dst.container.hi, r.dst.linearSlot,
+       count);
+}
+
+} // namespace
+
+bool Containers(int srcBag, int srcSlot, int dstBag, int dstSlot) {
+    Request r;
+    if (!Prepare(srcBag, srcSlot, dstBag, dstSlot, nullptr, &r))
+        return false;
+    SendSwap(r);
     return true;
 }
 
@@ -197,7 +212,7 @@ bool MoveCount(int srcBag, int srcSlot, int dstBag, int dstSlot, int count) {
         return false;
 
     Request r;
-    if (!Prepare(srcBag, srcSlot, dstBag, dstSlot, &r))
+    if (!Prepare(srcBag, srcSlot, dstBag, dstSlot, nullptr, &r))
         return false;
 
     const int stack = Item::ID::StackCount(r.srcItem);
@@ -216,16 +231,27 @@ bool MoveCount(int srcBag, int srcSlot, int dstBag, int dstSlot, int count) {
                 Item::ID::StackCount(dstItem) + count > MaxStack(itemID))
                 return false;
         }
-        return Containers(srcBag, srcSlot, dstBag, dstSlot);
+        SendSwap(r);
+        return true;
     }
 
-    auto fn = reinterpret_cast<SplitFn_t>(
-        static_cast<uintptr_t>(Offsets::FUN_INVENTORY_SPLIT));
-    fn(r.player, nullptr,
-       r.srcItemGuid.lo, r.srcItemGuid.hi,
-       r.src.container.lo, r.src.container.hi, r.src.linearSlot,
-       r.dst.container.lo, r.dst.container.hi, r.dst.linearSlot,
-       count);
+    SendSplit(r, count);
+    return true;
+}
+
+bool ContainersFrom(const uint8_t *item, int srcBag, int srcSlot, int dstBag, int dstSlot) {
+    Request r;
+    if (item == nullptr || !Prepare(srcBag, srcSlot, dstBag, dstSlot, item, &r))
+        return false;
+    SendSwap(r);
+    return true;
+}
+
+bool SplitFrom(const uint8_t *item, int srcBag, int srcSlot, int dstBag, int dstSlot, int count) {
+    Request r;
+    if (item == nullptr || count < 1 || !Prepare(srcBag, srcSlot, dstBag, dstSlot, item, &r))
+        return false;
+    SendSplit(r, count);
     return true;
 }
 

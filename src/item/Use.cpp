@@ -40,6 +40,7 @@
 #include "Guid.h"
 #include "Offsets.h"
 #include "cache/Cache.h"
+#include "cursor/Cursor.h"
 #include "item/Arg.h"
 #include "item/Dbc.h"
 #include "item/Instance.h"
@@ -62,7 +63,6 @@ using AutoEquipItem_t = void(__thiscall *)(void *player, uint64_t container, uin
 using AutoEquipItemToSlot_t = void(__thiscall *)(void *player, void *item, uint32_t slot, int ignoreBind);
 using AutoEquipCursorItem_t = void(__thiscall *)(void *player, int ignoreBind);
 using SetCursorVirtualItem_t = void(__cdecl *)(int itemID, int displayID, int slot, int type, int stackSplit);
-using ClearCursor_t = void(__cdecl *)(int unlock, int sendEvent);
 using UnitPair_t = bool(__thiscall *)(void *player, void *unit);
 using IsSoulbound_t = bool(__thiscall *)(const void *item);
 using AddCursorItem_t = void(__cdecl *)(bool bound);
@@ -177,7 +177,7 @@ int __cdecl Script_DropItemOnUnit(void *L) {
     }
     if (guid == reinterpret_cast<GetPet_t>(Offsets::FUN_PET_GET_PET)(0) &&
         reinterpret_cast<HandleItemDrop_t>(Offsets::FUN_SPELL_HANDLE_ITEM_DROP)(item, unit))
-        reinterpret_cast<ClearCursor_t>(Offsets::FUN_CLEAR_CURSOR)(1, 1);
+        Cursor::Clear(true);
     return 0;
 }
 

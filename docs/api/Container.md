@@ -434,3 +434,35 @@ end)
 Returns `true` when a bag search is set and no item in the container matches
 it. An empty bag, the bank while its window is closed, and a `bagID` that
 names no container all return `true`. Returns `false` while no search is set.
+
+## `C_Container.SortBags()`
+
+Sorts the backpack and the equipped bags. Stacks of the same item are merged
+first, then the items are arranged in this order:
+
+1. Hearthstone
+2. Gear (weapons and armor), grouped by equip slot, better quality first
+3. Consumables
+4. Glyphs
+5. Reagents
+6. Trade goods and gems
+7. Quest items
+8. Everything else: epic, then rare, uncommon and the rest
+9. Junk (poor quality), which collects at the end of the last bag
+
+Within a group, items sort by type, subtype and name, then the fuller stack
+first, then the one with more charges left first. An item that fits a
+specialty bag (herb bag, soul bag, quiver, ammo pouch, and so on) goes there
+first.
+
+The sort takes a moment: the items grey out while they move, as when you drag
+them, and `BAG_UPDATE` fires as they land. Locked items (on the cursor, in a
+trade) stay where they are, except that an item held on the cursor is put back
+in its slot first. A call while a sort is running does nothing, and so does a
+call in combat or while you are dead.
+
+```lua
+local button = CreateFrame("Button", nil, ContainerFrame1, "UIPanelButtonTemplate")
+button:SetText("Sort")
+button:SetScript("OnClick", function() C_Container.SortBags() end)
+```
