@@ -8,7 +8,8 @@ Quest calls keyed by questID. Two kinds:
   quest log, or a party member's.
 * **Quest data** (`GetTitleForQuestID`, `RequestLoadQuestByID`,
   `HaveQuestData`, `GetQuestInfo`, `GetQuestObjectives`,
-  `GetQuestTagInfo`, `CanAbandonQuest`, `ShouldShowQuestRewards`) read a
+  `GetQuestTagInfo`, `CanAbandonQuest`, `ShouldShowQuestRewards`, the
+  `C_QuestInfoSystem` reward calls) read a
   quest's details, which the client keeps for any quest it has seen, even
   one not in your log. The client asks the server for a quest it has not
   seen; the details arrive a moment later.
@@ -386,3 +387,82 @@ quests arrive after login.
 local done = C_QuestLog.GetAllCompletedQuestIDs()
 print(#done .. " quests completed")
 ```
+
+## `C_QuestInfoSystem.GetQuestRewardSpells([questID])`
+
+Returns an array of the spells the quest rewards: the spell its reward
+panel shows. Every quest has at most one, so the array has one spellID or
+none. Without `questID` it is the quest selected in the quest log.
+
+It reads the quest's details (see `HaveQuestData`; it asks the server for
+them when the client does not have them). Until they arrive, the quest
+giver window's quest (see `GetQuestID`) still gives the window's reward
+spell; any other quest returns `nil`.
+
+```lua
+for _, spellID in ipairs(C_QuestInfoSystem.GetQuestRewardSpells(questID) or {}) do
+    local info = C_QuestInfoSystem.GetQuestRewardSpellInfo(questID, spellID)
+    print(info.name, info.isSpellLearned and "(learned)" or "")
+end
+```
+
+A `questID` that is not a number raises
+`Usage: local spellIDs = C_QuestInfoSystem.GetQuestRewardSpells([questID])`.
+
+## `C_QuestInfoSystem.HasQuestRewardSpells([questID])`
+
+Returns `true` when `GetQuestRewardSpells` would list a spell.
+
+## `C_QuestInfoSystem.GetQuestRewardSpellInfo([questID], spellID)`
+
+Returns a table about one of the quest's reward spells, or `nil` when
+`spellID` is not one of them:
+
+| Field | Type | |
+|---|---|---|
+| `texture` | string | The spell's icon |
+| `name` | string | The spell's name |
+| `isTradeskill` | bool | The spell is a profession spell |
+| `isSpellLearned` | bool | Handing the quest in teaches you the spell, rather than casting it on you |
+| `genericUnlock` | bool | Handing the quest in completes another quest |
+| `hideSpellLearnText` | bool | Always `false` |
+| `isBoostSpell` | bool | Always `false` |
+| `type` | number | `Enum.QuestCompleteSpellType`; always `LegacyBehavior` (0) |
+
+```lua
+local info = C_QuestInfoSystem.GetQuestRewardSpellInfo(1652, 5502)
+print(info.name, info.isSpellLearned) -- "Sense Undead", true
+```
+
+`spellID` must be a number, else the call raises
+`Usage: local info = C_QuestInfoSystem.GetQuestRewardSpellInfo([questID], spellID)`.
+Pass `nil` as `questID` for the quest selected in the quest log.
+
+## `C_QuestInfoSystem.HasQuestRewardCurrencies([questID])`
+
+Always returns `false`: no quest rewards a currency.
+
+## `C_QuestInfoSystem.GetQuestHasShortExpirationWarning([questID])` / `C_QuestInfoSystem.GetQuestShouldToastCompletion([questID])`
+
+Both always return `false`: no quest has a short expiration warning or a
+completion toast.
+
+## `Enum.QuestCompleteSpellType`
+
+| Name | Value |
+|---|---|
+| `LegacyBehavior` | 0 |
+| `Follower` | 1 |
+| `Tradeskill` | 2 |
+| `Ability` | 3 |
+| `Aura` | 4 |
+| `Spell` | 5 |
+| `Unlock` | 6 |
+| `Companion` | 7 |
+| `QuestlineUnlock` | 8 |
+| `QuestlineReward` | 9 |
+| `QuestlineUnlockPart` | 10 |
+| `PossibleReward` | 11 |
+
+`Enum.QuestCompleteSpellTypeMeta` holds `NumValues` (12), `MinValue` (0)
+and `MaxValue` (11).

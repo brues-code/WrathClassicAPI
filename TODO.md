@@ -509,7 +509,8 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       `Enum.QuestTag` (src/quest/Log.cpp, Data.cpp, Info.cpp, Frame.cpp).
 - [x] Super-tracking (`Get/SetSuperTrackedQuestID` + event),
       `QUEST_WATCH_LIST_CHANGED` (src/quest/SuperTrack.cpp, LogEvents.cpp).
-- [ ] `C_QuestInfoSystem`: the six 3.80 functions, reward spells among them. S–M.
+- [x] `C_QuestInfoSystem`: the six 3.80 functions + `Enum.QuestCompleteSpellType`
+      (src/quest/InfoSystem.cpp).
 - [ ] Quest-map calls (`GetQuestUiMapID`, `GetQuestsOnMap`,
       `Get/SetMapForQuestPOIs`): after D1. M.
 

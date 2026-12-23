@@ -2502,6 +2502,11 @@ enum Offsets {
     OFF_QUEST_INFO_ID                  = 0x14,
     OFF_QUEST_FLAGS                    = 0x50,
     QUEST_FLAG_HIDDEN_REWARDS          = 0x200,
+    // The reward spell the quest shows, and the spell cast on the player when
+    // it is handed in (a "learn" spell teaches the shown one), as
+    // Script_GetQuestLogRewardSpell reads them for the selected quest.
+    OFF_QUEST_REWARD_SPELL             = 0x3C,
+    OFF_QUEST_REWARD_SPELL_CAST        = 0x40,
     // The objectives, as GetNumQuestLeaderBoards (0x005E1300) counts them:
     // the "event" text (char[512], an objective when not empty), 4 creature
     // or game object objectives (ID < 0 a game object) with their required
@@ -2701,6 +2706,19 @@ enum Offsets {
     // after the panel closes; 0 after entering the world. AcceptQuest
     // (0x0058CD20) sends it.
     VAR_QUEST_FRAME_QUEST_ID          = 0x00C0D65C,
+    // The panel quest's reward spell and the spell cast on hand-in
+    // (CGQuestInfo::m_rewardSpell / m_rewardSpellCast), as Script_GetRewardSpell
+    // (0x0058D670) reads them: it tests the cast spell's effects for
+    // SPELL_EFFECT_LEARN_SPELL / LEARN_PET_SPELL.
+    VAR_QUEST_FRAME_REWARD_SPELL      = 0x00C0D680,
+    VAR_QUEST_FRAME_REWARD_SPELL_CAST = 0x00C0D684,
+    // What C_QuestInfoSystem.GetQuestRewardSpellInfo reads off a spell, as
+    // 3.80.2 does (FUN_1419C4A50): Attributes & SPELL_ATTR0_TRADESPELL is a
+    // tradeskill; an effect that teaches a spell or a pet spell is learned,
+    // one that completes a quest a generic unlock.
+    SPELL_ATTR0_TRADESPELL            = 0x20,
+    SPELL_EFFECT_QUEST_COMPLETE       = 16,
+    SPELL_EFFECT_LEARN_PET_SPELL      = 57,
 
     // Greeting quest arrays: available (offered) and active (in-log), 32
     // entries each, stride 0x214. Per-entry (`QuestGiverQuest`): questID

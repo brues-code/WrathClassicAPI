@@ -352,6 +352,12 @@ installation and build instructions.
   - [`GetQuestID()`](QuestLog.md#getquestid)
   - [`C_QuestLog.IsQuestFlaggedCompleted(questID)`](QuestLog.md#c_questlogisquestflaggedcompletedquestid)
   - [`C_QuestLog.GetAllCompletedQuestIDs()`](QuestLog.md#c_questloggetallcompletedquestids)
+  - [`C_QuestInfoSystem.GetQuestRewardSpells([questID])`](QuestLog.md#c_questinfosystemgetquestrewardspellsquestid)
+  - [`C_QuestInfoSystem.HasQuestRewardSpells([questID])`](QuestLog.md#c_questinfosystemhasquestrewardspellsquestid)
+  - [`C_QuestInfoSystem.GetQuestRewardSpellInfo([questID], spellID)`](QuestLog.md#c_questinfosystemgetquestrewardspellinfoquestid-spellid)
+  - [`C_QuestInfoSystem.HasQuestRewardCurrencies([questID])`](QuestLog.md#c_questinfosystemhasquestrewardcurrenciesquestid)
+  - [`C_QuestInfoSystem.GetQuestHasShortExpirationWarning([questID])` / `C_QuestInfoSystem.GetQuestShouldToastCompletion([questID])`](QuestLog.md#c_questinfosystemgetquesthasshortexpirationwarningquestid--c_questinfosystemgetquestshouldtoastcompletionquestid)
+  - [`Enum.QuestCompleteSpellType`](QuestLog.md#enumquestcompletespelltype)
 
 - [Regions](Regions.md)
   - [`Region:SetShown([shown])`](Regions.md#regionsetshownshown)
