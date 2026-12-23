@@ -108,8 +108,7 @@ Tsoukie works around these conflicts with prefixed variants (`C_UnitCastingInfo`
 Those names are not in 3.80, so they are not an option here. They do show which
 conflicts addons hit most.
 
-**Safe appends (do them with the owning item):** `QUEST_ACCEPTED` gains questID ★,
-`GetTotemInfo` gains `modRate, spellID`,
+**Safe appends (do them with the owning item):** `GetTotemInfo` gains `modRate, spellID`,
 `UnitClass` gains classID, `UnitInRange` gains `checkedRange`,
 `GetAchievementInfo`, `GetSavedInstanceInfo` (`numEncounters`, `instanceID`),
 `GetGuildRosterInfo` (`guid`),
@@ -210,7 +209,7 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
 
 ### 2.3 Events
 
-- [ ] ★ `QUEST_ACCEPTED` gains questID as its 2nd value. `[C]` `quest/LogEvents.cpp`. S.
+- [x] ★ `QUEST_ACCEPTED` gains questID as its 2nd value. `src/quest/LogEvents.cpp`.
 - [ ] ★ `PLAYER_INTERACTION_MANAGER_FRAME_SHOW`/`HIDE(interactionType)` +
       `Enum.PlayerInteractionType`. Fire them natively where 3.3.5 fires
       `MERCHANT_SHOW`, `BANKFRAME_OPENED`, `MAIL_SHOW`, `GOSSIP_SHOW`,
@@ -508,8 +507,9 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       `IsQuestComplete`, `IsUnitOnQuestByQuestID`, `GetQuestID`,
       `HaveQuestData`, `CanAbandonQuest`, `GetQuestTagInfo` +
       `Enum.QuestTag` (src/quest/Log.cpp, Data.cpp, Info.cpp, Frame.cpp).
-- [ ] Super-tracking (`Get/SetSuperTrackedQuestID` + event),
-      `QUEST_WATCH_LIST_CHANGED`, the C_QuestInfoSystem reward-spell wrappers. S.
+- [x] Super-tracking (`Get/SetSuperTrackedQuestID` + event),
+      `QUEST_WATCH_LIST_CHANGED` (src/quest/SuperTrack.cpp, LogEvents.cpp).
+- [ ] `C_QuestInfoSystem`: the six 3.80 functions, reward spells among them. S–M.
 - [ ] Quest-map calls (`GetQuestUiMapID`, `GetQuestsOnMap`,
       `Get/SetMapForQuestPOIs`): after D1. M.
 

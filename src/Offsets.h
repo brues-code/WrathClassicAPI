@@ -2787,6 +2787,30 @@ enum Offsets {
     // quest record arrives.
     FUN_SCRIPT_SEND_UNIQUE_SIGNAL      = 0x00615020,
 
+    // CGQuestLog's selection and watches. m_selectedQuest is the questID
+    // SelectQuestLogEntry picked (0 for none). The watch list is
+    // m_questWatches, { int questID; int expireTime; float distance } x 25,
+    // with m_numQuestWatches in use. Script_AddQuestWatch(index [, seconds])
+    // and Script_RemoveQuestWatch(index) (the selected quest without an
+    // index) change it through CGQuestLog::AddQuestWatch / RemoveQuestWatch,
+    // as do the restore of the saved watches at login and the drop of quests
+    // that left the log, both inside CGQuestLog::Update.
+    // CGQuestLog::InitializeGame `void __cdecl()` empties the log, the
+    // selection and the watches on every character login (not on /reload).
+    VAR_QUEST_LOG_SELECTED_QUEST       = 0x00C23AD8,
+    VAR_QUEST_WATCHES                  = 0x00C23680,
+    VAR_QUEST_WATCH_COUNT              = 0x00C23AE0,
+    QUEST_WATCH_STRIDE                 = 0x0C,
+    QUEST_WATCHES_MAX                  = 25,
+    FUN_SCRIPT_ADD_QUEST_WATCH         = 0x005E67C0,
+    FUN_SCRIPT_REMOVE_QUEST_WATCH      = 0x005DF700,
+    FUN_QUESTLOG_INITIALIZE_GAME       = 0x005E71A0,
+    // QUEST_ACCEPTED: QuestAcceptCallback (0x006DF2B0) and the quest log
+    // slot watcher OnUpdateQuest (0x006DF370) fire it through
+    // FrameScript_SignalEvent with "%d", GetQuestIndex(questID), after the
+    // log rebuild that holds the quest.
+    EVENT_QUEST_ACCEPTED               = 0x270,
+
     // The quest log's objective lines, which Script_GetNumQuestLeaderBoards
     // and Script_GetQuestLogLeaderBoard (0x005E5F60) show:
     //   GetNumQuestLeaderBoards `int __cdecl(int questID, callback, void

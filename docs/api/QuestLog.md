@@ -88,6 +88,25 @@ A missing `questID`, or one that is not a number from -2147483648 to
 2147483647, raises
 `Usage: local isOnQuest = C_QuestLog.IsOnQuest(questID)`.
 
+## `SetSuperTrackedQuestID([questID])` / `GetSuperTrackedQuestID()`
+
+The super-tracked quest is the one quest your UI follows most closely,
+for example with an arrow or a highlight in the watch frame.
+`SetSuperTrackedQuestID` sets it to `questID`; without a number, to the
+quest selected in the quest log. A quest that is not in your log sets it
+to `0`, which means none. When it changes,
+[`SUPER_TRACKED_QUEST_CHANGED`](Events.md#super_tracked_quest_changed-event)
+fires.
+
+`GetSuperTrackedQuestID` returns it, `0` for none. It stays through a
+`/reload`; logging in clears it. Removing the quest from your log does
+not.
+
+```lua
+SetSuperTrackedQuestID(70)
+print(GetSuperTrackedQuestID()) -- 70 while it is in your log
+```
+
 ## `C_QuestLog.GetMaxNumQuests()` / `C_QuestLog.GetMaxNumQuestsCanAccept()`
 
 Both return `25`, the number of quests your quest log holds.

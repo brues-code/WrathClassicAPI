@@ -129,6 +129,37 @@ engine's log rebuild, so it's independent of *why* the quest left. On a
 turn-in you see `QUEST_TURNED_IN` (when the server confirms the turn-in)
 and `QUEST_REMOVED` (when the log updates).
 
+## `QUEST_ACCEPTED` payload
+
+Payload: `questIndex, questID`
+
+`QUEST_ACCEPTED` gives the accepted quest's questID after its quest log
+index. When it fires, the quest is already in the log at `questIndex`.
+
+```lua
+f:RegisterEvent("QUEST_ACCEPTED")
+f:SetScript("OnEvent", function(_, _, questIndex, questID)
+    print("accepted " .. C_QuestLog.GetQuestInfo(questID))
+end)
+```
+
+## `QUEST_WATCH_LIST_CHANGED` event
+
+Payload: `questID, added`
+
+Fires when `AddQuestWatch` adds a quest to the watch list (`added` is
+`true`) or `RemoveQuestWatch` takes one off (`added` is `false`). A call
+that changes nothing fires nothing. The watches restored when you log in,
+and a watch dropped because its quest left the log, fire nothing.
+
+## `SUPER_TRACKED_QUEST_CHANGED` event
+
+Payload: `superTrackedQuestID`
+
+Fires when `SetSuperTrackedQuestID` changes the super-tracked quest;
+`superTrackedQuestID` is the new one, `0` for none. Logging in clears the
+quest without the event.
+
 ## `BAG_UPDATE_DELAYED` event
 
 Payload: *(none)*
