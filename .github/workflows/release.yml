@@ -7,7 +7,7 @@ name: Release
 #
 # Requires one secret: WRAPPER_REPO_TOKEN — a fine-grained PAT scoped to
 # brues-code/wxl-wrathclassicapi with Contents: Read and write. It clones the
-# wrapper, pushes the stamped wxl.json, the synced docs/API.md and the tag, and
+# wrapper, pushes the stamped wxl.json, the synced docs/api and the tag, and
 # creates its release.
 
 on:
@@ -56,26 +56,31 @@ jobs:
           cmake -S wxl-wrathclassicapi -B wxl-wrathclassicapi/build -A Win32 "-DWRATHCLASSICAPI_TAG=${{ github.ref_name }}" "-DWRATHCLASSICAPI_DIR=${{ github.workspace }}/WrathClassicAPI" "-DWXL_CORE_DIR=${{ github.workspace }}/wxl-core"
           cmake --build wxl-wrathclassicapi/build --config Release
 
-      - name: Stamp wxl.json, sync docs/API.md + tag the wrapper repo
+      - name: Stamp wxl.json, sync docs/api + tag the wrapper repo
         shell: pwsh
         working-directory: wxl-wrathclassicapi
         run: |
           $ver = "${{ github.ref_name }}".TrimStart('v')
           $stamped = ([regex]'("version"\s*:\s*")[^"]*(")').Replace((Get-Content -Raw wxl.json), ('${1}' + $ver + '${2}'), 1)
           [System.IO.File]::WriteAllText((Join-Path (Get-Location) 'wxl.json'), $stamped)
-          # The wrapper ships the per-function reference next to the DLL: docs/API.md
+          # The wrapper ships the per-function reference next to the DLL: docs/api
           # is a copy of the core's, refreshed on every release so it matches the
-          # shipped build. The header marks it as synced so nobody edits the copy. The
-          # core's API.md holds no repo-relative links, so the copy is byte-identical
-          # and only changes when the reference itself does.
-          New-Item -ItemType Directory -Force docs | Out-Null
-          $header = "<!-- Synced from https://github.com/brues-code/WrathClassicAPI/blob/main/docs/API.md by the WrathClassicAPI release workflow. Edit it there, not here. -->`n`n"
-          $api = [System.IO.File]::ReadAllText("${{ github.workspace }}/WrathClassicAPI/docs/API.md")
-          [System.IO.File]::WriteAllText((Join-Path (Get-Location) 'docs/API.md'), $header + $api, [System.Text.UTF8Encoding]::new($false))
+          # shipped build. Each page's header marks it as synced so nobody edits the
+          # copy. The core's pages link only to each other and to absolute URLs, so
+          # the copy is byte-identical and only changes when the reference does.
+          # The folder is replaced, so a page removed from the core goes too.
+          Remove-Item -Force -ErrorAction SilentlyContinue docs/API.md
+          if (Test-Path docs/api) { Remove-Item -Recurse -Force docs/api }
+          New-Item -ItemType Directory -Force docs/api | Out-Null
+          foreach ($page in Get-ChildItem "${{ github.workspace }}/WrathClassicAPI/docs/api" -Filter *.md) {
+            $header = "<!-- Synced from https://github.com/brues-code/WrathClassicAPI/blob/main/docs/api/$($page.Name) by the WrathClassicAPI release workflow. Edit it there, not here. -->`n`n"
+            $text = [System.IO.File]::ReadAllText($page.FullName)
+            [System.IO.File]::WriteAllText((Join-Path (Get-Location) "docs/api/$($page.Name)"), $header + $text, [System.Text.UTF8Encoding]::new($false))
+          }
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add wxl.json docs/API.md
-          if (git status --porcelain -- wxl.json docs/API.md) { git commit -m "release ${{ github.ref_name }}" }
+          git add -A wxl.json docs
+          if (git status --porcelain -- wxl.json docs) { git commit -m "release ${{ github.ref_name }}" }
           git tag "${{ github.ref_name }}"
           git push origin HEAD:main
           git push origin "${{ github.ref_name }}"

@@ -1,0 +1,231 @@
+# Nameplates
+
+The game's own nameplates, with the nameplate API and events addons use
+to find and decorate them.
+
+## `C_NamePlate.GetNamePlates()`
+
+Returns a new array of the nameplate frames now shown, in no set order.
+Each frame is the same Lua object every time, so fields an addon sets on
+it stay there.
+
+```lua
+for _, plate in ipairs(C_NamePlate.GetNamePlates()) do
+    plate:SetAlpha(0.8)
+end
+```
+
+## `C_NamePlate.GetNamePlateForUnit(unitToken [, includeForbidden])`
+
+Returns the nameplate frame of the unit `unitToken` names, or `nil` when
+that unit has no nameplate. Any unit token works: `"target"`,
+`"mouseover"`, `"nameplate3"`, `"party1target"`. A `unitToken` that is
+not a string raises an error. `includeForbidden` changes nothing.
+
+```lua
+local plate = C_NamePlate.GetNamePlateForUnit("target")
+if plate then plate:SetScale(1.2) end
+```
+
+## `nameplateN` unit tokens
+
+`"nameplate1"`, `"nameplate2"` and so on name the units that have a
+nameplate. A unit that gets a nameplate takes the lowest free number and
+keeps it until it loses the nameplate. Other nameplates keep their numbers
+when one goes away, and its number goes to the next unit that gets a
+nameplate.
+
+- A token names its unit from that unit's `NAME_PLATE_UNIT_ADDED` to the
+  end of its `NAME_PLATE_UNIT_REMOVED`. Between them, `UnitName`,
+  `UnitHealth`, `UnitGUID` and every other unit function take it, and so
+  do macro conditions such as `[@nameplate2]`.
+- Unit events fire for the token too: a unit with a nameplate fires
+  `UNIT_HEALTH`, `UNIT_AURA` and the rest once with `arg1 == "nameplateN"`,
+  as well as once for each other token that names it. `UNIT_*` events
+  registered with `Frame:RegisterUnitEvent(event, "nameplate3")` work.
+- The engine's trailing hops work: `"nameplate3target"`.
+- `UnitTokenFromGUID` and `GameTooltip:GetUnit` answer `"nameplateN"` for
+  a unit with a nameplate, unless the unit is you, your vehicle, your pet,
+  or a party or raid member or pet.
+
+```lua
+UnitName("nameplate1")                 -- the name of the unit nameplate 1 shows
+UnitTokenFromGUID(UnitGUID("target"))  -- "nameplate4" for a mob with a nameplate
+```
+
+## `NAME_PLATE_CREATED` / `NAME_PLATE_UNIT_ADDED` / `NAME_PLATE_UNIT_REMOVED` events
+
+| event | payload | fires |
+|---|---|---|
+| `NAME_PLATE_CREATED` | `namePlateFrame` | the first time a nameplate frame is shown. Build your additions to the frame here; the frame is shown again for other units later |
+| `NAME_PLATE_UNIT_ADDED` | `unitToken` | when a unit gets a nameplate. `unitToken` is its `"nameplateN"` token, which names the unit from now on |
+| `NAME_PLATE_UNIT_REMOVED` | `unitToken` | when a unit loses its nameplate: it goes out of range, dies, or nameplates are turned off. The token and `GetNamePlateForUnit` still answer for the unit during the event, and not after |
+
+A frame's `NAME_PLATE_CREATED` comes before its first
+`NAME_PLATE_UNIT_ADDED`. When a unit moves to another nameplate frame, its
+`NAME_PLATE_UNIT_REMOVED` for the old token comes before its
+`NAME_PLATE_UNIT_ADDED` for the new one. After `/reload`, every frame
+shown fires `NAME_PLATE_CREATED` again, then `NAME_PLATE_UNIT_ADDED`.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterEvent("NAME_PLATE_CREATED")
+f:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+f:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
+f:SetScript("OnEvent", function(self, event, arg)
+    if event == "NAME_PLATE_CREATED" then
+        arg.myText = arg:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        arg.myText:SetPoint("BOTTOM", arg, "TOP")
+    elseif event == "NAME_PLATE_UNIT_ADDED" then
+        local plate = C_NamePlate.GetNamePlateForUnit(arg)
+        plate.myText:SetText(UnitLevel(arg))
+    else
+        C_NamePlate.GetNamePlateForUnit(arg).myText:SetText("")
+    end
+end)
+```
+
+## Nameplate distance (`nameplateMaxDistance`)
+
+The `nameplateMaxDistance` CVar is the farthest, in yards, that a unit
+shows a nameplate. It is `41` by default and takes `0` to `1000`; a
+value outside that range counts as the nearest end. It is saved with your
+settings and takes effect at once. In arenas, nameplates show at any
+distance.
+
+Units the game has not loaded around you have no nameplate, however large
+the value.
+
+```lua
+SetCVar("nameplateMaxDistance", "60")
+```
+
+## Which units have nameplates
+
+The friendly and enemy nameplate switches (`nameplateShowFriends`,
+`nameplateShowEnemies`, set by the nameplate key bindings and options)
+decide whether each side has nameplates at all. These CVars then choose by
+kind. All are `1` by default, so they hide nameplates only when turned off,
+and all are saved with your settings.
+
+| CVar | `0` hides the nameplates of |
+|---|---|
+| `nameplateShowFriendlyPlayers` | friendly players, and the pets, guardians and totems of friendly players |
+| `nameplateShowFriendlyNpcs` | other friendly units |
+| `nameplateShowFriendlyPlayerPets` | the pets of friendly players |
+| `nameplateShowFriendlyPlayerGuardians` | the guardians of friendly players |
+| `nameplateShowFriendlyPlayerTotems` | the totems of friendly players |
+| `nameplateShowEnemyPets` | the pets of enemy players |
+| `nameplateShowEnemyGuardians` | the guardians of enemy players |
+| `nameplateShowEnemyTotems` | the totems of enemy players |
+
+The pet, guardian and totem CVars apply to units that a player controls
+or created. Units of non-players are never chosen by kind.
+
+Setting `nameplateShowEnemyMinions` sets `nameplateShowEnemyPets`,
+`nameplateShowEnemyGuardians` and `nameplateShowEnemyTotems` to the same
+value. `nameplateShowFriendlyPlayerMinions` does the same for the three
+friendly-player kinds.
+
+```lua
+SetCVar("nameplateShowFriendlyNpcs", "0")  -- friendly nameplates for players only
+SetCVar("nameplateShowEnemyMinions", "0")  -- no nameplates for enemy pets, guardians and totems
+```
+
+## Class-coloured friendly names (`nameplateUseClassColorForFriendlyPlayerUnitNames`)
+
+When the `nameplateUseClassColorForFriendlyPlayerUnitNames` CVar is `1`,
+the name on a friendly player's nameplate shows in the player's class
+colour in place of white. It is `0` by default, is saved with your
+settings, and takes effect at once on the nameplates that show.
+
+- A friendly player is a player for whom `UnitIsFriend("player", unit)` is
+  true. A member of your party that you can attack, such as in a duel, is
+  not one.
+- When a player stops being friendly, for example at the start of a duel,
+  the name turns white again. It takes the class colour again when the
+  player is friendly again.
+- The yellow name of the nameplate under the mouse and the red flash when
+  the unit takes damage still show. The class colour comes back after
+  them.
+- The class colours are the ones that nameplates use for the health bars
+  of enemy players when class colours for nameplates are on.
+
+```lua
+SetCVar("nameplateUseClassColorForFriendlyPlayerUnitNames", "1")
+```
+
+## Nameplate stacking (`nameplateStackingTypes`)
+
+`nameplateStackingTypes` is a bitfield CVar that selects which nameplates
+stack. A nameplate that stacks moves up when it overlaps another nameplate,
+so the two do not cover each other. Read and set the bits with
+`C_CVar.GetCVarBitfield` and `C_CVar.SetCVarBitfield`, by
+`Enum.NamePlateStackType`:
+
+| Bit | Nameplates that stack |
+|---|---|
+| `1` (`Enemy`) | units the player can attack |
+| `2` (`Friendly`) | all other units |
+
+No bit is set by default. The value is saved with your settings.
+
+- Nameplates are placed in order of their `nameplateN` number. A nameplate
+  with a higher number moves up and sits on top of each lower one that it
+  overlaps.
+- Two nameplates overlap when their boxes touch. A box is the nameplate's
+  width times `nameplateOverlapH` (default `0.8`) and its height times
+  `nameplateOverlapV` (default `1.1`), centred on the nameplate. A lower
+  `nameplateOverlapH` lets nameplates that are side by side come closer
+  before one moves. A higher `nameplateOverlapV` puts more space between
+  stacked nameplates.
+- In a stack of 6 or more nameplates, each nameplate moves only 0.7 of
+  that distance, so tall stacks are closer together.
+- A nameplate glides to its new position and back down when it no longer
+  overlaps. A nameplate that moved up stays below 92% of the screen height.
+- While a bit is set, `nameplateAllowOverlap` has no effect.
+
+```lua
+C_CVar.SetCVarBitfield("nameplateStackingTypes", Enum.NamePlateStackType.Enemy, true)
+SetCVar("nameplateOverlapV", "0.8")  -- stacked nameplates sit closer together
+```
+
+## `C_NamePlate.SetNamePlateSize(width, height)` / `GetNamePlateSize()`
+
+`SetNamePlateSize` sets the size of every nameplate, in the units
+`Frame:SetSize` takes. It resizes the nameplates now shown, and every
+nameplate takes the size when it is shown for a unit. The size is the
+area the cursor finds a nameplate in, for hover and clicks. The
+nameplate's health bar, cast bar and level grow and shrink with it; the
+name text keeps its size. The size lasts until you exit the game,
+`/reload` included.
+
+`GetNamePlateSize` returns `width, height`: the size set last, or the
+game's own nameplate size before any.
+
+A missing or non-number argument raises an error.
+
+```lua
+C_NamePlate.SetNamePlateSize(140, 40)   -- a larger area to click
+print(C_NamePlate.GetNamePlateSize())   -- 140 40
+```
+
+## `C_NamePlateManager.SetNamePlateHitTestInsets(type, left, right, top, bottom)` / `GetNamePlateHitTestInsets(type)`
+
+`SetNamePlateHitTestInsets` sets how far in from each edge the nameplates
+of a type stop taking the cursor. `type` is `0` for friendly nameplates
+and `1` for enemy nameplates: a nameplate is an enemy nameplate when you
+can attack its unit. Any other `type` means `0`. The insets are in the
+units `Frame:SetSize` takes, times the nameplate's scale. A positive
+inset makes the area smaller; a negative one cannot make it larger than
+the nameplate. The insets are `0` again after `/reload`.
+
+`GetNamePlateHitTestInsets(type)` returns `left, right, top, bottom`.
+
+A missing or non-number argument raises an error.
+
+```lua
+-- enemy nameplates take the cursor only on their lower half
+local _, height = C_NamePlate.GetNamePlateSize()
+C_NamePlateManager.SetNamePlateHitTestInsets(1, 0, 0, height / 2, 0)
+```
