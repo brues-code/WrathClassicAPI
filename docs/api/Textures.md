@@ -11,6 +11,10 @@ moving, resizing or animating a mask moves the clip with it. Masks do
 not follow `SetRotation`. A masked texture ignores `SetDesaturated` and
 `SetDesaturation` while it has masks.
 
+In XML, a `<Layer>` takes a `<MaskTexture>` with `<MaskedTextures>`, and a
+texture takes `mask="file"`. See
+[XMLTemplates](XMLTemplates.md#masktexture-and-maskedtextures).
+
 ## `Frame:CreateMaskTexture([name[, layer[, inherits]]])`
 
 Creates a mask and returns it. Takes the same arguments as

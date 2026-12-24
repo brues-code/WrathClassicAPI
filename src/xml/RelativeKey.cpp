@@ -23,20 +23,18 @@
 // is when 3.80 resolves the key too: during the object's own load, so earlier
 // siblings (whose parentKeys are set) are found and later ones are not.
 //
-// The path is split at dots and starts at the anchoring object. A part that
-// starts with `$parent` steps to the parent; any other part indexes the
-// current object's table and steps to the object found there. A part that
-// finds no object ends the path at the current object, as 3.80's does, so a
-// missing first key reports "anchored to itself". A failed anchor keeps the
-// loader's anchor against the parent.
+// The path starts at the anchoring object (Xml::KeyPath). A part that finds
+// no object ends the path at the current object, as 3.80's does, so a missing
+// first key reports "anchored to itself". A failed anchor keeps the loader's
+// anchor against the parent.
 
 #include "Game.h"
 #include "Offsets.h"
 #include "ui/FrameObject.h"
+#include "xml/KeyPath.h"
 #include "xml/Node.h"
 
 #include <cstdint>
-#include <cstring>
 
 namespace Xml::RelativeKey {
 
@@ -60,47 +58,6 @@ const char *ObjectName(void *object) {
     return name != nullptr ? name : "Unknown";
 }
 
-// The script object at stack index -1, or null. Font objects count, as in 3.80,
-// though their IsA here is not the base type's.
-void *ScriptObjectAtTop(void *L) {
-    void *found = UI::FrameObject::Resolve(L, -1, UI::FrameObject::TypeId(Offsets::VAR_SCRIPTOBJECT_OBJECT_TYPE));
-    return found != nullptr ? found
-                            : UI::FrameObject::Resolve(L, -1, UI::FrameObject::TypeId(Offsets::VAR_FONT_OBJECT_TYPE));
-}
-
-// The object `path` names from `object`, or null when a `$parent` step has no
-// parent.
-void *Resolve(void *L, void *object, const char *path) {
-    void *current = object;
-    for (const char *p = path; *p != '\0';) {
-        const char *dot = std::strchr(p, '.');
-        size_t n = dot != nullptr ? static_cast<size_t>(dot - p) : std::strlen(p);
-        char part[1024];
-        if (n >= sizeof part)
-            n = sizeof part - 1;
-        std::memcpy(part, p, n);
-        part[n] = '\0';
-        if (_strnicmp(part, "$parent", 7) == 0) {
-            current = Read<void *>(current, Offsets::OFF_REGION_PARENT);
-            if (current == nullptr)
-                return nullptr;
-        } else if (n != 0) {
-            const int top = Game::Lua::GetTop(L);
-            UI::FrameObject::Push(L, current);
-            Game::Lua::GetField(L, -1, part);
-            void *found = ScriptObjectAtTop(L);
-            Game::Lua::SetTop(L, top);
-            if (found == nullptr)
-                return current;
-            current = found;
-        }
-        if (dot == nullptr)
-            break;
-        p = dot + 1;
-    }
-    return current;
-}
-
 void Apply(void *layout, void *object, const void *anchor, void *status, void *L) {
     const char *key = Attr(anchor, "relativeKey");
     if (!HasValue(key))
@@ -118,7 +75,7 @@ void Apply(void *layout, void *object, const void *anchor, void *status, void *L
     if (const char *name = Attr(anchor, "relativePoint"); HasValue(name) && toPoint(name, &relativePoint) == 0)
         return;
 
-    void *target = Resolve(L, object, key);
+    void *target = KeyPath::Resolve(L, object, key);
     if (target == nullptr) {
         Warn(status, "%s: Couldn't find relative key: %s", ObjectName(object), key);
         return;

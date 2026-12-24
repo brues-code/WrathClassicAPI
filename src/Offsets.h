@@ -3591,6 +3591,24 @@ enum Offsets {
     // SetUsingParentLevel (ours; the bit 4.3.4 uses for the same thing).
     FRAME_FLAG_USE_PARENT_LEVEL = 0x100000,
 
+    // ---- <MaskTexture> in frame layers (src/xml/Layers.cpp) -------------------
+    //
+    // CSimpleFrame::LoadXML_Layers — `__thiscall(frame, XMLNode *layers,
+    // CStatus *)`, ret 8: for each <Layer>, `level` through
+    // FUN_STRING_TO_DRAW_LAYER (default DRAWLAYER_ARTWORK), then each <Texture>
+    // and <FontString> built by its loader and placed with SetFrame(frame,
+    // level, the region's shown bit); any other child warns "Frame %s: Unknown
+    // child node in %s element: %s".
+    FUN_SIMPLEFRAME_LOAD_XML_LAYERS = 0x0048F1F0,
+    // LoadXML_Texture / LoadXML_String — `CSimpleRegion *__cdecl(XMLNode *,
+    // CSimpleFrame *, CStatus *)`: a new region of the frame, through its
+    // PreLoadXML, LoadXML and PostLoadXML.
+    FUN_XML_LOAD_TEXTURE = 0x00815F40,
+    FUN_XML_LOAD_FONTSTRING = 0x00815FA0,
+    // CSimpleRegion::SetFrame — `__thiscall(region, CSimpleFrame *, uint
+    // drawLayer, int shown)`, ret 0xC.
+    FUN_REGION_SET_FRAME = 0x00487ED0,
+
     // --- Combat log (src/combatlog/CurrentEventInfo.cpp) -----------------------
     //
     // Backing for `CombatLogGetCurrentEventInfo()`. 3.3.5 fires

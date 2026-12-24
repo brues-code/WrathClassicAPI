@@ -7,8 +7,8 @@ template. All three work through `inherits`, and a template's settings
 apply to every frame made from it. Frames, textures and font strings also
 take a `parentArray` attribute and anchors with `relativeKey`, and a frame's
 script handlers take `inherit`. Frames take `scale`, `registerForDrag` and
-`useParentLevel`, textures take `desaturated`, and a `<Color>` element can
-name a global colour.
+`useParentLevel`, textures take `desaturated` and `mask`, a `<Layer>` can
+hold a `<MaskTexture>`, and a `<Color>` element can name a global colour.
 
 ## `mixin="Name, ..."`
 
@@ -178,6 +178,51 @@ after `SetDesaturated(true)`. An empty value counts as `false`. A texture
 made from a template with `desaturated="true"` is grey also when it sets
 its own `file`. A later `SetTexture(path)` sets it back to full colour, as
 it does after `SetDesaturated`.
+
+## `<MaskTexture>` and `<MaskedTextures>`
+
+A `<Layer>` can hold a `<MaskTexture>` beside its textures and font
+strings. It takes the same attributes and children as a `<Texture>`, and
+it is the same as a mask made with
+[`Frame:CreateMaskTexture`](Textures.md#framecreatemasktexturename-layer-inherits).
+Its `<MaskedTextures>` name the textures it masks, as
+[`Texture:AddMaskTexture`](Textures.md#textureaddmasktexturemask) adds
+them.
+
+```xml
+<Frame name="MyButton">
+    <Layers>
+        <Layer level="ARTWORK">
+            <Texture parentKey="Icon" setAllPoints="true"/>
+            <MaskTexture parentKey="IconMask" file="Interface\Minimap\UI-Minimap-Background" setAllPoints="true">
+                <MaskedTextures>
+                    <MaskedTexture childKey="Icon"/>
+                </MaskedTextures>
+            </MaskTexture>
+        </Layer>
+    </Layers>
+</Frame>
+```
+
+Each `<MaskedTexture>` names one texture:
+
+| Attribute | Notes |
+|-----------|-------|
+| `childKey` | A key path from the frame that holds the mask, as `relativeKey` takes it: `"Icon"` is the frame's `Icon`, `"Art.Icon"` is its `Art`, then that object's `Icon`, and `"$parent.Icon"` is the `Icon` of the frame's parent. |
+| `target` | The global name of the texture. A leading `$parent` stands for the frame's name. When `target` is present, `childKey` is not read. |
+
+The textures are found when the frame's whole `<Layers>` element has
+loaded, so a mask can name a texture in a later layer. A texture that the
+path or the name does not find gets a warning in the XML log
+(`Can't find child texture to be masked`, `Can't find texture to be
+masked`). A `<MaskTexture>` with `inherits` also masks the textures that
+its template's `<MaskedTextures>` name.
+
+## `mask="file"`
+
+On a texture. Masks the texture with the image file over the texture's own
+rectangle, as [`Texture:SetMask(file)`](Textures.md#texturesetmaskfile)
+does.
 
 ## `<Color color="NAME"/>`
 

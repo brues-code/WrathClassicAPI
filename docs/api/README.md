@@ -564,6 +564,8 @@ installation and build instructions.
   - [`registerForDrag="LeftButton, RightButton"`](XMLTemplates.md#registerfordragleftbutton-rightbutton)
   - [`useParentLevel="true"`](XMLTemplates.md#useparentleveltrue)
   - [`desaturated="true"`](XMLTemplates.md#desaturatedtrue)
+  - [`<MaskTexture>` and `<MaskedTextures>`](XMLTemplates.md#masktexture-and-maskedtextures)
+  - [`mask="file"`](XMLTemplates.md#maskfile)
   - [`<Color color="NAME"/>`](XMLTemplates.md#color-colorname)
   - [`DoesTemplateExist(templateName)` / `C_XMLUtil.DoesTemplateExist(templateName)`](XMLTemplates.md#doestemplateexisttemplatename--c_xmlutildoestemplateexisttemplatename)
   - [`C_XMLUtil.GetTemplateInfo(templateName)`](XMLTemplates.md#c_xmlutilgettemplateinfotemplatename)

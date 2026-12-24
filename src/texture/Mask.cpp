@@ -47,13 +47,19 @@
 // batch entry's positions pointer resolves to. texture/Lifetime drops a
 // region's state (as base and as mask) when it dies, so pooled memory can
 // never inherit a stale mask. An SEH latch turns the feature off on a draw fault.
+//
+// In XML, a texture's `mask="file"` is SetMask(file), read here; a frame
+// layer's <MaskTexture> and its <MaskedTextures> are read by xml/Layers.cpp.
 
 #include "Game.h"
 #include "Offsets.h"
 #include "frame/Methods.h"
 #include "texture/Lifetime.h"
 #include "texture/Load.h"
+#include "texture/Mask.h"
 #include "texture/Methods.h"
+#include "xml/Node.h"
+#include "xml/RegionLoad.h"
 
 #include <windows.h>
 
@@ -464,27 +470,7 @@ int __cdecl Script_SetMask(void *L) {
         return 0;
     if (Game::Lua::Type(L, 2) != Game::Lua::TYPE_STRING)
         return Game::Lua::ArgError(L, 2, "Usage: self:SetMask(file)");
-    const char *path = Game::Lua::ToString(L, 2);
-    auto it = g_pathMasks.find(region);
-    if (path[0] == '\0') {
-        if (it != g_pathMasks.end()) {
-            ReleaseHandle(it->second.handle);
-            g_pathMasks.erase(it);
-        }
-        return 0;
-    }
-    if (it != g_pathMasks.end() && it->second.path == path)
-        return 0;
-    void *handle = LoadByPath(path);
-    if (handle == nullptr)
-        return 0; // unloadable file: leave the current mask as it is
-    if (it != g_pathMasks.end()) {
-        ReleaseHandle(it->second.handle);
-        it->second.handle = handle;
-        it->second.path = path;
-    } else {
-        g_pathMasks.emplace(region, PathMask{handle, path});
-    }
+    SetPath(region, Game::Lua::ToString(L, 2));
     return 0;
 }
 
@@ -497,11 +483,7 @@ int __cdecl Script_AddMaskTexture(void *L) {
     void *mask = TextureAt(L, 2);
     if (mask == nullptr)
         return Game::Lua::ArgError(L, 2, "Usage: self:AddMaskTexture(mask)");
-    if (base == mask)
-        return 0;
-    auto &v = g_baseMasks[base];
-    if (std::find(v.begin(), v.end(), mask) == v.end())
-        v.push_back(mask);
+    Add(base, mask);
     return 0;
 }
 
@@ -553,17 +535,13 @@ int __cdecl Script_GetMaskTexture(void *L) {
 
 // frame:CreateMaskTexture([name, layer, inherits]) — the engine's own
 // CreateTexture (it reads the same arguments and pushes the new texture),
-// hidden, since a mask is only sampled, never drawn.
+// made a mask.
 int __cdecl Script_CreateMaskTexture(void *L) {
     const int rc = reinterpret_cast<Game::Lua::CFunction>(Offsets::FUN_SCRIPT_CREATE_TEXTURE)(L);
     if (rc != 1)
         return rc;
-    void *region = TextureAt(L, Game::Lua::GetTop(L));
-    if (region != nullptr) {
-        At<uint8_t>(region, Offsets::OFF_REGION_SHOWN_FLAGS) &=
-            static_cast<uint8_t>(~Offsets::REGION_SHOWN_BIT);
-        reinterpret_cast<HideUpdate_t>(Offsets::FUN_REGION_HIDE_UPDATE)(region);
-    }
+    if (void *region = TextureAt(L, Game::Lua::GetTop(L)))
+        MakeMask(region);
     return 1;
 }
 
@@ -585,6 +563,52 @@ static const Texture::Methods::AutoRegister _textureMethods{
 static const Frame::Methods::AutoRegister _frameMethods{
     kFrameMethods, static_cast<int>(std::size(kFrameMethods))};
 
+// The texture attribute `mask="file"`: SetMask(file), when present and
+// non-empty, after the engine has loaded the node.
+void OnTextureNode(void *texture, const void *node, void * /*status*/) {
+    if (const char *path = Xml::Attr(node, "mask"); path != nullptr && *path != '\0')
+        SetPath(texture, path);
+}
+
+static const Xml::RegionLoad::AutoSubscribe _xml{&OnTextureNode, Xml::RegionLoad::Kind::Texture};
+
 } // namespace
+
+void MakeMask(void *region) {
+    At<uint8_t>(region, Offsets::OFF_REGION_SHOWN_FLAGS) &= static_cast<uint8_t>(~Offsets::REGION_SHOWN_BIT);
+    reinterpret_cast<HideUpdate_t>(Offsets::FUN_REGION_HIDE_UPDATE)(region);
+}
+
+void Add(void *base, void *mask) {
+    if (base == mask)
+        return;
+    auto &v = g_baseMasks[base];
+    if (std::find(v.begin(), v.end(), mask) == v.end())
+        v.push_back(mask);
+}
+
+bool SetPath(void *region, const char *path) {
+    auto it = g_pathMasks.find(region);
+    if (path[0] == '\0') {
+        if (it != g_pathMasks.end()) {
+            ReleaseHandle(it->second.handle);
+            g_pathMasks.erase(it);
+        }
+        return true;
+    }
+    if (it != g_pathMasks.end() && it->second.path == path)
+        return true;
+    void *handle = LoadByPath(path);
+    if (handle == nullptr)
+        return false;
+    if (it != g_pathMasks.end()) {
+        ReleaseHandle(it->second.handle);
+        it->second.handle = handle;
+        it->second.path = path;
+    } else {
+        g_pathMasks.emplace(region, PathMask{handle, path});
+    }
+    return true;
+}
 
 } // namespace Texture::Mask

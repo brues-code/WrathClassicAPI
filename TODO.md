@@ -377,11 +377,12 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
 - [x] XML `scale`, `registerForDrag` (`xml/NativeSetters.cpp`), `useParentLevel`
       (+ `SetUsingParentLevel`/`IsUsingParentLevel`, `frame/UseParentLevel.cpp`),
       `desaturated` (`texture/Desaturation.cpp`), `<Color color="GLOBAL"/>`
-      (`xml/Color.cpp`).
+      (`xml/Color.cpp`), `<MaskTexture>` / `<MaskedTextures>` (`xml/Layers.cpp`),
+      `mask=` (`texture/Mask.cpp`).
 - [ ] ★ XML attributes: `intrinsic` (+ `CreateFrame` of an intrinsic type, `HookScript`
       binding types), `textureSubLevel` (needs draw sublevels: 3.3.5's
-      `SetDrawLayer` has none), `<MaskTexture>` / `mask=` / `<MaskedTextures>`,
-      `hWrapMode`/`vWrapMode` (with the `SetTexture` wrap modes below).
+      `SetDrawLayer` has none), `hWrapMode`/`vWrapMode` (with the `SetTexture`
+      wrap modes below).
       `[C]` `xml/*`. M.
 - [ ] ★ Modern animation on top of 3.3.5's native system:
   - targeting: `SetTarget`, `SetTargetName`, `SetChildKey`, `SetTargetKey`,
