@@ -22,10 +22,17 @@ namespace Xml::RegionLoad {
 // instance at file scope:
 //
 //   static const Xml::RegionLoad::AutoSubscribe _xml{&OnRegionNode};
+//
+// or, for one kind of region only,
+//
+//   static const Xml::RegionLoad::AutoSubscribe _xml{&OnTextureNode, Xml::RegionLoad::Kind::Texture};
+enum class Kind { Any, Texture, FontString };
+
 struct AutoSubscribe {
     using Callback = void (*)(void *region, const void *node, void *status);
-    explicit AutoSubscribe(Callback cb);
+    explicit AutoSubscribe(Callback cb, Kind kind = Kind::Any);
     Callback cb;
+    Kind kind;
     AutoSubscribe *next;
 };
 

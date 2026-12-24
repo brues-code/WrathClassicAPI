@@ -38,6 +38,12 @@
 //     drawn desaturated from 0.5 up.
 //   - A new image file sets the shader back to the UI one (SetTexture), so it
 //     clears the amount too.
+//
+// The texture attribute `desaturated` sets the full amount or none, as
+// SetDesaturated does. As in 3.80's loader it applies whenever it is present,
+// and an empty value is false. The node's own `file` would clear a value its
+// template set, so each node of a texture applies the value its chain sets
+// (Xml::InheritedAttr), after the engine has loaded the node.
 
 #include "texture/Desaturation.h"
 
@@ -46,6 +52,8 @@
 #include "texture/Lifetime.h"
 #include "texture/Methods.h"
 #include "ui/FrameObject.h"
+#include "xml/Node.h"
+#include "xml/RegionLoad.h"
 
 #include <cmath>
 #include <cstdint>
@@ -284,6 +292,13 @@ const Frame::Methods::Entry kMethods[] = {
 };
 
 const Texture::Methods::AutoRegister _methods{kMethods, static_cast<int>(sizeof(kMethods) / sizeof(kMethods[0]))};
+
+void OnTextureNode(void *texture, const void *node, void * /*status*/) {
+    if (const char *value = Xml::InheritedAttr(node, "desaturated"))
+        Set(texture, reinterpret_cast<int(__cdecl *)(const char *)>(Offsets::FUN_STRING_TO_BOOL)(value) != 0 ? 1.0 : 0.0);
+}
+
+const Xml::RegionLoad::AutoSubscribe _xml{&OnTextureNode, Xml::RegionLoad::Kind::Texture};
 
 } // namespace
 

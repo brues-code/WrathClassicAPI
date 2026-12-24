@@ -3572,6 +3572,25 @@ enum Offsets {
     // ref is unref'd, and the slot gets the body's or `function`'s ref (0 for
     // neither) with taint 0.
 
+    // ---- Frame XML attributes (src/xml/NativeSetters.cpp, src/frame/UseParentLevel.cpp)
+    //
+    // CSimpleFrame::SetFrameScale — `bool __thiscall(frame, float scale, bool
+    // force)`, ret 8, in AL: Script_SetScale's setter (0x0049F820, which refuses
+    // a scale <= 0 first). A scale of 0, or one within 2^-22 of the current
+    // without force, changes nothing.
+    FUN_FRAME_SET_FRAME_SCALE = 0x0048F580,
+    // CSimpleFrame::m_dragButtons: the mouse-button bits Script_RegisterForDrag
+    // (0x004A0E20) stores, each name through FUN_STRING_TO_MOUSE_BUTTON.
+    OFF_FRAME_DRAG_BUTTONS = 0x118,
+    // CSimpleFrame::SetFrameLevel — `__thiscall(frame, int level, int
+    // shiftChildren)`, ret 8: a negative level is 0, the frame moves by at
+    // most +128, and with shiftChildren each child in the same strata moves by
+    // the same delta through a direct call to itself. SetParent (parent level
+    // + 1), Script_SetFrameLevel and the frame loader's `frameLevel` call it.
+    FUN_FRAME_SET_FRAME_LEVEL = 0x004910A0,
+    // SetUsingParentLevel (ours; the bit 4.3.4 uses for the same thing).
+    FRAME_FLAG_USE_PARENT_LEVEL = 0x100000,
+
     // --- Combat log (src/combatlog/CurrentEventInfo.cpp) -----------------------
     //
     // Backing for `CombatLogGetCurrentEventInfo()`. 3.3.5 fires

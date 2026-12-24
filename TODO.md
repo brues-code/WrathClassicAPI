@@ -374,11 +374,15 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       `inherit="prepend|append"` on frame `<Scripts>` handlers
       (`xml/ScriptInherit.cpp`). Animation script handlers do not take
       `inherit` yet.
+- [x] XML `scale`, `registerForDrag` (`xml/NativeSetters.cpp`), `useParentLevel`
+      (+ `SetUsingParentLevel`/`IsUsingParentLevel`, `frame/UseParentLevel.cpp`),
+      `desaturated` (`texture/Desaturation.cpp`), `<Color color="GLOBAL"/>`
+      (`xml/Color.cpp`).
 - [ ] ★ XML attributes: `intrinsic` (+ `CreateFrame` of an intrinsic type, `HookScript`
-      binding types), `useParentLevel` (+ `SetUsingParentLevel`),
-      `textureSubLevel`, `<MaskTexture>` / `mask=` / `<MaskedTextures>`,
-      `desaturated`, `scale`, `registerForDrag`, `<Color color="GLOBAL"/>`,
-      `hWrapMode`/`vWrapMode`. `[C]` `xml/*`. M.
+      binding types), `textureSubLevel` (needs draw sublevels: 3.3.5's
+      `SetDrawLayer` has none), `<MaskTexture>` / `mask=` / `<MaskedTextures>`,
+      `hWrapMode`/`vWrapMode` (with the `SetTexture` wrap modes below).
+      `[C]` `xml/*`. M.
 - [ ] ★ Modern animation on top of 3.3.5's native system:
   - targeting: `SetTarget`, `SetTargetName`, `SetChildKey`, `SetTargetKey`,
     `SetTargetParent`, `GetTarget`; XML `target`/`targetKey`/`childKey` (108

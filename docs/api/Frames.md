@@ -59,6 +59,32 @@ frame's hit rect, so `SetHitRectInsets` also changes the clip.
 
 In XML, use the frame attribute `clipChildren="true"`.
 
+## `Frame:SetUsingParentLevel(usingParentLevel)` / `Frame:IsUsingParentLevel()`
+
+A frame is normally one frame level above its parent. When
+`usingParentLevel` is true, the frame moves to its parent's frame level and
+stays there. Its own child frames move with it, so they are at the parent's
+level + 1.
+
+```lua
+local overlay = CreateFrame("Frame", nil, button)
+overlay:SetAllPoints()
+overlay:SetUsingParentLevel(true)
+-- overlay:GetFrameLevel() == button:GetFrameLevel()
+```
+
+While the setting is on, the frame follows its parent: a change of the
+parent's level also changes the frame's level, and so does `SetParent`.
+`SetFrameLevel` on the frame keeps the parent's level.
+`SetUsingParentLevel(false)` moves the frame to one level above its parent,
+also when the setting was already off.
+
+`usingParentLevel` is required (`Usage: self:SetUsingParentLevel(usingParentLevel)`).
+A value other than `false` and `nil` counts as true. `IsUsingParentLevel()`
+returns `true` or `false`.
+
+In XML, use the frame attribute `useParentLevel="true"`.
+
 ## Mouse clicks and mouse motion
 
 A frame takes two kinds of mouse input, and each can be turned on or off on

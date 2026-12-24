@@ -30,6 +30,14 @@ bool TagIs(const void *node, const char *tag);
 const void *Child(const void *node, const char *tag);
 // The engine's attribute getter: null when the attribute is absent.
 const char *Attr(const void *node, const char *name);
+// The attribute through the loaders' number read (SStrToFloat), when present
+// and non-empty.
+bool FloatAttr(const void *node, const char *name, float &out);
+// The attribute on the node, or else on the nearest template up its
+// `inherits` chain that sets it (the last of a list that does), or null. For
+// a value that a later step of an inheriting node's own load can undo, so it
+// can be applied again from that node.
+const char *InheritedAttr(const void *node, const char *name);
 // The element's text (a script body), or null.
 const char *Body(const void *node);
 

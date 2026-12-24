@@ -89,7 +89,6 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <vector>
 
@@ -588,14 +587,7 @@ using Xml::Attr;
 using Xml::FirstChild;
 using Xml::NextSibling;
 using Xml::TagIs;
-
-bool FloatAttr(const void *node, const char *name, float &out) {
-    const char *value = Attr(node, name);
-    if (value == nullptr || *value == '\0')
-        return false;
-    out = static_cast<float>(std::atof(value));
-    return true;
-}
+using Xml::FloatAttr;
 
 bool DrawLayerFromName(const char *name, uint32_t &layer) {
     return reinterpret_cast<int(__cdecl *)(const char *, uint32_t &)>(Offsets::FUN_STRING_TO_DRAW_LAYER)(name, layer) !=

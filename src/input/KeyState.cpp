@@ -38,6 +38,7 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "input/MouseButton.h"
 
 #include <cstdint>
 #include <cstdlib>
@@ -61,17 +62,6 @@ int ParseKeyName(const char *name) {
         mov code, eax
     }
     return code;
-}
-
-uint32_t ParseMouseButton(const char *name) {
-    const uint32_t fn = Offsets::FUN_STRING_TO_MOUSE_BUTTON;
-    uint32_t button;
-    __asm {
-        mov esi, name
-        call fn
-        mov button, eax
-    }
-    return button;
 }
 
 // A name 3.80 knows as a key that this client never holds.
@@ -102,12 +92,12 @@ Kind ParseKey(const char *name, int &code) {
 
 uint32_t ParseButton(const char *name) {
     if (_stricmp(name, "Button1") == 0)
-        return ParseMouseButton("LeftButton");
+        return MouseButton::FromName("LeftButton");
     if (_stricmp(name, "Button2") == 0)
-        return ParseMouseButton("RightButton");
+        return MouseButton::FromName("RightButton");
     if (_stricmp(name, "Button3") == 0)
-        return ParseMouseButton("MiddleButton");
-    return ParseMouseButton(name);
+        return MouseButton::FromName("MiddleButton");
+    return MouseButton::FromName(name);
 }
 
 int __cdecl Script_IsKeyDown(void *L) {

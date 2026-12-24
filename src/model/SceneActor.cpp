@@ -507,14 +507,7 @@ using Xml::Attr;
 using Xml::FirstChild;
 using Xml::NextSibling;
 using Xml::Tag;
-
-bool FloatAttr(const void *node, const char *name, float &out) {
-    const char *value = Attr(node, name);
-    if (value == nullptr || *value == '\0')
-        return false;
-    out = static_cast<float>(std::atof(value));
-    return true;
-}
+using Xml::FloatAttr;
 
 // The node's <Scripts>: each handler is the actor's own method (`method`),
 // the global function `function` names, or the body compiled with its

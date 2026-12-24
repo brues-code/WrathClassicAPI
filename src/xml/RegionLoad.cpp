@@ -34,24 +34,26 @@ using Load_t = void(__fastcall *)(void *layout, void *edx, const void *node, voi
 Load_t g_textureLoad = nullptr;
 Load_t g_fontStringLoad = nullptr;
 
-template <Load_t *Original> void __fastcall Load_h(void *layout, void *edx, const void *node, void *status) {
+template <Load_t *Original, Kind kKind>
+void __fastcall Load_h(void *layout, void *edx, const void *node, void *status) {
     (*Original)(layout, edx, node, status);
     if (layout == nullptr || node == nullptr)
         return;
     void *region = static_cast<uint8_t *>(layout) - Offsets::OFF_REGION_LAYOUT;
     for (const AutoSubscribe *s = g_subs; s != nullptr; s = s->next)
-        s->cb(region, node, status);
+        if (s->kind == Kind::Any || s->kind == kKind)
+            s->cb(region, node, status);
 }
 
 const Game::HookAutoRegister _textureLoad{Offsets::FUN_SIMPLETEXTURE_LOAD_XML,
-                                          reinterpret_cast<void *>(&Load_h<&g_textureLoad>),
+                                          reinterpret_cast<void *>(&Load_h<&g_textureLoad, Kind::Texture>),
                                           reinterpret_cast<void **>(&g_textureLoad)};
 const Game::HookAutoRegister _fontStringLoad{Offsets::FUN_SIMPLEFONTSTRING_LOAD_XML,
-                                             reinterpret_cast<void *>(&Load_h<&g_fontStringLoad>),
+                                             reinterpret_cast<void *>(&Load_h<&g_fontStringLoad, Kind::FontString>),
                                              reinterpret_cast<void **>(&g_fontStringLoad)};
 
 } // namespace
 
-AutoSubscribe::AutoSubscribe(Callback cb) : cb(cb), next(g_subs) { g_subs = this; }
+AutoSubscribe::AutoSubscribe(Callback cb, Kind kind) : cb(cb), kind(kind), next(g_subs) { g_subs = this; }
 
 } // namespace Xml::RegionLoad

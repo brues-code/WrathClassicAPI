@@ -6,7 +6,9 @@ type, whether it comes from an XML file or from `CreateFrame` with a
 template. All three work through `inherits`, and a template's settings
 apply to every frame made from it. Frames, textures and font strings also
 take a `parentArray` attribute and anchors with `relativeKey`, and a frame's
-script handlers take `inherit`.
+script handlers take `inherit`. Frames take `scale`, `registerForDrag` and
+`useParentLevel`, textures take `desaturated`, and a `<Color>` element can
+name a global colour.
 
 ## `mixin="Name, ..."`
 
@@ -140,6 +142,62 @@ The handler can be a body, `function` or `method`. An element with
 more than one template, the handler that its last template sets is the one
 added to. A template's own `inherit` handlers join first, so a chain of
 templates adds up in order.
+
+## `scale="0.8"`
+
+On a frame. Sets the frame's scale, as `Frame:SetScale` does. A value that
+is not more than `0` is ignored. On a `Model` frame (and `PlayerModel`,
+`DressUpModel`, `TabardModel`), `scale` stays the model's own scale and
+does not change the frame's scale.
+
+## `registerForDrag="LeftButton, RightButton"`
+
+On a frame. The mouse buttons that start a drag (`OnDragStart`), as
+`Frame:RegisterForDrag` takes them. Separate the names with commas or
+spaces. A name that is not a mouse button is ignored.
+
+```xml
+<Frame name="MyMovableFrame" movable="true" enableMouse="true" registerForDrag="LeftButton">
+    <Scripts>
+        <OnDragStart>self:StartMoving()</OnDragStart>
+        <OnDragStop>self:StopMovingOrSizing()</OnDragStop>
+    </Scripts>
+</Frame>
+```
+
+## `useParentLevel="true"`
+
+On a frame. The frame is at its parent's frame level, not one level above
+it. See [`Frame:SetUsingParentLevel`](Frames.md#framesetusingparentlevelusingparentlevel--frameisusingparentlevel).
+
+## `desaturated="true"`
+
+On a texture, including a button's `<NormalTexture>` and its other state
+textures. The texture is grey, as
+after `SetDesaturated(true)`. An empty value counts as `false`. A texture
+made from a template with `desaturated="true"` is grey also when it sets
+its own `file`. A later `SetTexture(path)` sets it back to full colour, as
+it does after `SetDesaturated`.
+
+## `<Color color="NAME"/>`
+
+A `<Color>` element can name a colour from
+[`C_UIColor.GetColors()`](UIColor.md#c_uicolorgetcolors), in place of `r`,
+`g` and `b`. Add `a` to change the colour's alpha. This works on every
+`<Color>` element: textures, font strings, shadows, backdrops, button font
+colours and model fog.
+
+```xml
+<FontString inherits="GameFontNormal">
+    <Color color="RED_FONT_COLOR"/>
+    <Shadow>
+        <Color color="BLACK_FONT_COLOR" a="0.5"/>
+    </Shadow>
+</FontString>
+```
+
+When `color` is present, `r`, `g` and `b` are not read. The name is
+case-sensitive. A name that is not in the table gives opaque black.
 
 The functions below look up the virtual frame templates
 (`<Frame virtual="true">` and others) that `inherits=` and the template

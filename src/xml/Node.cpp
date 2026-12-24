@@ -51,6 +51,37 @@ const char *Attr(const void *node, const char *name) {
         Offsets::FUN_XML_NODE_GET_ATTRIBUTE)(node, name);
 }
 
+bool FloatAttr(const void *node, const char *name, float &out) {
+    const char *value = Attr(node, name);
+    if (value == nullptr || *value == '\0')
+        return false;
+    out = reinterpret_cast<float(__stdcall *)(const char *)>(Offsets::FUN_SSTR_TO_FLOAT)(value);
+    return true;
+}
+
+namespace {
+
+// Deeper than any real chain; stops a template that inherits itself.
+constexpr int kMaxInheritDepth = 32;
+
+const char *InheritedAttr(const void *node, const char *name, int depth) {
+    if (const char *value = Attr(node, name))
+        return value;
+    if (depth >= kMaxInheritDepth)
+        return nullptr;
+    const char *found = nullptr;
+    ForEachName(Attr(node, "inherits"), [&](const char *templateName) {
+        if (const void *t = Template(templateName))
+            if (const char *value = InheritedAttr(t, name, depth + 1))
+                found = value;
+    });
+    return found;
+}
+
+} // namespace
+
+const char *InheritedAttr(const void *node, const char *name) { return InheritedAttr(node, name, 0); }
+
 const char *Body(const void *node) { return At<const char *>(node, Offsets::OFF_XML_NODE_BODY); }
 
 const void *Template(const char *name) {
