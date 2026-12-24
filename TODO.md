@@ -379,9 +379,12 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       `desaturated` (`texture/Desaturation.cpp`), `<Color color="GLOBAL"/>`
       (`xml/Color.cpp`), `<MaskTexture>` / `<MaskedTextures>` (`xml/Layers.cpp`),
       `mask=` (`texture/Mask.cpp`), `hWrapMode`/`vWrapMode` with `SetTexture`'s
-      wrap and filter arguments (`texture/Wrap.cpp`).
-- [ ] ★ XML attributes: `intrinsic` (+ `CreateFrame` of an intrinsic type, `HookScript`
-      binding types), `textureSubLevel` (needs draw sublevels: 3.3.5's
+      wrap and filter arguments (`texture/Wrap.cpp`), `intrinsic` with
+      `CreateFrame` of an intrinsic type (`xml/Intrinsics.cpp`), the script
+      binding types for `GetScript`/`HookScript` (`frame/ScriptBindings.cpp`),
+      and the bundled `EventFrame`, `EventButton`, `EventEditBox`,
+      `EventScrollFrame`.
+- [ ] ★ XML attributes: `textureSubLevel` (needs draw sublevels: 3.3.5's
       `SetDrawLayer` has none).
       `[C]` `xml/*`. M.
 - [ ] ★ Modern animation on top of 3.3.5's native system:

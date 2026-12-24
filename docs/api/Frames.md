@@ -59,6 +59,42 @@ frame's hit rect, so `SetHitRectInsets` also changes the clip.
 
 In XML, use the frame attribute `clipChildren="true"`.
 
+## Script bindings: `Frame:GetScript(scriptType [, bindingType])` / `Frame:HookScript(scriptType, handler [, bindingType])`
+
+Each frame script has three bindings, run in this order when the script
+fires:
+
+| Constant | Value | Binding |
+|---|---|---|
+| `LE_SCRIPT_BINDING_TYPE_INTRINSIC_PRECALL` | `0` | The frame type's own handler that runs first. |
+| `LE_SCRIPT_BINDING_TYPE_EXTRINSIC` | `1` | The handler that `SetScript` and XML `<Scripts>` set. |
+| `LE_SCRIPT_BINDING_TYPE_INTRINSIC_POSTCALL` | `2` | The frame type's own handler that runs last. |
+
+Only frames of an [intrinsic type](XMLTemplates.md#intrinsictrue) (such as
+`EventFrame`) have the precall and postcall handlers. Each handler gets the
+same arguments, and an error in one does not stop the others.
+
+`SetScript(scriptType, handler)` sets the extrinsic handler and keeps the
+other two. `SetScript(scriptType, nil)` clears only the extrinsic handler.
+
+`GetScript(scriptType)` returns the extrinsic handler. With `bindingType`,
+it returns that binding's handler, or `nil` when the binding is empty or
+`bindingType` names no binding.
+
+`HookScript(scriptType, handler)` adds `handler` after the extrinsic
+handler, so it runs before the postcall handler. It returns `true`. With
+`bindingType`, it hooks that binding instead: it returns `true` when the
+binding has a handler, and `false` (and adds nothing) when the binding is
+empty or `bindingType` names no binding.
+
+```lua
+local frame = CreateFrame("EventFrame")
+frame:SetScript("OnShow", function() print("extrinsic") end)
+frame:GetScript("OnShow", LE_SCRIPT_BINDING_TYPE_INTRINSIC_POSTCALL)   -- EventFrame's own OnShow
+frame:HookScript("OnShow", function() print("after the postcall") end,
+    LE_SCRIPT_BINDING_TYPE_INTRINSIC_POSTCALL)                          -- true
+```
+
 ## `Frame:SetUsingParentLevel(usingParentLevel)` / `Frame:IsUsingParentLevel()`
 
 A frame is normally one frame level above its parent. When

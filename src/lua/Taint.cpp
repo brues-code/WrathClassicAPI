@@ -36,11 +36,23 @@ const char *Enter(bool secure) {
     return saved;
 }
 
+const char *EnterAs(const char *taint) {
+    const char *const saved = Tainted();
+    if (++Expected() != 0 && !ClosureTainted())
+        Tainted() = taint;
+    return saved;
+}
+
 void Leave(const char *saved) {
     if (Expected() != 0 && !ClosureTainted())
         Tainted() = saved;
     if (--Expected() <= 0)
         Expected() = 0;
+}
+
+void Take(const char *taint) {
+    if (taint != nullptr && Expected() != 0 && !ClosureTainted())
+        Tainted() = taint;
 }
 
 void SetValue(void *L, int idx, const char *taint) {

@@ -3629,6 +3629,32 @@ enum Offsets {
     // (0x0048C6F0) and the XML texture loader pass.
     VAR_SIMPLETEXTURE_FILTER_MODE = 0x00AC0F00,
 
+    // ---- Script bindings and intrinsic frame types -------------------------
+    //      (src/frame/ScriptBindings.cpp, src/xml/Intrinsics.cpp)
+    //
+    // The Frame methods Script_SetScript, Script_GetScript, Script_HookScript —
+    // `int __cdecl(L)`: each resolves the slot through GetScriptByName
+    // (VTBL_FRAME_GET_SCRIPT_BY_NAME). SetScript unrefs the slot's handler and
+    // stores luaL_ref of arg 3 with lua_tainted; GetScript makes the slot's
+    // taint the caller's and pushes it; HookScript stores arg 3 in an empty
+    // slot, or a FrameScript_HookWrapper over (old, hook) with the slot's taint.
+    FUN_SCRIPT_FRAME_SETSCRIPT = 0x0049EC80,
+    FUN_SCRIPT_FRAME_GETSCRIPT = 0x0049EB70,
+    FUN_SCRIPT_FRAME_HOOKSCRIPT = 0x0049EDB0,
+    // FrameXML's frame-type table (TSHashTable<FrameFactoryNode, HASHKEY_STRI>,
+    // looked up with FUN_STORM_HASH_LOOKUP): each node's factory at +0x18.
+    VAR_FRAMEXML_FACTORIES = 0x00D3F6E8,
+    OFF_FRAMEXML_FACTORY_FN = 0x18,
+    // XMLNode::m_parent, and XMLNode::Detach — `__thiscall(node)`: unlinks the
+    // node from its parent's children (clearing its parent and next sibling).
+    OFF_XML_NODE_PARENT = 0x04,
+    FUN_XMLNODE_DETACH = 0x00814650,
+    // CSimpleFrame::LoadXMLInheritance — `__thiscall(frame, XMLNode *, CStatus
+    // *)`, ret 8: each `inherits` template's (through itself, under its taint),
+    // then the node's <Frames>, each through FUN_XML_FRAME_BUILD. PostLoadXML
+    // calls it once per frame, before OnLoad.
+    FUN_SIMPLEFRAME_LOAD_XML_INHERITANCE = 0x0048F400,
+
     // --- Combat log (src/combatlog/CurrentEventInfo.cpp) -----------------------
     //
     // Backing for `CombatLogGetCurrentEventInfo()`. 3.3.5 fires

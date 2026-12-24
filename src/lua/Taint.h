@@ -29,9 +29,19 @@ namespace Game::Lua::Taint {
 // taint, as securecall's function does.
 const char *Enter(bool secure);
 
+// ++lua_taintexpected, and returns lua_tainted for Leave; the code then runs
+// with `taint` (unless lua_taintedclosure is set), as FrameScript_Execute
+// (0x00819EA0) runs a script with its slot's taint.
+const char *EnterAs(const char *taint);
+
 // Gives lua_tainted back (unless lua_taintedclosure is set), then
 // --lua_taintexpected, not below 0.
 void Leave(const char *saved);
+
+// Inside a taint barrier: the running code takes `taint` when it is set (and
+// lua_taintedclosure is not), as Script_GetScript (0x0049EB70) makes the
+// handler it answers the caller's taint.
+void Take(const char *taint);
 
 // Sets the taint of the value at `idx`.
 void SetValue(void *L, int idx, const char *taint);

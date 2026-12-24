@@ -51,6 +51,14 @@ FrameXML\ModelScene\ModelSceneActorMixin.lua
 FrameXML\ModelScene\ModelSceneActorMixin.xml
 FrameXML\SharedUIPanelTemplates.lua
 FrameXML\SharedUIPanelTemplates.xml
+FrameXML\EventFrame.lua
+FrameXML\EventFrame.xml
+FrameXML\EventButton.lua
+FrameXML\EventButton.xml
+FrameXML\EventEditBox.lua
+FrameXML\EventEditBox.xml
+FrameXML\EventScrollFrame.lua
+FrameXML\EventScrollFrame.xml
 FrameXML\CooldownCountdown.lua
 FrameXML\BindingStrings.lua
 FrameXML\SlashCommands.lua

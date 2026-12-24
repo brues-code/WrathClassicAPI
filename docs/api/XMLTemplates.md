@@ -7,7 +7,8 @@ template. All three work through `inherits`, and a template's settings
 apply to every frame made from it. Frames, textures and font strings also
 take a `parentArray` attribute and anchors with `relativeKey`, and a frame's
 script handlers take `inherit`. Frames take `scale`, `registerForDrag` and
-`useParentLevel`, textures take `desaturated`, `mask`, `hWrapMode` and
+`useParentLevel`, a top-level frame element can define a frame type with
+`intrinsic`, textures take `desaturated`, `mask`, `hWrapMode` and
 `vWrapMode`, a `<Layer>` can
 hold a `<MaskTexture>`, and a `<Color>` element can name a global colour.
 
@@ -143,6 +144,53 @@ The handler can be a body, `function` or `method`. An element with
 more than one template, the handler that its last template sets is the one
 added to. A template's own `inherit` handlers join first, so a chain of
 templates adds up in order.
+
+## `intrinsic="true"`
+
+On a top-level frame element. The element defines a new frame type instead
+of a frame. Its `name` is the type name, and its tag (`Frame`, `Button`,
+`EditBox` and the others) is the type the new type is built on.
+
+```xml
+<Frame name="MyEventFrame" mixin="MyEventFrameMixin" intrinsic="true">
+    <Scripts>
+        <OnLoad method="OnLoad_Intrinsic"/>
+        <OnShow method="OnShow_Intrinsic" intrinsicOrder="postcall"/>
+    </Scripts>
+</Frame>
+
+<MyEventFrame name="MyFrame" parent="UIParent"/>
+```
+
+```lua
+local frame = CreateFrame("MyEventFrame", nil, UIParent)
+frame:GetObjectType()   -- "Frame"
+```
+
+A frame of the new type, from XML or from `CreateFrame`, gets the
+definition before anything else: its mixins first, then its attributes,
+layers, `<KeyValues>` and scripts, then its child frames before the frame's
+own. Then come the frame's templates and its own element. A template
+element with the new type as its tag also gives every frame made from it
+the definition. `GetObjectType` returns the base type.
+
+The definition's script handlers are the frame's
+[intrinsic handlers](Frames.md#script-bindings-framegetscriptscripttype--bindingtype--framehookscriptscripttype-handler--bindingtype):
+the frame keeps them whatever handlers it is given. `intrinsicOrder` on a
+`<Scripts>` element picks the binding:
+
+| `intrinsicOrder` | The handler runs |
+|---|---|
+| `"precall"`, or no attribute | before the frame's own handler. |
+| `"postcall"` | after the frame's own handler and its `HookScript` hooks. |
+
+A definition cannot have `inherits`, and needs a `name` that is not the
+name of a virtual template. These go to the XML log, and the element
+defines nothing. A name that the client already has as a frame type (such
+as `StatusBar`) keeps the client's type, and the element defines nothing.
+
+`EventFrame`, `EventButton`, `EventEditBox` and `EventScrollFrame` are
+intrinsic types in the bundled addon.
 
 ## `scale="0.8"`
 

@@ -38,11 +38,14 @@
 //                      the script's slot
 //
 // A template's own `inherit` elements are joined when that template's node
-// closes, so a chain of templates builds up in order.
+// closes, so a chain of templates builds up in order. The inherited handler is
+// the slot's extrinsic one: an intrinsic type's handlers stay its own
+// (Frame::ScriptBindings).
 
 #include "xml/ScriptInherit.h"
 
 #include "Game.h"
+#include "frame/ScriptBindings.h"
 #include "xml/Node.h"
 #include "xml/ScriptSlot.h"
 
@@ -137,10 +140,11 @@ void Capture(void *frame) {
         return;
     for (Noted &n : g_open.back().scripts) {
         Release(L, n);
-        const ScriptSlot::ScriptIx *slot = ScriptSlot::Of(frame, n.script.c_str());
-        if (slot == nullptr || slot->luaRef <= 0)
+        ScriptSlot::ScriptIx *slot = ScriptSlot::Of(frame, n.script.c_str());
+        const int handler = slot != nullptr ? Frame::ScriptBindings::ExtrinsicRef(slot) : 0;
+        if (handler <= 0)
             continue;
-        Game::Lua::RawGetI(L, Game::Lua::REGISTRY_INDEX, slot->luaRef);
+        Game::Lua::RawGetI(L, Game::Lua::REGISTRY_INDEX, handler);
         n.ref = Game::Lua::Ref(L, Game::Lua::REGISTRY_INDEX);
     }
 }

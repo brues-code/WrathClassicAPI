@@ -15,6 +15,10 @@
 // CSimpleFrame::LoadXML, the base every frame type's loader calls first and
 // the call that loads each `inherits` template (see Offsets.h):
 //
+//   intrinsic types         the frame's outermost load mixes in the
+//                           definition's mixins and loads the definition first
+//                           (Xml::Intrinsics), its <Scripts> becoming the
+//                           frame's intrinsic bindings (Frame::ScriptBindings)
 //   mixin="A, B"            the frame's outermost load mixes in its whole
 //                           chain before the engine loads anything (Xml::Mixin)
 //   <KeyValues>             each node's entries, once the node has loaded
@@ -25,6 +29,9 @@
 //   other attributes        each subscriber's (Xml::FrameLoad::AutoSubscribe),
 //                           once the node has loaded
 //
+// Once every pass of a node has written the frame's script slots, a slot with
+// intrinsic bindings takes its new handler as its extrinsic one.
+//
 // Each node's part runs when that node's load returns, so the templates'
 // nodes go first and the frame's own win, and all of it runs before OnLoad
 // (PostLoadXML). A frame is given its Lua table here only when one of its
@@ -32,8 +39,10 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "frame/ScriptBindings.h"
 #include "ui/FrameObject.h"
 #include "xml/FrameLoad.h"
+#include "xml/Intrinsics.h"
 #include "xml/KeyValues.h"
 #include "xml/Method.h"
 #include "xml/Mixin.h"
@@ -101,11 +110,21 @@ void __fastcall LoadXML(void *layout, void *edx, const void *node, void *status)
     void *frame = static_cast<uint8_t *>(layout) - Offsets::OFF_FRAME_LAYOUT;
     void *L = Game::Lua::State();
     const bool outer = std::find(g_loading.begin(), g_loading.end(), frame) == g_loading.end();
-    if (outer && L != nullptr && Mixin::InChain(node)) {
+    const void *def = outer ? Intrinsics::ForChain(node, status) : nullptr;
+    const bool defMixins = def != nullptr && Mixin::InChain(def);
+    if (outer && L != nullptr && (defMixins || Mixin::InChain(node))) {
         const int top = Game::Lua::GetTop(L);
         UI::FrameObject::Push(L, frame);
+        if (defMixins)
+            Mixin::ApplyChain(L, top + 1, def, status, FrameName(frame));
         Mixin::ApplyChain(L, top + 1, node, status, FrameName(frame));
         Game::Lua::SetTop(L, top);
+    }
+    if (def != nullptr) {
+        g_loading.push_back(frame);
+        Intrinsics::Load(layout, def, status);
+        g_loading.pop_back();
+        Frame::ScriptBindings::CaptureIntrinsic(frame, def);
     }
 
     ScriptInherit::Open(frame, node);
@@ -129,6 +148,7 @@ void __fastcall LoadXML(void *layout, void *edx, const void *node, void *status)
         Game::Lua::SetTop(L, top);
     }
     ScriptInherit::Close(frame, node);
+    Frame::ScriptBindings::Normalize(frame);
     ScriptInherit::Capture(frame);
 }
 
