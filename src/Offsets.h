@@ -3685,6 +3685,80 @@ enum Offsets {
     CLEU_RAID_TARGET_MASK = 0x0FF00000,
     CLEU_RAID_TARGET_SHIFT = 20,
 
+    // --- Combat log name wait (src/combatlog/NameWait.cpp) ---------------------
+    //
+    // Each combat-log entry names its source and dest units (and an item for
+    // ENCHANT_APPLIED / ENCHANT_REMOVED / SPELL_DURABILITY_DAMAGE, via
+    // SetExecuteItem). A name not in the client cache is queried from the server
+    // and the entry waits for the reply, holding a bit per name in its pending
+    // mask (source 0x1, dest 0x2, item 0x4); meanwhile the name field holds the
+    // UNKNOWNOBJECT string. Entries dispatch strictly in order: the queue head
+    // (VAR_COMBAT_LOG_QUEUE_HEAD, `s_pendingEntries`) is the first entry not yet
+    // fired, and dispatch only resumes when the head's mask clears (the cache
+    // callback FUN_0074FE90 calls FUN_COMBAT_LOG_SEND_EVENTS) or when the queue
+    // was empty as an entry arrives (QueueCombatLogEntry FUN_0074FF20). The
+    // caches send each query once and never time out, so a reply the server
+    // never sends holds the head, and every entry behind it, until logout.
+    // Recycling an aged-out head (FUN_00750390) moves the head on without
+    // resuming dispatch.
+    //
+    // CombatLogEntry*, null while every entry has fired. Read at QueueCombatLogEntry.
+    VAR_COMBAT_LOG_QUEUE_HEAD = 0x00CA1394,
+    // s_pendingData: TSList {int linkOffset (0); TSLink terminator {prevLink,
+    // next}} of the names still awaited, one node per (entry, name). `next` is
+    // the first node, or the terminator tagged with bit 0 (or 0) at the end; a
+    // node's next is at node+4. Walked by CancelPendingCallbacks.
+    //   +0x08 CombatLogEntry *entry
+    //   +0x10 uint64 guid    (the key, for a player's name)
+    //   +0x18 int32 id       (the key otherwise: pet number, creature,
+    //                         game object or item entry)
+    //   +0x1C int32 type     (1 player, 2 pet, 3 creature, 4 game object, 5 item)
+    VAR_COMBAT_LOG_PENDING_NAMES = 0x00ADB950,
+    OFF_CLPN_ENTRY = 0x08,
+    OFF_CLPN_GUID = 0x10,
+    OFF_CLPN_ID = 0x18,
+    OFF_CLPN_TYPE = 0x1C,
+    // The caches those names come from, and each one's DBCache::Invalidate. On
+    // a request not yet answered Invalidate is DenyItem: every waiter's callback
+    // runs with success = false (the combat log's, FUN_0074FE90, clears the
+    // name's pending bit and resumes dispatch if the entry is the head) and the
+    // request is deleted, so the next lookup queries the server again. The
+    // player-name one is `__thiscall(cache, uint32 guidLo, uint32 guidHi)`, ret
+    // 8; the others `__thiscall(cache, int32 id)`, ret 4. Cache addresses from
+    // CancelPendingCallbacks' switch (jump table 0x0075037C); each Invalidate
+    // from a caller with the cache in ECX (pet: ResolveName 0x0074F80D; item:
+    // 0x007079BB) or the cache's vtable slot 0, InvalidateIntKey, whose thunk
+    // jumps to it (creature: vtable 0x00A29AF4 -> 0x0067B4F0; game object:
+    // vtable 0x00A29B28 -> 0x0067B5F0). The player-name and item caches are
+    // VAR_PLAYER_NAME_CACHE and VAR_ITEMDB_CACHE.
+    VAR_CREATURE_CACHE = 0x00C5D690,
+    VAR_GAMEOBJECT_CACHE = 0x00C5D718,
+    VAR_PET_NAME_CACHE = 0x00C5DB58,
+    FUN_PLAYER_NAME_CACHE_INVALIDATE = 0x0067A430,
+    FUN_PET_NAME_CACHE_INVALIDATE = 0x0067A940,
+    FUN_CREATURE_CACHE_INVALIDATE = 0x00679E90,
+    FUN_GAMEOBJECT_CACHE_INVALIDATE = 0x0067AEE0,
+    FUN_ITEM_CACHE_INVALIDATE = 0x0067A170,
+    // FrameTime::s_curTimeMs, uint32 ms: this frame's time. QueueCombatLogEntry
+    // stores `it - timeOffset` as the entry's timestamp (timeOffset is 0 except
+    // for SMSG_COMBAT_LOG_MULTIPLE's back-dated entries).
+    VAR_FRAME_TIME_MS = 0x00CD76AC,
+    OFF_CLE_TIMESTAMP = 0x08,    // uint32 ms, VAR_FRAME_TIME_MS's clock
+    OFF_CLE_PENDING_MASK = 0x10, // uint32, the names still awaited
+    OFF_CLE_SOURCE_GUID = 0x18,  // uint64
+    OFF_CLE_DEST_GUID = 0x30,    // uint64
+    // CombatLogEntry::CancelPendingCallbacks — `void __thiscall(entry)`: cancels
+    // and frees the entry's outstanding cache callbacks. It leaves the mask alone,
+    // and the cache requests stay outstanding.
+    FUN_CLE_CANCEL_PENDING_CALLBACKS = 0x00750270,
+    // CheckToSanitizeUnitLowGuid — `void __stdcall(uint64 *guid)`, ret 4: the
+    // GUID fixup the engine applies to an entry before the head dispatches it.
+    FUN_CLE_SANITIZE_GUID = 0x0074D210,
+    // SendCombatLogEvents — `void __cdecl()`: fires the head and each entry after
+    // it until one still waits (it becomes the head) or the queue ends (head null).
+    // Requires a non-null head with a clear mask.
+    FUN_COMBAT_LOG_SEND_EVENTS = 0x0074F910,
+
     // --- Friend / ignore list (src/friendlist/) --------------------------------
     //
     // The contact-list singleton (`DAT_00c79f98`), null before login. Friends

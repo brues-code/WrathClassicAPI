@@ -55,6 +55,7 @@ installation and build instructions.
 
 - [CombatLog](CombatLog.md)
   - [`C_CombatLog.GetCurrentEventInfo()` / `CombatLogGetCurrentEventInfo()`](CombatLog.md#c_combatloggetcurrenteventinfo--combatloggetcurrenteventinfo)
+  - [Combat-log events wait at most 2 seconds for names](CombatLog.md#combat-log-events-wait-at-most-2-seconds-for-names)
 
 - [Console](Console.md)
   - [`ExportInterfaceFiles art|code`](Console.md#exportinterfacefiles-artcode)
