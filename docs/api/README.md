@@ -470,6 +470,7 @@ installation and build instructions.
   - [`Texture:GetMaskTexture(index)`](Textures.md#texturegetmasktextureindex)
   - [`Texture:SetMask(file)`](Textures.md#texturesetmaskfile)
   - [`Texture:SetDesaturation(amount)` / `Texture:GetDesaturation()`](Textures.md#texturesetdesaturationamount--texturegetdesaturation)
+  - [`Texture:SetTexture(file [, wrapModeHorizontal [, wrapModeVertical [, filterMode]]])`](Textures.md#texturesettexturefile--wrapmodehorizontal--wrapmodevertical--filtermode)
   - [`Texture:SetColorTexture(colorR, colorG, colorB [, a])`](Textures.md#texturesetcolortexturecolorr-colorg-colorb--a)
   - [`Texture:GetTextureFilePath()`](Textures.md#texturegettexturefilepath)
 
@@ -565,6 +566,7 @@ installation and build instructions.
   - [`useParentLevel="true"`](XMLTemplates.md#useparentleveltrue)
   - [`desaturated="true"`](XMLTemplates.md#desaturatedtrue)
   - [`<MaskTexture>` and `<MaskedTextures>`](XMLTemplates.md#masktexture-and-maskedtextures)
+  - [`hWrapMode` and `vWrapMode`](XMLTemplates.md#hwrapmode-and-vwrapmode)
   - [`mask="file"`](XMLTemplates.md#maskfile)
   - [`<Color color="NAME"/>`](XMLTemplates.md#color-colorname)
   - [`DoesTemplateExist(templateName)` / `C_XMLUtil.DoesTemplateExist(templateName)`](XMLTemplates.md#doestemplateexisttemplatename--c_xmlutildoestemplateexisttemplatename)

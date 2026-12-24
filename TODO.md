@@ -378,11 +378,11 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       (+ `SetUsingParentLevel`/`IsUsingParentLevel`, `frame/UseParentLevel.cpp`),
       `desaturated` (`texture/Desaturation.cpp`), `<Color color="GLOBAL"/>`
       (`xml/Color.cpp`), `<MaskTexture>` / `<MaskedTextures>` (`xml/Layers.cpp`),
-      `mask=` (`texture/Mask.cpp`).
+      `mask=` (`texture/Mask.cpp`), `hWrapMode`/`vWrapMode` with `SetTexture`'s
+      wrap and filter arguments (`texture/Wrap.cpp`).
 - [ ] ★ XML attributes: `intrinsic` (+ `CreateFrame` of an intrinsic type, `HookScript`
       binding types), `textureSubLevel` (needs draw sublevels: 3.3.5's
-      `SetDrawLayer` has none), `hWrapMode`/`vWrapMode` (with the `SetTexture`
-      wrap modes below).
+      `SetDrawLayer` has none).
       `[C]` `xml/*`. M.
 - [ ] ★ Modern animation on top of 3.3.5's native system:
   - targeting: `SetTarget`, `SetTargetName`, `SetChildKey`, `SetTargetKey`,
@@ -409,7 +409,7 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       `SetToDefaults` (with Pools' `Pool_HideAndSetToDefaults`). M each.
       `GetSourceLocation` with `AddSourceLocationExclude` is done
       (`src/frame/SourceLocation.cpp`, `src/xml/NodeLine.cpp`).
-- [ ] Textures: `GetRotation` + pivot `SetRotation`, `SetTexture` wrap modes,
+- [ ] Textures: `GetRotation` + pivot `SetRotation`,
       `ResetTexCoord`, `SetSpriteSheetCell`, `SetVertexOffset`/`GetVertexOffset`/
       `ClearVertexOffsets`, textures larger than 1024. S–M.
 - [x] `Texture:GetTextureFilePath`, `GetTextureInfo`, `TextureInfoGeneratorMixin`.

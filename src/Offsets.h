@@ -3609,6 +3609,26 @@ enum Offsets {
     // drawLayer, int shown)`, ret 0xC.
     FUN_REGION_SET_FRAME = 0x00487ED0,
 
+    // ---- SetTexture wrap modes (src/texture/Wrap.cpp) -----------------------
+    //
+    // CSimpleTexture::SetTexture(file, wrapU, wrapV, filter, mode)
+    // (FUN_SIMPLETEXTURE_SET_TEXTURE_FILE) returns 1 at once when TextureIsSame
+    // — `int __cdecl(HTEXTURE, const char *file)`: the name, its extension cut,
+    // against the texture's (case-insensitive), flags not compared.
+    FUN_TEXTURE_IS_SAME = 0x004B53A0,
+    // CTexture::m_gxTexFlags, the CGxTexFlags it was made with: filter in bits
+    // 0..2 (EGxTexFilter: nearest 0, linear 1, trilinear 4), wrapU bit 3,
+    // wrapV bit 4 (CGxTexFlags ctor FUN_TEXTURE_FLAGS_INIT).
+    OFF_TEXTURE_GX_FLAGS = 0x58,
+    GXTEX_FLAG_WRAP_U = 0x08,
+    GXTEX_FLAG_WRAP_V = 0x10,
+    GXTEX_FILTER_NEAREST = 0,
+    GXTEX_FILTER_LINEAR = 1,
+    GXTEX_FILTER_TRILINEAR = 4,
+    // CSimpleTexture::s_textureFilterMode: the filter Script_SetTexture
+    // (0x0048C6F0) and the XML texture loader pass.
+    VAR_SIMPLETEXTURE_FILTER_MODE = 0x00AC0F00,
+
     // --- Combat log (src/combatlog/CurrentEventInfo.cpp) -----------------------
     //
     // Backing for `CombatLogGetCurrentEventInfo()`. 3.3.5 fires

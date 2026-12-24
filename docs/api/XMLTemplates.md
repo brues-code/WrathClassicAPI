@@ -7,7 +7,8 @@ template. All three work through `inherits`, and a template's settings
 apply to every frame made from it. Frames, textures and font strings also
 take a `parentArray` attribute and anchors with `relativeKey`, and a frame's
 script handlers take `inherit`. Frames take `scale`, `registerForDrag` and
-`useParentLevel`, textures take `desaturated` and `mask`, a `<Layer>` can
+`useParentLevel`, textures take `desaturated`, `mask`, `hWrapMode` and
+`vWrapMode`, a `<Layer>` can
 hold a `<MaskTexture>`, and a `<Color>` element can name a global colour.
 
 ## `mixin="Name, ..."`
@@ -217,6 +218,21 @@ path or the name does not find gets a warning in the XML log
 (`Can't find child texture to be masked`, `Can't find texture to be
 masked`). A `<MaskTexture>` with `inherits` also masks the textures that
 its template's `<MaskedTextures>` name.
+
+## `hWrapMode` and `vWrapMode`
+
+On a texture (also a `<MaskTexture>`). The wrap mode of each axis, with the
+names [`Texture:SetTexture`](Textures.md#texturesettexturefile--wrapmodehorizontal--wrapmodevertical--filtermode)
+takes: `REPEAT` tiles the image, and every other name clamps. They win over
+`horizTile` and `vertTile`. A texture made from a template keeps the
+template's modes also when it sets its own `file`.
+
+```xml
+<Texture parentKey="Background" file="Interface\DialogFrame\UI-DialogBox-Background"
+         hWrapMode="REPEAT" vWrapMode="REPEAT" setAllPoints="true">
+    <TexCoords left="0" right="4" top="0" bottom="2"/>
+</Texture>
+```
 
 ## `mask="file"`
 

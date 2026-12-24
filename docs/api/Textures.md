@@ -93,6 +93,42 @@ amount. `SetDesaturated()` with no argument is `SetDesaturated(false)`.
 - With the `ADD` or `MOD` blend modes, the texture is grey from `0.5` and
   up, and in full colour below `0.5`.
 
+## `Texture:SetTexture(file [, wrapModeHorizontal [, wrapModeVertical [, filterMode]]])`
+
+Shows an image file. Returns `true` when the file loads, else `false`.
+
+`wrapModeHorizontal` and `wrapModeVertical` set what the texture shows where
+its texture coordinates go past `0` or `1`, one argument for each axis:
+
+| Value | Result |
+|---|---|
+| `"REPEAT"` or `true` | The image repeats (tiles). |
+| `"CLAMP"`, `"CLAMPTOBLACK"`, `"CLAMPTOBLACKADDITIVE"`, `"CLAMPTOWHITE"`, `"MIRROR"`, `false`, `nil` or no argument | The edge pixels of the image stretch. |
+
+Mode names are not case-sensitive. A name that is not in the table also
+clamps. `SetTexture(file, true)` with no fourth argument repeats both axes.
+
+`filterMode` is `"NEAREST"`, `"LINEAR"` or `"TRILINEAR"`. Without it, or
+with another value, the texture uses the client's normal filter for UI
+textures.
+
+```lua
+-- A background that tiles in both directions.
+bg:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Background", "REPEAT", "REPEAT")
+bg:SetTexCoord(0, 4, 0, 2)
+```
+
+A call with the file that the texture already shows and other wrap modes
+changes the wrap, and the texture keeps its desaturation. A call with that
+file and no wrap arguments changes nothing, so a texture that tiles keeps
+tiling.
+
+`SetTexture(r, g, b [, a])` fills the texture with a solid colour.
+`SetTexture()` and `SetTexture(nil)` clear the texture.
+
+In XML, use the texture attributes `hWrapMode` and `vWrapMode`. See
+[XMLTemplates](XMLTemplates.md#hwrapmode-and-vwrapmode).
+
 ## `Texture:SetColorTexture(colorR, colorG, colorB [, a])`
 
 Fills the texture with one solid colour. Each value is a number from `0` to
