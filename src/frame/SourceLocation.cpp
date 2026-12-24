@@ -34,7 +34,7 @@
 // without its '@'. A `/run` line has no file level of its own, so the object
 // takes the file that ran it, if any. That is:
 //   - for CreateFrame, every frame its build makes, the templates' child frames
-//     included (the builder's call from Script_CreateFrame, FUN_XML_FRAME_BUILD),
+//     included (the builder's call from Script_CreateFrame, Xml::FrameBuild),
 //     unless an XML file has started loading since the call began (a LoadAddOn
 //     from an OnLoad): that file's frames are its own;
 //   - for CreateTexture and CreateFontString, the new region, unless it loaded
@@ -57,11 +57,10 @@
 #include "frame/Methods.h"
 #include "texture/Methods.h"
 #include "ui/FrameObject.h"
+#include "xml/FrameBuild.h"
 #include "xml/FrameLoad.h"
 #include "xml/RegionLoad.h"
 #include "xml/NodeLine.h"
-
-#include <intrin.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -71,8 +70,6 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
-
-#pragma intrinsic(_ReturnAddress)
 
 namespace Frame::SourceLocation {
 
@@ -131,19 +128,19 @@ struct Scope {
 };
 std::vector<Scope> g_scopes;
 
-using Build_t = void *(__cdecl *)(const void *node, void *parent, void *status);
-Build_t g_build = nullptr;
+bool BuildBegin(const void * /*node*/, void * /*status*/, bool fromScript) {
+    if (fromScript) {
+        Scope scope{};
+        scope.captured = Capture(scope.location);
+        scope.fileDepth = Xml::NodeLine::FileDepth();
+        g_scopes.push_back(scope);
+    }
+    return true;
+}
 
-void *__cdecl Build_h(const void *node, void *parent, void *status) {
-    if (_ReturnAddress() != reinterpret_cast<void *>(Offsets::RET_CREATE_FRAME_BUILD))
-        return g_build(node, parent, status);
-    Scope scope{};
-    scope.captured = Capture(scope.location);
-    scope.fileDepth = Xml::NodeLine::FileDepth();
-    g_scopes.push_back(scope);
-    void *frame = g_build(node, parent, status);
-    g_scopes.pop_back();
-    return frame;
+void BuildEnd(const void * /*node*/, bool fromScript) {
+    if (fromScript)
+        g_scopes.pop_back();
 }
 
 // --- XML-defined objects --------------------------------------------------
@@ -262,8 +259,7 @@ const Texture::Methods::AutoRegister _textureMethods{kTextureMethods,
 const FontString::Methods::AutoRegister _fontStringMethods{kFontStringMethods,
                                                            static_cast<int>(std::size(kFontStringMethods))};
 
-const Game::HookAutoRegister _build{Offsets::FUN_XML_FRAME_BUILD, reinterpret_cast<void *>(&Build_h),
-                                    reinterpret_cast<void **>(&g_build)};
+const Xml::FrameBuild::AutoSubscribe _build{&BuildBegin, &BuildEnd};
 const Game::HookAutoRegister _createTexture{
     Offsets::FUN_SCRIPT_CREATE_TEXTURE,
     reinterpret_cast<void *>(&CreateRegion_h<&g_createTexture, Offsets::VAR_TEXTURE_OBJECT_TYPE>),
