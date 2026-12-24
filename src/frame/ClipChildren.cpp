@@ -55,6 +55,7 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "frame/Flags.h"
 #include "frame/Lifetime.h"
 #include "frame/Methods.h"
 #include "storm/List.h"
@@ -81,9 +82,8 @@ template <typename T> T &At(const void *object, uintptr_t offset) {
     return *reinterpret_cast<T *>(reinterpret_cast<uintptr_t>(object) + offset);
 }
 
-uint32_t &Flags(const void *frame) { return At<uint32_t>(frame, Offsets::OFF_FRAME_FLAGS); }
-bool Clips(const void *frame) { return (Flags(frame) & Offsets::FRAME_FLAG_CLIPS_CHILDREN) != 0; }
-bool Scrolled(const void *frame) { return (Flags(frame) & Offsets::FRAME_FLAG_BEING_SCROLLED) != 0; }
+bool Clips(const void *frame) { return Flags::Has(frame, Offsets::FRAME_FLAG_CLIPS_CHILDREN); }
+bool Scrolled(const void *frame) { return Flags::Has(frame, Offsets::FRAME_FLAG_BEING_SCROLLED); }
 void *Parent(const void *frame) { return At<void *>(frame, Offsets::OFF_FRAME_PARENT); }
 bool RectValid(const void *frame) {
     return (At<uint32_t>(frame, Offsets::OFF_FRAME_LAYOUT_FLAGS) & Offsets::LAYOUT_RECT_VALID) != 0;
@@ -258,12 +258,8 @@ Record *RecordFor(void *levelBatch, void *clipRoot) {
 }
 
 void MarkScrolled(bool on) {
-    for (void *f : g_buildFrames) {
-        if (on)
-            Flags(f) |= Offsets::FRAME_FLAG_BEING_SCROLLED;
-        else
-            Flags(f) &= ~static_cast<uint32_t>(Offsets::FRAME_FLAG_BEING_SCROLLED);
-    }
+    for (void *f : g_buildFrames)
+        Flags::Set(f, Offsets::FRAME_FLAG_BEING_SCROLLED, on);
 }
 
 // The engine is finishing `levelBatch`, layer `layer` of the level being
@@ -381,10 +377,7 @@ void MarkSubtree(void *frame) {
 void Set(void *frame, bool on) {
     if (Clips(frame) == on)
         return;
-    if (on)
-        Flags(frame) |= Offsets::FRAME_FLAG_CLIPS_CHILDREN;
-    else
-        Flags(frame) &= ~static_cast<uint32_t>(Offsets::FRAME_FLAG_CLIPS_CHILDREN);
+    Flags::Set(frame, Offsets::FRAME_FLAG_CLIPS_CHILDREN, on);
     g_clipping += on ? 1 : -1;
     MarkSubtree(frame);
 }

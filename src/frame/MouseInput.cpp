@@ -53,6 +53,7 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "frame/Flags.h"
 #include "frame/Lifetime.h"
 #include "frame/Methods.h"
 #include "frame/MotionFocus.h"
@@ -79,22 +80,13 @@ template <typename T> T &At(const void *object, uintptr_t offset) {
 
 uint8_t *Top() { return At<uint8_t *>(nullptr, Offsets::VAR_SIMPLE_TOP); }
 
-uint32_t &Flags(const void *frame) { return At<uint32_t>(frame, Offsets::OFF_FRAME_FLAGS); }
-bool Has(const void *frame, uint32_t flag) { return (Flags(frame) & flag) != 0; }
-void SetFlag(void *frame, uint32_t flag, bool on) {
-    if (on)
-        Flags(frame) |= flag;
-    else
-        Flags(frame) &= ~flag;
-}
-
 bool MouseBit(const void *frame) {
     return (At<uint32_t>(frame, Offsets::OFF_FRAME_ENABLED_EVENTS) >> Offsets::SIMPLE_EVENT_MOUSE & 1) != 0;
 }
-bool ClickEnabled(const void *frame) { return MouseBit(frame) && !Has(frame, Offsets::FRAME_FLAG_CLICKS_OFF); }
+bool ClickEnabled(const void *frame) { return MouseBit(frame) && !Flags::Has(frame, Offsets::FRAME_FLAG_CLICKS_OFF); }
 bool PropagatesClicks(const void *frame) {
-    return Has(frame, Offsets::FRAME_FLAG_PROPAGATE_CLICKS) &&
-           !Has(frame, Offsets::FRAME_FLAG_CLICKS_NEVER_PROPAGATE);
+    return Flags::Has(frame, Offsets::FRAME_FLAG_PROPAGATE_CLICKS) &&
+           !Flags::Has(frame, Offsets::FRAME_FLAG_CLICKS_NEVER_PROPAGATE);
 }
 
 // Buttons each frame lets through (MOUSEBUTTON bits).
@@ -109,7 +101,7 @@ uint32_t PassThrough(void *frame) {
 int g_users = 0;
 
 bool User(void *frame) {
-    return Has(frame, Offsets::FRAME_FLAG_CLICKS_OFF | Offsets::FRAME_FLAG_MOTION_OFF |
+    return Flags::Has(frame, Offsets::FRAME_FLAG_CLICKS_OFF | Offsets::FRAME_FLAG_MOTION_OFF |
                           Offsets::FRAME_FLAG_PROPAGATE_CLICKS) ||
            g_passThrough.count(frame) != 0;
 }
@@ -248,9 +240,9 @@ const Game::HookAutoRegister _upHook{Offsets::FUN_SIMPLETOP_ON_MOUSE_UP, reinter
 
 // EnableMouse and every other change of the mouse bit set both halves.
 void ResetHalves(void *frame) {
-    if (!Has(frame, Offsets::FRAME_FLAG_CLICKS_OFF | Offsets::FRAME_FLAG_MOTION_OFF))
+    if (!Flags::Has(frame, Offsets::FRAME_FLAG_CLICKS_OFF | Offsets::FRAME_FLAG_MOTION_OFF))
         return;
-    Change(frame, [&] { SetFlag(frame, Offsets::FRAME_FLAG_CLICKS_OFF | Offsets::FRAME_FLAG_MOTION_OFF, false); });
+    Change(frame, [&] { Flags::Set(frame, Offsets::FRAME_FLAG_CLICKS_OFF | Offsets::FRAME_FLAG_MOTION_OFF, false); });
     Repick();
 }
 
@@ -301,8 +293,8 @@ void SetHalves(void *frame, bool click, bool motion) {
                                                                                   Offsets::SIMPLE_EVENT_MOUSE);
     }
     Change(frame, [&] {
-        SetFlag(frame, Offsets::FRAME_FLAG_CLICKS_OFF, bit && !click);
-        SetFlag(frame, Offsets::FRAME_FLAG_MOTION_OFF, bit && !motion);
+        Flags::Set(frame, Offsets::FRAME_FLAG_CLICKS_OFF, bit && !click);
+        Flags::Set(frame, Offsets::FRAME_FLAG_MOTION_OFF, bit && !motion);
     });
     if (wasClick && !click)
         CancelPress(frame);
@@ -347,9 +339,9 @@ void OnFrameNode(void *frame, const void *node, void * /*status*/) {
     if (addClick || addMotion)
         SetHalves(frame, addClick || ClickEnabled(frame), addMotion || MotionEnabled(frame));
     if (Word(Xml::Attr(node, "propagateMouseInput"), "Clicks", "Both"))
-        Change(frame, [&] { SetFlag(frame, Offsets::FRAME_FLAG_PROPAGATE_CLICKS, true); });
+        Change(frame, [&] { Flags::Set(frame, Offsets::FRAME_FLAG_PROPAGATE_CLICKS, true); });
     if (Word(Xml::Attr(node, "propagateMouseInputMask"), "Clicks", "Both"))
-        SetFlag(frame, Offsets::FRAME_FLAG_CLICKS_NEVER_PROPAGATE, true);
+        Flags::Set(frame, Offsets::FRAME_FLAG_CLICKS_NEVER_PROPAGATE, true);
     if (const char *buttons = Xml::Attr(node, "passThroughButtons"))
         SetPassThrough(frame, ButtonList(buttons));
 }
@@ -416,7 +408,7 @@ int __cdecl Script_SetPropagateMouseClicks(void *L) {
     }
     if (Frame::Protection::Allowed(frame)) {
         const bool on = Flag(L);
-        Change(frame, [&] { SetFlag(frame, Offsets::FRAME_FLAG_PROPAGATE_CLICKS, on); });
+        Change(frame, [&] { Flags::Set(frame, Offsets::FRAME_FLAG_PROPAGATE_CLICKS, on); });
     }
     return 0;
 }
@@ -465,7 +457,7 @@ const Frame::Methods::AutoRegister _methods{kMethods, static_cast<int>(std::size
 
 } // namespace
 
-bool MotionEnabled(const void *frame) { return MouseBit(frame) && !Has(frame, Offsets::FRAME_FLAG_MOTION_OFF); }
+bool MotionEnabled(const void *frame) { return MouseBit(frame) && !Flags::Has(frame, Offsets::FRAME_FLAG_MOTION_OFF); }
 
 int Track(void *frame, const MouseEvent &evt) {
     using Track_t = int(__fastcall *)(void *frame, void *edx, const MouseEvent *evt);

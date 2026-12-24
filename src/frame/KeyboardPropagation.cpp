@@ -36,6 +36,7 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "frame/Flags.h"
 #include "frame/Methods.h"
 #include "ui/FrameObject.h"
 #include "xml/FrameLoad.h"
@@ -47,18 +48,9 @@ namespace Frame::KeyboardPropagation {
 
 namespace {
 
-uint32_t &Flags(void *frame) {
-    return *reinterpret_cast<uint32_t *>(static_cast<uint8_t *>(frame) + Offsets::OFF_FRAME_FLAGS);
-}
+bool HasFlag(const void *frame) { return Flags::Has(frame, Offsets::FRAME_FLAG_PROPAGATE_KEYBOARD); }
 
-bool HasFlag(void *frame) { return (Flags(frame) & Offsets::FRAME_FLAG_PROPAGATE_KEYBOARD) != 0; }
-
-void SetFlag(void *frame, bool on) {
-    if (on)
-        Flags(frame) |= Offsets::FRAME_FLAG_PROPAGATE_KEYBOARD;
-    else
-        Flags(frame) &= ~static_cast<uint32_t>(Offsets::FRAME_FLAG_PROPAGATE_KEYBOARD);
-}
+void SetFlag(void *frame, bool on) { Flags::Set(frame, Offsets::FRAME_FLAG_PROPAGATE_KEYBOARD, on); }
 
 bool IsProtected(void *frame) {
     using IsProtected_t = uint32_t(__fastcall *)(void *layout, void *edx);

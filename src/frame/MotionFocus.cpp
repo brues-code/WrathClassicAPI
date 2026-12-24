@@ -41,6 +41,7 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "frame/Flags.h"
 #include "frame/Lifetime.h"
 #include "frame/Methods.h"
 #include "frame/MouseInput.h"
@@ -69,18 +70,9 @@ uint8_t *Top() { return At<uint8_t *>(nullptr, Offsets::VAR_SIMPLE_TOP); }
 
 void *&Focus(uint8_t *top) { return At<void *>(top, Offsets::OFF_SIMPLE_TOP_MOUSE_FOCUS); }
 
-uint32_t &Flags(const void *frame) { return At<uint32_t>(frame, Offsets::OFF_FRAME_FLAGS); }
-bool Has(const void *frame, uint32_t flag) { return (Flags(frame) & flag) != 0; }
-void SetFlag(void *frame, uint32_t flag, bool on) {
-    if (on)
-        Flags(frame) |= flag;
-    else
-        Flags(frame) &= ~flag;
-}
-
 bool Propagates(const void *frame) {
-    return Has(frame, Offsets::FRAME_FLAG_PROPAGATE_MOTION) &&
-           !Has(frame, Offsets::FRAME_FLAG_MOTION_NEVER_PROPAGATE);
+    return Flags::Has(frame, Offsets::FRAME_FLAG_PROPAGATE_MOTION) &&
+           !Flags::Has(frame, Offsets::FRAME_FLAG_MOTION_NEVER_PROPAGATE);
 }
 
 // The motion focus, top first; its first frame is m_mouseFocus.
@@ -280,9 +272,9 @@ bool Word(const char *value, const char *a, const char *b) {
 // Frame::MouseInput reads the click half.
 void OnFrameNode(void *frame, const void *node, void * /*status*/) {
     if (Word(Xml::Attr(node, "propagateMouseInput"), "Motion", "Both"))
-        SetFlag(frame, Offsets::FRAME_FLAG_PROPAGATE_MOTION, true);
+        Flags::Set(frame, Offsets::FRAME_FLAG_PROPAGATE_MOTION, true);
     if (Word(Xml::Attr(node, "propagateMouseInputMask"), "Motion", "Both"))
-        SetFlag(frame, Offsets::FRAME_FLAG_MOTION_NEVER_PROPAGATE, true);
+        Flags::Set(frame, Offsets::FRAME_FLAG_MOTION_NEVER_PROPAGATE, true);
 }
 
 const Xml::FrameLoad::AutoSubscribe _xml{&OnFrameNode};
@@ -301,7 +293,7 @@ int __cdecl Script_SetPropagateMouseMotion(void *L) {
         return 0;
     }
     if (Frame::Protection::Allowed(frame))
-        SetFlag(frame, Offsets::FRAME_FLAG_PROPAGATE_MOTION, Game::Lua::ToBoolean(L, 2) != 0);
+        Flags::Set(frame, Offsets::FRAME_FLAG_PROPAGATE_MOTION, Game::Lua::ToBoolean(L, 2) != 0);
     return 0;
 }
 
