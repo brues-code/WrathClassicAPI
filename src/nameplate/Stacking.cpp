@@ -24,8 +24,8 @@
 //     moves while an earlier one stays;
 //   - in a stack 6 or more plates tall the plates close up to 0.7 of that
 //     gap;
-//   - a plate glides to its place: each frame it covers dt * 3 of the way
-//     (5% a frame at 60 fps), from where it was, and back down when it no
+//   - a plate glides to its place: each frame it covers dt * 1.5 of the way
+//     (2.5% a frame at 60 fps), from where it was, and back down when it no
 //     longer stacks. A moved plate's centre stays below 92% of the screen
 //     height.
 // 3.80.2 scales the boxes about the screen's corner, so there the two
@@ -65,7 +65,7 @@ constexpr uint32_t kBitFriendly = 1; // Enum.NamePlateStackType.Friendly - 1
 constexpr int kLongStack = 6;
 constexpr float kGap = 0.5f;
 constexpr float kLongStackGap = 0.35f;
-constexpr float kGlidePerSecond = 0.05f * 60.0f;
+constexpr float kGlidePerSecond = 0.025f * 60.0f;
 constexpr float kTopLimit = 0.92f;
 
 CVar::Handle g_types = nullptr;
