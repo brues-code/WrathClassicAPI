@@ -3,14 +3,15 @@
 -- default and its value.
 --
 -- A cvar's control is a check box or a dropdown when ns.CVarControls
--- (Choices.lua) names one for it, and a value box otherwise. A control writes
--- its cvar when used (a value box on Enter or when it loses focus), as the
--- soft-targeting pages' controls do: Okay and Cancel change nothing, and
--- Defaults puts back every listed cvar's default. A value that differs from
--- its default shows in green, with a button that puts the default back. A
--- value with control characters (a bitfield such as nameplateStackingTypes)
--- shows them as \N and can't be typed here. The search box keeps the rows
--- whose name or description has the text in it.
+-- (Choices.lua) names one for it, and a value box otherwise. A bitfield cvar's
+-- dropdown has a check box for each bit. A control writes its cvar when used
+-- (a value box on Enter or when it loses focus), as the soft-targeting pages'
+-- controls do: Okay and Cancel change nothing, and Defaults puts back every
+-- listed cvar's default. A value that differs from its default shows in green,
+-- with a button that puts the default back. In a value box, a value with
+-- control characters (a bitfield with no dropdown) shows them as \N and can't
+-- be typed. The search box keeps the rows whose name or description has the
+-- text in it.
 --
 -- The list comes from the DLL (ns.GetCVarList), and the rows are built the
 -- first time the page shows, so a cvar registered after this file ran is in
@@ -95,6 +96,34 @@ local function ChoiceText(choices, value)
 		end
 	end
 	return Readable(value);
+end
+
+-- Whether bit `index` (1-based, as C_CVar.GetCVarBitfield counts) is set in a
+-- bitfield cvar's value: a version byte, then 6 bits to a character.
+local function BitSet(value, index)
+	local bit0 = index - 1;
+	local byte = value:byte(floor(bit0 / 6) + 2);
+	return byte ~= nil and bit.band(byte, 2 ^ (bit0 % 6)) ~= 0;
+end
+
+-- The texts of the bits set in `value`, or the list's text for none.
+local function BitsText(choices, value)
+	local texts = {};
+	for _, choice in ipairs(choices) do
+		if ( BitSet(value, choice[1]) ) then
+			texts[#texts + 1] = choice[2];
+		end
+	end
+	return #texts > 0 and table.concat(texts, ", ") or choices.none;
+end
+
+local function SameBits(choices, a, b)
+	for _, choice in ipairs(choices) do
+		if ( BitSet(a, choice[1]) ~= BitSet(b, choice[1]) ) then
+			return false;
+		end
+	end
+	return true;
 end
 
 local function SectionFor(name)
@@ -185,9 +214,11 @@ noMatch:Hide();
 
 local rows = {};
 
--- A row's control (CreateBox, CreateToggle or CreateDropdown) is a table:
--- `Refresh(value, changed)` shows the value, `DefaultText(value)` is how the
--- default reads under it, and `height` / `width` are the room it takes.
+-- A row's control (CreateBox, CreateToggle, CreateDropdown or
+-- CreateBitfieldDropdown) is a table: `Refresh(value, changed)` shows the
+-- value, `DefaultText(value)` is how the default reads under it, and
+-- `height` / `width` are the room it takes. `Same(a, b)`, when there, tells
+-- whether two values set the control alike; otherwise they must be equal.
 
 local function SetChanged(fontString, changed)
 	if ( changed ) then
@@ -260,12 +291,17 @@ local function CreateToggle(row, index)
 	};
 end
 
-local function CreateDropdown(row, index, choices)
+-- The dropdown frame and its text.
+local function NewDropdown(row, index)
 	local dropdown = CreateFrame("Frame", "WrathClassicAPICVarListDropDown"..index, row, "UIDropDownMenuTemplate");
 	-- The template pads its art with about 16 transparent pixels on each side.
 	dropdown:SetPoint("TOPRIGHT", row.undo, "TOPLEFT", 10, 3);
 	UIDropDownMenu_SetWidth(dropdown, DROPDOWN_WIDTH);
-	local text = _G[dropdown:GetName().."Text"];
+	return dropdown, _G[dropdown:GetName().."Text"];
+end
+
+local function CreateDropdown(row, index, choices)
+	local dropdown, text = NewDropdown(row, index);
 
 	local function OnSelect(button)
 		SetCVar(row.name, button.value);
@@ -293,9 +329,46 @@ local function CreateDropdown(row, index, choices)
 	};
 end
 
+-- The menu stays open, and each click turns one bit on or off.
+local function CreateBitfieldDropdown(row, index, choices)
+	local dropdown, text = NewDropdown(row, index);
+
+	local function OnToggle(button, _, _, checked)
+		C_CVar.SetCVarBitfield(row.name, button.value, checked);
+		Changed(row);
+	end
+	UIDropDownMenu_Initialize(dropdown, function()
+		local current = Current(row.name);
+		for _, choice in ipairs(choices) do
+			local info = UIDropDownMenu_CreateInfo();
+			info.text = choice[2];
+			info.value = choice[1];
+			info.checked = BitSet(current, choice[1]);
+			info.keepShownOnClick = 1;
+			info.func = OnToggle;
+			UIDropDownMenu_AddButton(info);
+		end
+	end);
+	return {
+		height = 20,
+		width = DROPDOWN_WIDTH + 22,
+		DefaultText = function(value) return BitsText(choices, value); end,
+		Same = function(a, b) return SameBits(choices, a, b); end,
+		Refresh = function(value, changed)
+			UIDropDownMenu_SetText(dropdown, BitsText(choices, value));
+			SetChanged(text, changed);
+		end,
+	};
+end
+
 function RefreshRow(row)
 	local value = Current(row.name);
-	row.changed = value ~= Default(row.name);
+	local default = Default(row.name);
+	if ( row.control.Same ) then
+		row.changed = not row.control.Same(value, default);
+	else
+		row.changed = value ~= default;
+	end
 	row.control.Refresh(value, row.changed);
 	row.undo:SetShown(row.changed);
 end
@@ -348,6 +421,8 @@ local function CreateRow(index, cvar, width)
 	local control;
 	if ( kind == "toggle" ) then
 		control = CreateToggle(row, index);
+	elseif ( type(kind) == "table" and kind.bitfield ) then
+		control = CreateBitfieldDropdown(row, index, kind);
 	elseif ( type(kind) == "table" ) then
 		control = CreateDropdown(row, index, kind);
 	else

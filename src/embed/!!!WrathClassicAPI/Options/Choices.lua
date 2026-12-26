@@ -2,7 +2,11 @@
 -- soft-targeting pages (Panel.lua) and the cvar list (CVarList.lua).
 --
 --   ns.CVarChoices.<kind> -- a list of { value, text } for a cvar that takes
---                            one of a few numbers
+--                            one of a few numbers. A list with `bitfield` set
+--                            is for a bitfield cvar: each value is a bit (the
+--                            index C_CVar.GetCVarBitfield takes), turned on and
+--                            off on its own, and `none` is the text when no
+--                            bit is set
 --   ns.CVarControls[name] -- the cvar list's control for a cvar: "toggle"
 --                            (0 off, 1 on) or one of the lists above. A cvar
 --                            missing here gets a text box.
@@ -36,6 +40,10 @@ local L = {
 
 	TAB_ANY_IGNORE_COMBAT = "Any enemy in range",
 	TAB_ANY_OUT_OF_RANGE = "Also out of range or behind you",
+
+	STACK_NONE = "None",
+	STACK_ENEMY_UNITS = "Enemy Units",
+	STACK_FRIENDLY_UNITS = "Friendly Units",
 };
 
 local choices = {
@@ -81,6 +89,13 @@ local choices = {
 		{ 1, L.TAB_ANY_IGNORE_COMBAT },
 		{ 2, L.TAB_ANY_OUT_OF_RANGE },
 	},
+	-- Enum.NamePlateStackType's bits.
+	stackingTypes = {
+		bitfield = true,
+		none = L.STACK_NONE,
+		{ 1, L.STACK_ENEMY_UNITS },
+		{ 2, L.STACK_FRIENDLY_UNITS },
+	},
 };
 ns.CVarChoices = choices;
 
@@ -101,6 +116,7 @@ ns.CVarControls = {
 	nameplateShowFriendlyPlayerPets = TOGGLE,
 	nameplateShowFriendlyPlayers = TOGGLE,
 	nameplateShowFriendlyPlayerTotems = TOGGLE,
+	nameplateStackingTypes = choices.stackingTypes,
 	nameplateUseClassColorForFriendlyPlayerUnitNames = TOGGLE,
 
 	SoftTargetInteract = choices.softTarget,

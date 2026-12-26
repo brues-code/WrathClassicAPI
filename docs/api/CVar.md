@@ -12,14 +12,14 @@ A name that isn't a cvar is not an error. A console command isn't a cvar.
 **WrathClassicAPI** page. It lists every cvar that WrathClassicAPI adds,
 in sections, with what it does, its default and its value. An on/off cvar
 has a check box, a cvar with a few named values has a dropdown, and any other
-cvar has a box: type a value and press Enter. The change is immediate, and
-Okay and Cancel do not undo it. A value that differs from its default shows
-in green, with a button that sets that cvar back to its default. **Defaults**
-sets every cvar on the page back to its default. The search box shows only
-the cvars whose name or description holds the text. A value that holds
-control characters, such as that of `nameplateStackingTypes`, shows each one
-as `\N` (its byte value) and can't be changed on the page. The page is in
-English only.
+cvar has a box: type a value and press Enter. A bitfield cvar, such as
+`nameplateStackingTypes`, has a dropdown with a check box for each bit; the
+dropdown stays open while you check and uncheck them. The change is
+immediate, and Okay and Cancel do not undo it. A value that differs from its
+default shows in green, with a button that sets that cvar back to its
+default. **Defaults** sets every cvar on the page back to its default. The
+search box shows only the cvars whose name or description holds the text.
+The page is in English only.
 
 ## `C_CVar.GetCVar(name)` / `C_CVar.SetCVar(name, value [, scriptCVar])` / `C_CVar.GetCVarDefault(name)` / `C_CVar.RegisterCVar(name [, value])`
 
