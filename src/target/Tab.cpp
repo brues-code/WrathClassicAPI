@@ -142,12 +142,6 @@ int CombatLockMode() { return HoldActive() ? CVar::Int(g_combatLockHighlight) : 
 
 bool PvpLock() { return CVar::Int(HoldActive() ? g_pvpLockHighlight : g_pvpLock) != 0; }
 
-// The player, or the vehicle the player drives.
-void *Mover() {
-    void *mover = Object::ByGuid(Object::ReadGlobal<uint64_t>(Offsets::VAR_ACTIVE_MOVER_GUID), Offsets::OBJ_FLAGS_UNIT);
-    return mover != nullptr ? mover : Unit::LocalPlayer();
-}
-
 // FUN_1405e36a0's lock bits for a unit: CombatLock while it is
 // combat-locked; with TargetPriorityPvpLock, PvpPriority for a PvP unit.
 uint32_t Locks(uint64_t guid) {
@@ -284,7 +278,7 @@ uint64_t HistStep(size_t index, bool reverse, Filter f) {
 
 // The camera's yaw and the mover's position, now.
 bool Where(float &yaw, float *pos) {
-    void *mover = Mover();
+    void *mover = Unit::Mover();
     return mover != nullptr && Unit::Position::Read(mover, pos) && Priority::CameraYaw(yaw);
 }
 
@@ -453,7 +447,7 @@ uint32_t MaskFor(int type) {
 // The search accepts the unit `guid`: UnitMatchesTargetType, the engine's
 // own predicate (FUN_1405ddc80 is 3.80.2's), for the mover.
 bool Fits(uint64_t guid, int searchType) {
-    void *searcher = Mover();
+    void *searcher = Unit::Mover();
     void *unit = Object::ByGuid(guid, Offsets::OBJ_FLAGS_UNIT);
     if (searcher == nullptr || unit == nullptr)
         return false;

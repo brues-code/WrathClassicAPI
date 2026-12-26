@@ -15,6 +15,7 @@
 
 #include "Guid.h"
 #include "Offsets.h"
+#include "object/Object.h"
 
 #include <cstdint>
 
@@ -46,6 +47,13 @@ inline void *LocalPlayer() {
     if (!guid.valid())
         return nullptr;
     return Guid::ResolveObject(guid, Offsets::OBJ_FLAGS_PLAYER);
+}
+
+// The player, or the vehicle the player drives: the active mover, where the
+// player's geometry is measured from. nullptr until the player exists.
+inline void *Mover() {
+    void *mover = Object::ByGuid(Object::ReadGlobal<uint64_t>(Offsets::VAR_ACTIVE_MOVER_GUID), Offsets::OBJ_FLAGS_UNIT);
+    return mover != nullptr ? mover : LocalPlayer();
 }
 
 // The local player is dead or a ghost, as the server's IsAlive sees it: no

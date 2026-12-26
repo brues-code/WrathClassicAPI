@@ -48,8 +48,7 @@
 // Where 3.3.5 has the input, it is 3.3.5's own: the model's box is the loaded
 // model's bounds times the object's render scale, the frustum is the world
 // frame's view-projection, melee range is CGUnit_C::IsInMeleeRange (3.80.2's
-// formula), and line of sight is World::Intersect between the two at half
-// their model height.
+// formula), and line of sight is Unit::Sight's (3.80.2's own test, cached).
 //
 // Not in 3.3.5, so not here: unit flags3, the "untargetable by client"
 // flags2 bit, the second template-flags word (the 0x1000 term), the "in PvP
@@ -66,6 +65,7 @@
 #include "time/Clock.h"
 #include "unit/Player.h"
 #include "unit/Position.h"
+#include "unit/Sight.h"
 
 #include <algorithm>
 #include <cmath>
@@ -79,8 +79,6 @@ using Object::Read;
 
 using Transform_t = float *(__cdecl *)(float *out, const float *v, const float *m);
 using Row_t = float *(__thiscall *)(void *camera, float *out);
-using Intersect_t = bool(__cdecl *)(const float *start, const float *end, float *hit, float *t,
-                                    uint32_t flags, void *debug);
 using UnitPair_t = bool(__thiscall *)(void *unit, void *other);
 using CanAssist_t = bool(__thiscall *)(void *unit, void *other, bool ignoreFlags);
 using Reaction_t = int(__thiscall *)(void *unit, void *other);
@@ -89,8 +87,6 @@ using CreatureType_t = int(__thiscall *)(void *unit);
 using RecordPtr_t = const uint8_t *(__thiscall *)(void *anchor, int id);
 using InGroup_t = int(__cdecl *)(const uint64_t *guid);
 using FloatVirtual_t = float(__thiscall *)(void *object);
-using GetModel_t = void *(__thiscall *)(void *object);
-using GetBox_t = float *(__thiscall *)(void *model, float *out);
 
 constexpr float kPi = 3.14159265f;
 constexpr float kDeg = 0.017453292f;
@@ -253,67 +249,6 @@ bool BoxInFrustum(const Camera &c, const Entry &e) {
 // Line of sight is needed for an enemy that is not a player (FUN_1405e7030).
 bool NeedsLos(uint32_t flags) { return (flags & (Enemy | Player)) == Enemy; }
 
-// 3.80.2's line-of-sight rays (FUN_1405f4940, uncached): a ray reaches an
-// entry's box top first, and on a hit the heights above the positions halve
-// and the ray goes again, while one is above kLosMinHeight. Past kLosMaxDist
-// a unit is out of sight. 3.80.2 counts a hit on the unit itself as clear;
-// 3.3.5's trace (WORLD_TRACE_LOS) never hits a unit, so that needs nothing.
-constexpr float kLosMaxDist = 150.0f;
-constexpr float kLosMinHeight = 3.0f;
-
-bool ClearRay(const float *start, const float *end) {
-    float hit[3];
-    float t = 1.0f;
-    return !reinterpret_cast<Intersect_t>(Offsets::FUN_WORLD_INTERSECT)(start, end, hit, &t,
-                                                                        Offsets::WORLD_TRACE_LOS, nullptr);
-}
-
-float Top(const Entry &e) { return e.base + e.height; }
-
-float FlatDistSq(const float *a, const float *b) {
-    const float dx = a[0] - b[0], dy = a[1] - b[1];
-    return dx * dx + dy * dy;
-}
-
-// The player's ray: clear when the two boxes overlap.
-bool PlayerLos(const Entry &player, const Entry &e) {
-    float playerTop = Top(player), unitTop = Top(e);
-    const float flat = FlatDistSq(player.pos, e.pos);
-    const float reach = player.radius + e.radius;
-    if (player.pos[2] < e.pos[2] + unitTop && e.pos[2] < player.pos[2] + playerTop && flat < reach * reach)
-        return true;
-    const float dz = player.pos[2] - e.pos[2];
-    if (flat + dz * dz >= kLosMaxDist * kLosMaxDist)
-        return false;
-    do {
-        const float start[3] = {player.pos[0], player.pos[1], player.pos[2] + playerTop};
-        const float end[3] = {e.pos[0], e.pos[1], e.pos[2] + unitTop};
-        if (ClearRay(start, end))
-            return true;
-        playerTop *= 0.5f;
-        unitTop *= 0.5f;
-    } while (playerTop > kLosMinHeight || unitTop > kLosMinHeight);
-    return false;
-}
-
-// The camera's ray: clear when the camera is inside the entry's box.
-bool CameraLos(const Camera &c, const Entry &e) {
-    float unitTop = Top(e);
-    const float flat = FlatDistSq(c.pos, e.pos);
-    if (c.pos[2] > e.pos[2] && c.pos[2] < e.pos[2] + unitTop && flat < e.radius * e.radius)
-        return true;
-    const float dz = c.pos[2] - e.pos[2];
-    if (flat + dz * dz >= kLosMaxDist * kLosMaxDist)
-        return false;
-    do {
-        const float end[3] = {e.pos[0], e.pos[1], e.pos[2] + unitTop};
-        if (ClearRay(c.pos, end))
-            return true;
-        unitTop *= 0.5f;
-    } while (unitTop > kLosMinHeight);
-    return false;
-}
-
 bool MeleeRange(void *a, void *b) {
     return reinterpret_cast<UnitPair_t>(Offsets::FUN_UNIT_IS_IN_MELEE_RANGE)(a, b);
 }
@@ -435,21 +370,12 @@ bool CanAssist(void *player, void *unit) {
 // The loaded model's box and the object's render scale: the half width about
 // the position, and the bottom and height. False while the model loads.
 bool ReadBox(void *object, Entry &e) {
-    void *model = Object::Virtual<GetModel_t>(object, Offsets::OFF_CGOBJECT_VTBL_GET_MODEL)(object);
-    if (model == nullptr)
+    Unit::Sight::Box box;
+    if (!Unit::Sight::ReadBox(object, box))
         return false;
-    const uint8_t *shared = Read<const uint8_t *>(model, Offsets::OFF_M2MODEL_SHARED_PTR);
-    if (shared == nullptr || (Read<uint32_t>(shared, Offsets::OFF_M2SHARED_FLAGS) & Offsets::M2SHARED_LOADED) == 0)
-        return false;
-    float box[6];
-    const float *b = reinterpret_cast<GetBox_t>(Offsets::FUN_M2MODEL_GET_BOUNDING_BOX)(model, box);
-    if (b == nullptr)
-        return false;
-    const float scale =
-        Object::Virtual<FloatVirtual_t>(object, Offsets::OFF_CGOBJECT_VTBL_GET_TRUE_SCALE)(object);
-    e.radius = 0.5f * std::max(b[3] - b[0], b[4] - b[1]) * scale;
-    e.base = b[2] * scale;
-    e.height = (b[5] - b[2]) * scale;
+    e.radius = box.radius;
+    e.base = box.base;
+    e.height = box.height;
     return true;
 }
 
@@ -569,8 +495,8 @@ bool Geometry(const Camera &c, const Entry &mover, float facing, Entry &e) {
         if (!NeedsLos(e.flags)) {
             e.flags |= Visible;
         } else {
-            e.playerLos = PlayerLos(mover, e);
-            if (e.playerLos || CameraLos(c, e))
+            e.playerLos = Unit::Sight::Sees(e.guid, mover.object, false);
+            if (e.playerLos || Unit::Sight::Sees(e.guid, mover.object, true))
                 e.flags |= Visible;
         }
     }
