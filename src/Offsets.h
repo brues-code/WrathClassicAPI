@@ -5602,6 +5602,9 @@ enum Offsets {
     // own OnLayerUpdate, which runs the plate's Lua OnUpdate. The plate's
     // unit GUID is at +0x2A8.
     FUN_NAMEPLATE_ON_LAYER_UPDATE = 0x0098E9F0,
+    // Its frame level is one direct call: `SetFrameLevel(plate, target's ?
+    // 20 : 10, 1)`, the E8 at SITE_NAMEPLATE_UPDATE_LEVEL.
+    SITE_NAMEPLATE_UPDATE_LEVEL = 0x0098EA22,
     FUN_FRAME_SET_FRAME_ALPHA = 0x0048EA10,
     OFF_NAMEPLATE_GUID = 0x2A8,
     NAMEPLATE_ALPHA_DIM = 0x7F,

@@ -199,6 +199,9 @@ No bit is set by default. The value is saved with your settings.
 - Nameplates that do not stack are placed as when no bit is set. With
   `nameplateAllowOverlap` at `0`, they stay apart from the stacked
   nameplates and from each other.
+- When nameplates cover each other, the nameplate of your target is on top.
+  Then come the nameplates of the soft enemy, the soft friend and the soft
+  interact unit. For all other units, the nearer unit is on top.
 
 ```lua
 C_CVar.SetCVarBitfield("nameplateStackingTypes", Enum.NamePlateStackType.Enemy, true)
