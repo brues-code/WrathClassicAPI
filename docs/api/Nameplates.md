@@ -170,24 +170,81 @@ so the two do not cover each other. Read and set the bits with
 
 No bit is set by default. The value is saved with your settings.
 
-- Nameplates are placed in order of their `nameplateN` number. A nameplate
-  with a higher number moves up and sits on top of each lower one that it
-  overlaps.
-- Two nameplates overlap when their boxes touch. A box is the nameplate's
-  width times `nameplateOverlapH` (default `0.8`) and its height times
-  `nameplateOverlapV` (default `1.1`), centred on the nameplate. A lower
-  `nameplateOverlapH` lets nameplates that are side by side come closer
-  before one moves. A higher `nameplateOverlapV` puts more space between
-  stacked nameplates.
-- In a stack of 6 or more nameplates, each nameplate moves only 0.7 of
-  that distance, so tall stacks are closer together.
-- A nameplate glides to its new position and back down when it no longer
-  overlaps. A nameplate that moved up stays below 92% of the screen height.
-- While a bit is set, `nameplateAllowOverlap` has no effect.
+- The game places the nameplates one after the other. Players come first,
+  then bosses, then elites, then all other units. In each group, the
+  nameplate with the lower `nameplateN` number comes first. A boss is a
+  unit with the `"worldboss"` classification, or a unit that the game data
+  marks as a boss.
+- A nameplate moves up onto each nameplate that came before it and that it
+  overlaps. As a result, the nameplate of a boss does not move up because of
+  the nameplates of its adds.
+- Two nameplates overlap when their boxes touch. The box of a nameplate
+  holds all that the nameplate draws: its shown text and textures, and those
+  of its child frames. Empty space on the nameplate does not count. A
+  nameplate that draws nothing does not stack.
+- The width of the box is multiplied by `nameplateOverlapH` (default `0.8`)
+  and its height by `nameplateOverlapV` (default `1.1`). The centre of the
+  box stays in the same place. A lower `nameplateOverlapH` lets nameplates
+  that are side by side come closer before one moves. A higher
+  `nameplateOverlapV` puts more space between stacked nameplates.
+- An addon can make the box from only some parts of the nameplate with
+  [`nameplate:SetStackingBoundsFrame`](#nameplatesetstackingboundsframeframe).
+- In a stack of 6 or more nameplates, the space between two nameplates is
+  0.7 of the usual space.
+- A nameplate moves smoothly to its new position. When it no longer
+  overlaps, it moves back down smoothly.
+- While a nameplate is above its usual position, its bottom stays below 92%
+  of the screen height. For the nameplate of your target or of a soft
+  target, the bottom also stays above 10% of the screen height.
+- Nameplates that do not stack are placed as when no bit is set. With
+  `nameplateAllowOverlap` at `0`, they stay apart from the stacked
+  nameplates and from each other.
 
 ```lua
 C_CVar.SetCVarBitfield("nameplateStackingTypes", Enum.NamePlateStackType.Enemy, true)
 SetCVar("nameplateOverlapV", "0.8")  -- stacked nameplates sit closer together
+```
+
+## `nameplate:SetStackingBoundsFrame(frame)`
+
+Selects the frame that makes a nameplate's box when nameplates stack (see
+[`nameplateStackingTypes`](#nameplate-stacking-nameplatestackingtypes)).
+Usually, the box holds all that the nameplate draws. Use this function to
+leave some parts out, for example a glow around the nameplate of your
+target. The function does not change the nameplate itself or the area that
+takes the mouse.
+
+- The box holds the text and the textures of `frame` and of its child
+  frames. The size of `frame` itself does not count. A frame without text or
+  textures gives no box, and then the nameplate does not stack.
+- `frame` must be a child of the nameplate: its parent is the nameplate. If
+  the parent is a different frame, the box holds all that the nameplate
+  draws.
+- `frame` can be hidden, and its textures can be fully transparent. But a
+  hidden texture does not count.
+- The box follows the contents of `frame`. You do not have to call the
+  function again when they change.
+- The nameplate keeps `frame` when it shows a different unit, so one call
+  for each nameplate is sufficient. A `/reload` clears it.
+- To use all that the nameplate draws again, call the function with the
+  nameplate as `frame`.
+- The function raises an error if you call it on a frame that is not a
+  nameplate, or without a frame.
+
+```lua
+-- Only the health bar and the 14 units below it count.
+local f = CreateFrame("Frame")
+f:RegisterEvent("NAME_PLATE_CREATED")
+f:SetScript("OnEvent", function(self, event, plate)
+    local healthBar = plate:GetChildren()
+    local bounds = CreateFrame("Frame", nil, plate)
+    bounds:SetPoint("TOPLEFT", healthBar, "TOPLEFT")
+    bounds:SetPoint("BOTTOMRIGHT", healthBar, "BOTTOMRIGHT", 0, -14)
+    local texture = bounds:CreateTexture()
+    texture:SetAllPoints(bounds)
+    texture:SetTexture(0, 0, 0, 0)  -- you cannot see it, but it counts
+    plate:SetStackingBoundsFrame(bounds)
+end)
 ```
 
 ## `C_NamePlate.SetNamePlateSize(width, height)` / `GetNamePlateSize()`

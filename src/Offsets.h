@@ -5085,6 +5085,15 @@ enum Offsets {
     // CSimpleFrame::~CSimpleFrame — `__thiscall(frame)`: the body every frame
     // type's destructor ends with.
     FUN_SIMPLEFRAME_DESTRUCTOR = 0x00492770,
+    // CSimpleFrame::GetBoundsRect (0x004913C0) grows a rect by the frame's,
+    // each shown region's (REGION_SHOWN_BIT) and each shown child's
+    // (OFF_SIMPLEFRAME_IS_SHOWN) bounds, a pending layout resolved first.
+    // CSimpleScrollFrame's (0x0096B9D0) leaves out its scroll child.
+    VAR_SCROLLFRAME_OBJECT_TYPE = 0x00DCE4BC,
+    OFF_SCROLLFRAME_SCROLL_CHILD = 0x2A0,
+    // The virtual itself: `bool __thiscall(frame, CRect &)`, the rect seeded
+    // {FLT_MAX, FLT_MAX, 0, 0} as Script GetBoundsRect (0x0049E700) seeds it.
+    VTBL_FRAME_GET_BOUNDS_RECT = 0x64,
     // CSimpleFrame::TestHitRect — `int __thiscall(frame, const C2Vector &)`,
     // ret 4 (DDC): the mouse focus walk (OnLayerTrackUpdate 0x0048F950), the
     // button's click test and the move/resize pick all go through it. A frame
@@ -5759,6 +5768,33 @@ enum Offsets {
     OFF_FRAME_LAYOUT_DEPTH = 0x80, // CLayoutFrame::m_layoutDepth (layout +0x60)
     FUN_LAYOUT_RESIZE_PENDING = 0x004898B0,
     VAR_CVAR_NAMEPLATE_ALLOW_OVERLAP = 0x00BD09D8,
+    // SmartScreenRectPositionFrame — `void __cdecl(int grid, CSimpleFrame
+    // *frame, CSimpleFrame *parent, const C3Vector *position, int center)`:
+    // the never-overlapping seat. It measures the frame with its layout's
+    // GetWidth / GetHeight (`float __thiscall(layout)`, VTBL_LAYOUT_GET_*),
+    // moves the rect off every rect already in the grid, clamps it onto the
+    // screen (x within half the width of each side, the top within half the
+    // height of the bottom and the top), adds it to the grid and anchors the
+    // frame's TOP (CENTER with `center`) there. CGWorldFrame's render empties
+    // the plates' grid before each UnitNameplatesReposition. The grids are
+    // TSGrowableArray<CRect> from VAR_SMART_SCREEN_RECT_GRIDS, a rect being
+    // {top, left, bottom, right}; FUN_SMART_SCREEN_RECT_GRID_NEW `CRect
+    // *__thiscall(grid)` appends a zeroed one.
+    FUN_SMART_SCREEN_RECT_POSITION_FRAME = 0x00615E10,
+    VAR_SMART_SCREEN_RECT_GRIDS = 0x00C25CAC,
+    SMART_SCREEN_RECT_GRID_STRIDE = 0x10,
+    SRECTGRID_NAMEPLATES = 0,
+    FUN_SMART_SCREEN_RECT_GRID_NEW = 0x00615660,
+    VTBL_LAYOUT_GET_WIDTH = 0x28,
+    VTBL_LAYOUT_GET_HEIGHT = 0x2C,
+    // CGNamePlateFrame's vtable, which its constructor (0x0098F790) writes: a
+    // plate is a CSimpleFrame, so its Lua object takes the Frame methods.
+    VTBL_NAMEPLATE = 0x00AA36F8,
+    // CGUnit_C::GetCreatureClassification — `uint32 __thiscall(unit)`: the
+    // index UnitClassification names (1 elite, 2 rareelite, 3 worldboss), 0
+    // for a pet or a unit with no creature record. A boss is the creature
+    // record's CREATURE_TYPE_FLAG_BOSS (CGUnit_C::IsBossMob, 0x00715D70).
+    FUN_UNIT_GET_CREATURE_CLASSIFICATION = 0x00718A00,
     // The plate's name text (CSimpleFontString at OFF_NAMEPLATE_NAME_TEXT)
     // takes its colour through CSimpleRegion::SetVertexColor `void
     // __thiscall(region, const CImVector *)`, ret 4, which returns at once

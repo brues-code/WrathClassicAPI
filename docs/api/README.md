@@ -308,6 +308,7 @@ installation and build instructions.
   - [Which units have nameplates](Nameplates.md#which-units-have-nameplates)
   - [Class-coloured friendly names (`nameplateUseClassColorForFriendlyPlayerUnitNames`)](Nameplates.md#class-coloured-friendly-names-nameplateuseclasscolorforfriendlyplayerunitnames)
   - [Nameplate stacking (`nameplateStackingTypes`)](Nameplates.md#nameplate-stacking-nameplatestackingtypes)
+  - [`nameplate:SetStackingBoundsFrame(frame)`](Nameplates.md#nameplatesetstackingboundsframeframe)
   - [`C_NamePlate.SetNamePlateSize(width, height)` / `GetNamePlateSize()`](Nameplates.md#c_nameplatesetnameplatesizewidth-height--getnameplatesize)
   - [`C_NamePlateManager.SetNamePlateHitTestInsets(type, left, right, top, bottom)` / `GetNamePlateHitTestInsets(type)`](Nameplates.md#c_nameplatemanagersetnameplatehittestinsetstype-left-right-top-bottom--getnameplatehittestinsetstype)
 

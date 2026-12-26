@@ -53,6 +53,7 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "frame/Layout.h"
 #include "frame/Methods.h"
 #include "texture/Lifetime.h"
 #include "texture/Load.h"
@@ -104,9 +105,6 @@ std::unordered_map<void *, MaskLoad> g_maskLoads;
 
 using BatchDraw_t = void(__cdecl *)(void *batch);
 
-using LayoutIsDirty_t = uint32_t(__fastcall *)(void *layout);
-using LayoutResolve_t = void(__fastcall *)(void *layout, void *edx, int now);
-using LayoutGetRect_t = int(__fastcall *)(void *layout, void *edx, float *outBLTR);
 using HideUpdate_t = void(__fastcall *)(void *region);
 
 using GetFilename_t = const char *(__cdecl *)(void *handle);
@@ -159,24 +157,13 @@ void ForgetMaskLoad(void *mask) {
     g_maskLoads.erase(it);
 }
 
-// A region's resolved rect {bottom, left, top, right}. Mirrors Script GetRect:
-// a dirty layout is resolved now (flag 1 — the read-time path, which also
-// works for a hidden mask region). Returns false if it still can't resolve.
-bool RegionRect(void *region, float outBLTR[4]) {
-    void *layout = static_cast<uint8_t *>(region) + Offsets::OFF_REGION_LAYOUT;
-    if (reinterpret_cast<LayoutIsDirty_t>(Offsets::FUN_LAYOUT_IS_DIRTY)(layout) != 0)
-        reinterpret_cast<LayoutResolve_t>(Offsets::FUN_LAYOUT_RESOLVE)(layout, nullptr, 1);
-    return reinterpret_cast<LayoutGetRect_t>(Offsets::FUN_LAYOUT_GET_RECT)(layout, nullptr,
-                                                                           outBLTR) != 0;
-}
-
 // Row-vector texture matrix taking an object-space vertex position (the corner
 // array: layout units, y-up) to the mask's UV: u runs left->right across the
 // rect, v top->bottom.
 //   u = (x - left) / W,  v = (top - y) / H
-bool BuildMaskMatrix(const float r[4], float out[16]) {
-    const float w = r[3] - r[1];
-    const float h = r[2] - r[0];
+bool BuildMaskMatrix(const Frame::Layout::Rect &r, float out[16]) {
+    const float w = r.right - r.left;
+    const float h = r.top - r.bottom;
     if (w == 0.0f || h == 0.0f)
         return false;
     for (int i = 0; i < 16; ++i)
@@ -184,8 +171,8 @@ bool BuildMaskMatrix(const float r[4], float out[16]) {
     out[0] = 1.0f / w;
     out[5] = -1.0f / h;
     out[10] = 1.0f;
-    out[12] = -r[1] / w;
-    out[13] = r[2] / h;
+    out[12] = -r.left / w;
+    out[13] = r.top / h;
     out[15] = 1.0f;
     return true;
 }
@@ -248,9 +235,9 @@ bool DrawMaskedImpl(void *region, const uint8_t *entry, uint8_t *header) {
 
     auto pit = g_pathMasks.find(region);
     if (pit != g_pathMasks.end()) {
-        float r[4];
+        Frame::Layout::Rect r;
         textures[units] = getRenderable(pit->second.handle, 1, nullptr);
-        if (textures[units] == nullptr || !RegionRect(region, r) ||
+        if (textures[units] == nullptr || !Frame::Layout::GetResolvedRect(region, r) ||
             !BuildMaskMatrix(r, matrices[units]))
             return false;
         ++units;
@@ -264,9 +251,9 @@ bool DrawMaskedImpl(void *region, const uint8_t *entry, uint8_t *header) {
             void *handle = MaskHandle(mask);
             if (handle == nullptr)
                 return false;
-            float r[4];
+            Frame::Layout::Rect r;
             textures[units] = getRenderable(handle, 1, nullptr);
-            if (textures[units] == nullptr || !RegionRect(mask, r) ||
+            if (textures[units] == nullptr || !Frame::Layout::GetResolvedRect(mask, r) ||
                 !BuildMaskMatrix(r, matrices[units]))
                 return false;
             ++units;
