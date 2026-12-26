@@ -670,7 +670,8 @@ ClassicAPI cannot port any of these, because 1.12 lacks the system.
 - [ ] Nameplate look: `nameplateSelectedAlpha`, `nameplateNotSelectedAlpha`,
       and the rest of the alpha/scale cvars. S–M.
       `nameplateUseClassColorForFriendlyPlayerUnitNames` is done
-      (`src/nameplate/NameColor.cpp`).
+      (`src/nameplate/NameColor.cpp`), and `nameplateOccludedAlphaMult`
+      (`src/nameplate/Alpha.cpp`, opt-in: default 1).
       **Parked**: 5b `nameplateOtherAtBase`, 5c `nameplateShowOffscreen`.
 - [ ] Console: `ConsoleGetAllCommands`, `ConsoleEcho`,
       `ConsolePrintAllMatchingCommands`, `ConsoleGetColorFromType`,

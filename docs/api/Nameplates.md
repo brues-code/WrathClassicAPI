@@ -155,6 +155,35 @@ settings, and takes effect at once on the nameplates that show.
 SetCVar("nameplateUseClassColorForFriendlyPlayerUnitNames", "1")
 ```
 
+## Nameplates out of sight (`nameplateOccludedAlphaMult`)
+
+The `nameplateOccludedAlphaMult` CVar makes the nameplates of units that
+you cannot see more transparent when you have no target. The game
+multiplies the alpha of such a nameplate by the value. The default is `1`,
+which keeps these nameplates as usual. Set it to `0.4`, for example, to
+make them fainter, or to `0` to hide them. The value is saved with your
+settings.
+
+- You cannot see a unit when terrain, a building or another object is
+  between you and the unit. The game checks a line from near the top of
+  your character to near the top of the unit. If something blocks the
+  line, the game checks lower lines too. In a vehicle that you drive, the
+  lines start at the vehicle.
+- A unit in melee range is always in sight.
+- The game checks each unit again about 20 times each second.
+- The nameplates of your target and of the soft targets are never more
+  transparent.
+- When you chose your target, the other nameplates are dimmed and are not
+  more transparent. While your target is loose, for example a target that
+  soft targeting set, the nameplates are as with no target.
+- When a nameplate becomes more transparent, and when it goes back, it
+  changes smoothly in approximately 0.2 seconds. Other changes, such as
+  the dimming when you choose a target, are immediate.
+
+```lua
+SetCVar("nameplateOccludedAlphaMult", "0.4")  -- nameplates out of sight are fainter
+```
+
 ## Nameplate stacking (`nameplateStackingTypes`)
 
 `nameplateStackingTypes` is a bitfield CVar that selects which nameplates

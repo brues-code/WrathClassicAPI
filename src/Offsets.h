@@ -5532,7 +5532,7 @@ enum Offsets {
     FUN_SCRIPT_DO_EMOTE = 0x00500980,
     FUN_PLAYER_SEND_TEXT_EMOTE = 0x006DD9E0,
 
-    // --- Target reasons (src/target/Reason, NameplateDim, AutoTarget) -------------------
+    // --- Target reasons (src/target/Reason, nameplate/Alpha, AutoTarget) ----------------
 
     // CGGameUI::Target — `void __cdecl(WOWGUID guid)` (by value, 8 bytes). 0
     // saves the target as the last one and clears it; any other GUID: the
