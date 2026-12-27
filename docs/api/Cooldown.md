@@ -41,7 +41,7 @@ no argument, they turn the flag off. `SetPaused` needs its argument.
 | `SetBlingTexture(file [, r, g, b [, a]])` | The end flash's texture. Default colour `(0.31, 0.63, 1)`. |
 | `SetRotation(radians)` / `GetRotation()` | Where the sweep starts, clockwise from 12 o'clock. Default `0`. |
 | `GetCountdownFontString()` | Returns the `FontString` that shows the countdown numbers. |
-| `SetHideCountdownNumbers(hide)` / `GetHideCountdownNumbers()` | Hides this frame's countdown numbers. Default off. |
+| `SetHideCountdownNumbers(hide)` / `GetHideCountdownNumbers()` | Hides this frame's countdown numbers. Default on: pass `false` to show them. |
 | `SetCountdownAbbrevThreshold(seconds)` / `GetCountdownAbbrevThreshold()` | Between one minute and one hour, time left under this shows as `m:ss`, and above it as whole minutes. Default `120`. |
 | `SetCountdownMillisecondsThreshold(seconds)` / `GetCountdownMillisecondsThreshold()` | Time left under this shows tenths, such as `4.3`. Default `0`. |
 | `SetMinimumCountdownDuration(milliseconds)` / `GetMinimumCountdownDuration()` | Only a cooldown longer than this shows numbers. It is compared with the whole duration, not the time left. Default `2000`. |
@@ -58,8 +58,14 @@ reverse one, which stays covered.
 
 ## Countdown numbers
 
-A frame shows numbers while its sweep runs, unless it hides them or its
-cooldown is not longer than its minimum duration.
+A frame's numbers are hidden by default. Turn them on with
+`SetHideCountdownNumbers(false)` or `hideCountdownNumbers="false"` in XML.
+Then the numbers show while the sweep runs, if the cooldown is longer than
+the frame's minimum duration:
+
+```lua
+cd:SetHideCountdownNumbers(false)
+```
 
 The action bars follow the `countdownForCooldowns` CVar. It is `0` by
 default, which hides their numbers:
@@ -70,14 +76,17 @@ SetCVar("countdownForCooldowns", "1")   -- numbers on the action bars
 
 `ActionButton_UpdateCooldownNumberHidden(button)` applies the CVar to a
 button's cooldown. The stock action buttons call it whenever their cooldown
-updates, and again when `SetCVar` changes the CVar. The target, focus and
-target-of-target aura icons and the death knight runes hide their numbers.
-Every other `Cooldown`, an addon's included, shows them unless it hides
-them. The time left is
-rounded up: `57`, `1:56`, `3m`, `2h`, `2d`, and `4.3` under the
-milliseconds threshold. The font string is `Fonts\FRIZQT__.TTF` at size
-16 with an outline, centred on the frame. Change it with the font string's
-own methods.
+updates, and again when `SetCVar` changes the CVar.
+
+The time left is rounded up: `57`, `1:56`, `3m`, `2h`, `2d`, and `4.3`
+under the milliseconds threshold. The font string is `Fonts\FRIZQT__.TTF`
+at size 16 with an outline, centred on the frame. Change it with the font
+string's own methods. On a small frame, make the font smaller:
+
+```lua
+local fs = cd:GetCountdownFontString()
+fs:SetFont("Fonts\\FRIZQT__.TTF", 9, "OUTLINE")
+```
 
 A countdown formatter gets the seconds left without rounding, and writes
 the whole text. The frame shares the formatter, so later changes to its

@@ -58,8 +58,10 @@
 // The countdown numbers are a font string each Cooldown makes for itself at
 // creation (one of its regions, destroyed with it), shown while the sweep
 // runs when the frame does not hide them and the cooldown is longer than its
-// minimum. The countdownForCooldowns CVar is registered here, but only the
-// action-bar Lua reads it, as retail's does.
+// minimum. They are hidden until a frame asks for them (retail shows them
+// by default), so addon cooldowns keep their plain look. The
+// countdownForCooldowns CVar is registered here, but only the action-bar Lua
+// reads it, as retail's does.
 //
 // SetCooldown with the timer the frame already runs does nothing, so a
 // refresh mid-flash neither restarts the flash nor runs OnCooldownDone
@@ -138,9 +140,10 @@ struct Fields {
     float rotation = 0.0f;             // radians, clockwise from 12 o'clock
     ScriptIx onCooldownDone = {0, nullptr};
 
-    // The countdown numbers (retail defaults, from ClassicAPI's probes).
+    // The countdown numbers (retail defaults, from ClassicAPI's probes, except
+    // hideCountdownNumbers: retail's is false).
     void *countdown = nullptr;           // the CSimpleFontString; the frame owns it
-    bool hideCountdownNumbers = false;
+    bool hideCountdownNumbers = true;
     float abbrevThreshold = 120.0f;      // s: below it, m:ss in place of whole minutes
     float millisecondsThreshold = 0.0f;  // s: below it, tenths
     uint32_t minCountdownDuration = 2000; // ms: no numbers for a cooldown this short or shorter
