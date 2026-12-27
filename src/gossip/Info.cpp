@@ -43,11 +43,18 @@
 // `status` is Available and `flags` 0; quest `isIgnored`, `isLegendary`,
 // `isImportant` and `isMeta` are false and `questInfoID` 0. `spellID`,
 // `overrideIconID` and `failureDescription` stay absent.
+//
+// 3.80.2 builds each option row in FUN_1419548f0. `flags` is the option
+// record's GossipOptionRecFlags from the packet (bit 2 also leaves
+// `gossipOptionID` nil). `selectOptionWhenOnlyOption` and `icon` both come
+// from the display record of the option's NPC type, so the auto-select bit
+// depends on the type alone; the NPC's force-gossip flag is the frame's
+// separate `C_GossipInfo.ForceGossip()` check.
 
 #include "Game.h"
+#include "Guid.h"
 #include "Offsets.h"
 #include "quest/Log.h"
-#include "unit/Resolve.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -145,10 +152,12 @@ const char *TypeName(const uint8_t *entry) {
     return (name != nullptr) ? name : "gossip";
 }
 
-// ForceGossip(): the gossip NPC's creature flag that keeps the gossip
-// window open even for a single non-gossip option.
-bool NpcForcesGossip() {
-    void *npc = Unit::ResolveToken("npc");
+// The gossip NPC's creature flag that keeps the gossip window open even for
+// a single non-gossip option. The engine's ForceGossip (FUN_0058AB50) does
+// the same: the unit at the gossip GUID, false when it is not in the world.
+bool GossipNpcForcesGossip() {
+    void *npc = Guid::ResolveObject(Guid::Split(ReadU64(Offsets::VAR_GOSSIP_NPC_GUID)),
+                                    Offsets::OBJ_FLAGS_UNIT);
     if (npc == nullptr)
         return false;
     using IsForceGossip_t = bool(__thiscall *)(void *unit);
@@ -218,9 +227,9 @@ int __cdecl Script_GetText(void *L) {
 //                     usable with SetTexture.
 //   status          — 0 (Available).
 //   flags           — 0.
-//   selectOptionWhenOnlyOption — the stock GossipFrame's auto-select
-//                     rule: a non-"gossip" type, and the NPC doesn't
-//                     force gossip.
+//   selectOptionWhenOnlyOption — a non-"gossip" type: the per-option half
+//                     of the stock GossipFrame's auto-select rule. The
+//                     NPC half is ForceGossip.
 //   orderIndex      — 1-based display position; equals the slot + 1
 //                     that GOSSIP_CONFIRM / GOSSIP_ENTER_CODE pass, and
 //                     what `SelectOptionByIndex` accepts.
@@ -231,7 +240,6 @@ int __cdecl Script_GetOptions(void *L) {
     if (!GossipSessionActive())
         return 1; // greeting sessions have no options; stale data stays hidden
 
-    const bool forceGossip = NpcForcesGossip();
     int outIdx = 0;
     for (int slot = 0; slot < Offsets::GOSSIP_OPTIONS_MAX; ++slot) {
         const uint8_t *entry = OptionEntry(slot);
@@ -254,7 +262,7 @@ int __cdecl Script_GetOptions(void *L) {
         Game::Lua::SetFieldNumber(L, "status", 0);
         Game::Lua::SetFieldNumber(L, "flags", 0);
         Game::Lua::SetFieldBool(L, "selectOptionWhenOnlyOption",
-            std::strcmp(typeName, "gossip") != 0 && !forceGossip);
+            std::strcmp(typeName, "gossip") != 0);
         Game::Lua::SetFieldNumber(L, "orderIndex",
             static_cast<double>(outIdx));
         Game::Lua::SetFieldNumber(L, "moneyCost",
@@ -533,6 +541,11 @@ int __cdecl Script_SelectActiveQuest(void *L) {
         "Usage: C_GossipInfo.SelectActiveQuest(optionID)");
 }
 
+int __cdecl Script_ForceGossip(void *L) {
+    Game::Lua::PushBool(L, GossipNpcForcesGossip());
+    return 1;
+}
+
 // Delegate to the engine's `Script_CloseGossip` Lua C function
 // directly — its body is just `local buf[2] = {0,0};
 // FUN_0058A550(&buf); return 0`, so reusing it shares the engine's
@@ -544,7 +557,20 @@ int __cdecl Script_CloseGossip(void *L) {
     return fn(L);
 }
 
+const Game::Lua::EnumIntegerEntry kGossipOptionStatus[] = {
+    {"Available", 0}, {"Unavailable", 1}, {"Locked", 2}, {"AlreadyComplete", 3},
+};
+
+const Game::Lua::EnumIntegerEntry kGossipOptionRecFlags[] = {
+    {"QuestLabelPrepend", 1}, {"HideOptionIDFromClient", 2}, {"PlayMovieLabelPrepend", 4},
+};
+
 void RegisterLuaFunctions() {
+    Game::Lua::RegisterIntegerEnum("Enum", "GossipOptionStatus", kGossipOptionStatus,
+        static_cast<int>(sizeof(kGossipOptionStatus) / sizeof(kGossipOptionStatus[0])));
+    Game::Lua::RegisterIntegerEnum("Enum", "GossipOptionRecFlags", kGossipOptionRecFlags,
+        static_cast<int>(sizeof(kGossipOptionRecFlags) / sizeof(kGossipOptionRecFlags[0])));
+    Game::Lua::RegisterTableFunction("C_GossipInfo", "ForceGossip", &Script_ForceGossip);
     Game::Lua::RegisterTableFunction("C_GossipInfo", "GetText", &Script_GetText);
     Game::Lua::RegisterTableFunction("C_GossipInfo", "GetOptions",
                                      &Script_GetOptions);

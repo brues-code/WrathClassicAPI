@@ -41,7 +41,7 @@ in the embedded addon. `[N]` means native code. ★ marks high value. Sizes:
       holds only the `Item`/`ItemMixin` object API. Either port the real
       `ItemUtil` table (§4.1) or fix the README. Fixed by the `ItemUtil` port
       in §4.1; the `Item` object API is now `Util/Item.lua`.
-- [ ] `C_GossipInfo.ForceGossip`: `gossip/Info.cpp` already has
+- [x] `C_GossipInfo.ForceGossip`: `gossip/Info.cpp` already has
       `NpcForcesGossip()`, but nothing registers it. Also add
       `Enum.GossipOptionStatus`.
 - [ ] `CombatLogGetCurrentEventInfo` is this repo's function, so it should match

@@ -21,11 +21,27 @@ Returns an array of `GossipOptionUIInfo` tables in display order:
 | `gossipOptionID` | number | The option's ID. `SelectOption` takes it. |
 | `name` | string | Option text. |
 | `icon` | string | Texture path of the option's gossip-type icon, for example `Interface\GossipFrame\vendorGossipIcon`. Pass it to `SetTexture`. |
-| `status` | number | Always `0` (Available). |
-| `flags` | number | Always `0`. |
-| `selectOptionWhenOnlyOption` | boolean | `true` when the window can skip itself and take this option if it is the only one: a non-gossip option (vendor, trainer, taxi, ...) on an NPC that does not force gossip. |
+| `status` | number | An [`Enum.GossipOptionStatus`](#enumgossipoptionstatus) value. Always `Available` (0). |
+| `flags` | number | [`Enum.GossipOptionRecFlags`](#enumgossipoptionrecflags) bits. Always `0`. |
+| `selectOptionWhenOnlyOption` | boolean | `true` for a non-gossip option (vendor, trainer, taxi, ...). When it is the only entry in the window and `ForceGossip` returns `false`, the window can take it without showing itself. |
 | `orderIndex` | number | 1-based display position. `SelectOptionByIndex` takes it, and it is the first argument of `GOSSIP_CONFIRM` and `GOSSIP_ENTER_CODE`. |
 | `moneyCost` | number | Copper the option charges; `0` for a free option. |
+
+## `C_GossipInfo.ForceGossip()`
+
+Returns `true` when the gossip NPC keeps its window open even if the only
+entry is a single non-gossip option. Returns `false` when no gossip window
+is open.
+
+```lua
+local options = C_GossipInfo.GetOptions()
+if #options == 1 and C_GossipInfo.GetNumAvailableQuests() == 0
+        and C_GossipInfo.GetNumActiveQuests() == 0
+        and not C_GossipInfo.ForceGossip()
+        and options[1].selectOptionWhenOnlyOption then
+    C_GossipInfo.SelectOptionByIndex(options[1].orderIndex)
+end
+```
 
 ## `C_GossipInfo.GetAvailableQuests()` / `GetActiveQuests()`
 
@@ -91,3 +107,22 @@ Opens the offered quest, or the turn-in of the active quest, whose ID is
 ## `C_GossipInfo.CloseGossip()`
 
 Closes the gossip window, as clicking its close button does.
+
+## `Enum.GossipOptionStatus`
+
+| Value | Field | Meaning |
+|------:|-------|---------|
+| `0` | `Available` | The option can be selected. |
+| `1` | `Unavailable` | The option cannot be selected now. |
+| `2` | `Locked` | The option is locked. |
+| `3` | `AlreadyComplete` | The option was already done. |
+
+## `Enum.GossipOptionRecFlags`
+
+Bits of an option's `flags`.
+
+| Value | Field | Meaning |
+|------:|-------|---------|
+| `1` | `QuestLabelPrepend` | Show the quest label before the option text. |
+| `2` | `HideOptionIDFromClient` | The option has no `gossipOptionID`. |
+| `4` | `PlayMovieLabelPrepend` | Show the play-movie label before the option text. |
