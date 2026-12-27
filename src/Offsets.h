@@ -2936,10 +2936,11 @@ enum Offsets {
     // our hook gates on (a) path prefix "Interface\\AddOns\\" and
     // (b) `lua_type(L, -1) == LUA_TTABLE` to ignore the others.
     //
-    // Two features need this same "about to run addon X's files" seam:
-    // GetAddOnLocalTable (above) and LoadSavedVariablesFirst (below). A target
-    // may carry only ONE detour, so src/addons/TocExecutor.cpp owns the hook and
-    // calls both in a fixed order; neither module hooks this address itself.
+    // Several features need this same "about to run addon X's files" seam
+    // (GetAddOnLocalTable above, LoadSavedVariablesFirst below, the embedded
+    // addon's private API and the enum restore). A target may carry only ONE
+    // detour, so src/addons/TocExecutor.cpp owns the hook and calls them in a
+    // fixed order; none of them hooks this address itself.
     FUN_TOC_EXECUTOR = 0x00814340,
 
     // --- Embedded `!!!WrathClassicAPI` addon (src/addons/Embedded.cpp) ---

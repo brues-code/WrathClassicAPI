@@ -306,9 +306,17 @@ struct EnumIntegerEntry {
 
 // Registers `_G[parent][sub] = { key = value, ... }`, creating the
 // `_G[parent]` table if it doesn't already exist. Used for Blizzard-style
-// `Enum.Base64Variant = { Standard = 0, UrlSafe = 1 }` shapes.
+// `Enum.Base64Variant = { Standard = 0, UrlSafe = 1 }` shapes. Call it from a
+// module registration; `entries` must have static storage, because
+// RestoreIntegerEnums reads them again later.
 void RegisterIntegerEnum(const char *parent, const char *sub,
                          const EnumIntegerEntry *entries, int count);
+
+// Registers again every enum of the current Lua state whose
+// `_G[parent][sub]` is gone. A client's FrameXML can replace a whole parent
+// table after our registrations run (FrostmourneRebuffed's SharedXML/Enum.lua
+// runs `Enum = {}`). A value the client put at the same name stays.
+void RestoreIntegerEnums();
 
 } // namespace Lua
 

@@ -14,6 +14,8 @@
 #include "Game.h"
 #include "Offsets.h"
 
+#include <vector>
+
 namespace Game {
 
 namespace Lua {
@@ -168,29 +170,70 @@ void RegisterTableFunction(const char *tableName, const char *methodName, CFunct
     SetTop(L, -2);                           // pop tbl. []
 }
 
+namespace {
+
+struct IntegerEnum {
+    const char *parent;
+    const char *sub;
+    const EnumIntegerEntry *entries;
+    int count;
+};
+
+// The enums registered into the current Lua state, for RestoreIntegerEnums.
+// Each new state starts the list again (RunModuleRegistrations,
+// RunGlueModuleRegistrations).
+std::vector<IntegerEnum> g_integerEnums;
+
+// Assigns `_G[e.parent][e.sub]`, creating `_G[e.parent]` if it doesn't exist
+// (same pattern as RegisterTableFunction). With `onlyIfMissing`, leaves a
+// value already at `_G[e.parent][e.sub]` as it is.
+void SetIntegerEnum(void *L, const IntegerEnum &e, bool onlyIfMissing) {
+    GetField(L, GLOBALS_INDEX, e.parent);     // [parentTbl?]
+    if (Type(L, -1) != TYPE_TABLE) {
+        SetTop(L, -2);                        // []
+        CreateTable(L, 0, 1);                 // [parentTbl]
+        PushValue(L, -1);                     // [parentTbl, parentTbl]
+        SetField(L, GLOBALS_INDEX, e.parent); // _G[parent] = parentTbl; pops. [parentTbl]
+    }
+
+    if (onlyIfMissing) {
+        GetField(L, -1, e.sub);               // [parentTbl, existing]
+        const bool present = Type(L, -1) != TYPE_NIL;
+        SetTop(L, -2);                        // [parentTbl]
+        if (present) {
+            SetTop(L, -2);                    // []
+            return;
+        }
+    }
+
+    // Build the sub-table and populate it, then assign parentTbl[sub].
+    CreateTable(L, 0, e.count);               // [parentTbl, subTbl]
+    for (int i = 0; i < e.count; ++i) {
+        PushNumber(L, static_cast<double>(e.entries[i].value)); // [.., subTbl, val]
+        SetField(L, -2, e.entries[i].key);    // subTbl[key] = val; pops. [.., subTbl]
+    }
+    SetField(L, -2, e.sub);                   // parentTbl[sub] = subTbl; pops. [parentTbl]
+    SetTop(L, -2);                            // pop parentTbl. []
+}
+
+} // namespace
+
 void RegisterIntegerEnum(const char *parent, const char *sub,
                          const EnumIntegerEntry *entries, int count) {
     void *L = State();
     if (L == nullptr)
         return;
+    const IntegerEnum e{parent, sub, entries, count};
+    g_integerEnums.push_back(e);
+    SetIntegerEnum(L, e, /*onlyIfMissing=*/false);
+}
 
-    // Get-or-create `_G[parent]` (same pattern as RegisterTableFunction).
-    GetField(L, GLOBALS_INDEX, parent);      // [parentTbl?]
-    if (Type(L, -1) != TYPE_TABLE) {
-        SetTop(L, -2);                       // []
-        CreateTable(L, 0, 1);                // [parentTbl]
-        PushValue(L, -1);                    // [parentTbl, parentTbl]
-        SetField(L, GLOBALS_INDEX, parent);  // _G[parent] = parentTbl; pops. [parentTbl]
-    }
-
-    // Build the sub-table and populate it, then assign parentTbl[sub].
-    CreateTable(L, 0, count);                // [parentTbl, subTbl]
-    for (int i = 0; i < count; ++i) {
-        PushNumber(L, static_cast<double>(entries[i].value)); // [.., subTbl, val]
-        SetField(L, -2, entries[i].key);     // subTbl[key] = val; pops. [.., subTbl]
-    }
-    SetField(L, -2, sub);                    // parentTbl[sub] = subTbl; pops. [parentTbl]
-    SetTop(L, -2);                           // pop parentTbl. []
+void RestoreIntegerEnums() {
+    void *L = State();
+    if (L == nullptr)
+        return;
+    for (const IntegerEnum &e : g_integerEnums)
+        SetIntegerEnum(L, e, /*onlyIfMissing=*/true);
 }
 
 } // namespace Lua
@@ -208,6 +251,7 @@ ModuleAutoRegister::ModuleAutoRegister(Fn f) : fn(f), next(g_moduleHead) {
 }
 
 void RunModuleRegistrations() {
+    Lua::g_integerEnums.clear();
     for (auto *node = g_moduleHead; node != nullptr; node = node->next)
         node->fn();
 }
@@ -220,6 +264,7 @@ void RunGlueModuleRegistrations() {
     // Runs on every glue entry: CGlueMgr::Resume replaces the Lua state each
     // time, so every glue visit needs the functions registered again.
     // Main-thread only.
+    Lua::g_integerEnums.clear();
     for (auto *node = g_glueHead; node != nullptr; node = node->next)
         node->fn();
 }

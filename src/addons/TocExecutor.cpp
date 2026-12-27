@@ -13,7 +13,7 @@
 
 // Sole owner of the hook on the TOC file-list executor
 // (`Offsets::FUN_TOC_EXECUTOR`) — the point where the engine is about to run a
-// TOC's files, and the seam three features need.
+// TOC's files, and the seam four features need.
 //
 // A hook target may carry only ONE detour: the LichLoader front-end installs
 // with MinHook, which rejects a second hook on an address outright. So the
@@ -29,6 +29,7 @@
 #include "addons/SavedVarsFirst.h"
 
 #include <cstdint>
+#include <cstring>
 
 namespace Addons::TocExecutor {
 
@@ -42,7 +43,13 @@ void RunObservers(const char *tocPath, const char *addonName) {
     //    Pure stack work, so it too runs before any Lua does.
     Addons::Embedded::OnTocExecute(tocPath, addonName);
 
-    // 3. Load a `## LoadSavedVariablesFirst` addon's SavedVariables, so its files
+    // 3. The embedded addon loads first, right after FrameXML. Put back the
+    //    enums a client's FrameXML removed by replacing their parent table, so
+    //    every addon sees them. Pure table work, no Lua runs.
+    if (addonName != nullptr && _stricmp(addonName, Addons::Embedded::kAddonName) == 0)
+        Game::Lua::RestoreIntegerEnums();
+
+    // 4. Load a `## LoadSavedVariablesFirst` addon's SavedVariables, so its files
     //    see them at file scope. Runs Lua.
     Addons::SavedVarsFirst::OnTocExecute(tocPath, addonName);
 }
