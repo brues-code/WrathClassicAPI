@@ -285,6 +285,13 @@ int PushErrorHandler(void *L);
 // Callable outside a Lua callback, e.g. during LoadScriptFunctions setup.
 void *State();
 
+// Every function these two registrars bind is ALSO bound in
+// `_G.WrathClassicAPI`, by value: `WrathClassicAPI.GetServerTime`,
+// `WrathClassicAPI.C_Item.IsBound`. So the function stays reachable after
+// something else replaces the global, and `WrathClassicAPI.X == X` until it
+// does. Automatic; a module needs no extra call. See `MirrorRegistration` in
+// Game.cpp for what it does not cover.
+
 // Registers a single global Lua function (e.g. `GetSpellInfo`). The function
 // must use the engine's Lua C-function ABI: `int __cdecl(void *L)`.
 void RegisterGlobalFunction(const char *name, CFunction func);

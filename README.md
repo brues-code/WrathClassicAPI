@@ -334,6 +334,7 @@ See [Console](docs/api/Console.md) for details.
 | Group | Constants |
 |-------|-----------|
 | Version | `WRATH_CLASSIC_API_VERSION` |
+| [Namespace](docs/api/Globals.md#wrathclassicapi) | `WrathClassicAPI`, which holds every added function under its own name |
 | [Expansion](docs/api/Globals.md#le_expansion_) | `LE_EXPANSION_LEVEL_CURRENT`, `LE_EXPANSION_LEVEL_PREVIOUS`, `LE_EXPANSION_CLASSIC` … `LE_EXPANSION_MIDNIGHT` |
 | [Group](docs/api/Globals.md#le_party_category_) | `LE_PARTY_CATEGORY_HOME`, `LE_PARTY_CATEGORY_INSTANCE` |
 | `Enum` | `Enum.BagIndex`, `Enum.Base64Variant`, `Enum.CompressionLevel`, `Enum.CompressionMethod`, `Enum.DurationTimeModifier`, `Enum.GossipOptionRecFlags`, `Enum.GossipOptionStatus`, `Enum.ItemSoundType`, `Enum.ItemTryOnReason`, `Enum.LuaCurveType`, `Enum.ModelBlendOperation`, `Enum.ModelLightType`, `Enum.ModelSceneSetting`, `Enum.ModelSceneType`, `Enum.NamePlateStackType`, `Enum.NumericRuleFormatRounding`, `Enum.PlayerSwingType`, `Enum.QuestCompleteSpellType`, `Enum.QuestFrequency`, `Enum.QuestTag`, `Enum.SecondsFormatterAbbreviation`, `Enum.SecondsFormatterInterval`, `Enum.SecondsFormatterIntervalWhitespace`, `Enum.StatusBarFillStyle`, `Enum.StatusBarInterpolation`, `Enum.StatusBarTimerDirection`, `Enum.TtsBoolSetting`, `Enum.TtsVoiceType`, `Enum.UICursorType`, `Enum.UIModelSceneActorFlag`, `Enum.UIModelSceneFlags`, `Enum.Vocalerrorsounds`, `Enum.VoiceTtsStatusCode` |

@@ -130,44 +130,100 @@ int PushErrorHandler(void *L) {
     return GetTop(L);
 }
 
+namespace {
+
+// Leaves `_G[name]` on top of the stack, first binding a new table there if
+// it holds no table. Always `lua_createtable`: an early version used the
+// value at an old `LUA_NEW_TABLE` offset, which was a `lua_State`
+// (lua_newthread), and crashed in `luaH_resize` on the first field write.
+void PushGlobalTable(void *L, const char *name) {
+    GetField(L, GLOBALS_INDEX, name);  // [value]
+    if (Type(L, -1) == TYPE_TABLE)
+        return;
+    SetTop(L, -2);                     // pop the non-table.        []
+    CreateTable(L, 0, 1);              //                           [tbl]
+    PushValue(L, -1);                  //                           [tbl, tbl]
+    SetField(L, GLOBALS_INDEX, name);  // _G[name] = tbl; pops.     [tbl]
+}
+
+// Same, one level down, with `parent` on top of the stack: leaves
+// `[parent, parent[name]]`. Raw access, so a table with a metatable can't
+// divert the read or the write.
+void PushSubTable(void *L, const char *name) {
+    PushString(L, name);               //                           [parent, name]
+    RawGet(L, -2);                     //                           [parent, value]
+    if (Type(L, -1) == TYPE_TABLE)
+        return;
+    SetTop(L, -2);                     // pop the non-table.        [parent]
+    CreateTable(L, 0, 1);              //                           [parent, sub]
+    PushString(L, name);               //                           [parent, sub, name]
+    PushValue(L, -2);                  //                           [parent, sub, name, sub]
+    RawSet(L, -4);                     // parent[name] = sub.       [parent, sub]
+}
+
+// Every function the registrars below bind is also bound in `_G.WrathClassicAPI`
+// (`WrathClassicAPI.GetServerTime`, `WrathClassicAPI.C_Item.IsBound`). A
+// global belongs to whoever writes it last, and FrameXML and every addon load
+// after these registrations, so any of our names can be replaced with no
+// error. Nothing else writes this table, so our function stays reachable, and
+// `WrathClassicAPI.X == X` tells whether the global is still ours.
+//
+// It runs here, at registration, so the copy is our function: a Lua copy made
+// by the embedded addon would run after FrameXML and could copy a replacement.
+// It reads the bound value back instead of making a second closure, so the
+// equality holds. Not covered: frame methods, which are not globals, and
+// enums, which are values, so a copy could not show a replacement.
+constexpr const char *kMirrorTable = "WrathClassicAPI";
+
+void MirrorRegistration(const char *tableName, const char *name) {
+    void *L = State();
+    if (L == nullptr)
+        return;
+    const int top = GetTop(L);
+
+    // Read back what the registration bound.
+    if (tableName != nullptr) {
+        PushGlobalTable(L, tableName);    // [src]
+        PushString(L, name);              // [src, name]
+        RawGet(L, -2);                    // [src, value]
+    } else {
+        GetField(L, GLOBALS_INDEX, name); // [value]
+    }
+    if (Type(L, -1) != TYPE_FUNCTION) {
+        SetTop(L, top);                   // nothing was bound; nothing to mirror
+        return;
+    }
+    const int value = GetTop(L);          // absolute, so the pushes below can't skew it
+
+    PushGlobalTable(L, kMirrorTable);     // [..., mirror]
+    if (tableName != nullptr)
+        PushSubTable(L, tableName);       // [..., mirror, sub]
+    PushString(L, name);
+    PushValue(L, value);
+    RawSet(L, -3);                        // target[name] = value
+    SetTop(L, top);
+}
+
+} // namespace
+
 void RegisterGlobalFunction(const char *name, CFunction func) {
     auto fn = reinterpret_cast<FrameScript_RegisterFunction_t>(
         Offsets::FUN_FRAMESCRIPT_REGISTER_FUNCTION);
     fn(name, func);
+    MirrorRegistration(nullptr, name);
 }
 
 // Registers `func` at `_G[tableName][methodName]`. If the namespace
 // doesn't already exist, creates an empty table for it.
-//
-// The crucial bits are:
-//   * Use `lua_setfield` instead of pushstring + insert + settable —
-//     it's a single C call that handles the stack rearrangement
-//     internally, so we don't have to get the dance right.
-//   * Use `lua_setglobal` (= setfield on GLOBALSINDEX) to commit the
-//     table once it's fully populated. The first iteration of this
-//     helper tried to do `_G[name] = empty_table; t = _G[name]; t.foo
-//     = closure` and crashed deep in `luaH_resize → numusearray` —
-//     because what was *actually* on the stack was a `lua_State`
-//     (lua_newthread, type tag 8), not a table. Always use
-//     `lua_createtable` here, not whatever was at the old
-//     `LUA_NEW_TABLE` offset.
 void RegisterTableFunction(const char *tableName, const char *methodName, CFunction func) {
     void *L = State();
     if (L == nullptr)
         return;
-
-    // Pull `_G[tableName]` if it exists; otherwise create it.
-    GetField(L, GLOBALS_INDEX, tableName); // [_G[name]]
-    if (Type(L, -1) != TYPE_TABLE) {
-        SetTop(L, -2);                       // pop the non-table.        []
-        CreateTable(L, 0, 1);                // fresh hash-sized table.   [tbl]
-        PushValue(L, -1);                    // dup so SetGlobal can pop. [tbl, tbl]
-        SetField(L, GLOBALS_INDEX, tableName); // _G[name] = tbl; pops.   [tbl]
-    }
-
+    PushGlobalTable(L, tableName);           // [tbl]
     PushCClosure(L, func, 0);                // [tbl, closure]
     SetField(L, -2, methodName);             // tbl[methodName] = closure; pops closure. [tbl]
     SetTop(L, -2);                           // pop tbl. []
+    MirrorRegistration(tableName, methodName);
 }
 
 namespace {
@@ -184,17 +240,11 @@ struct IntegerEnum {
 // RunGlueModuleRegistrations).
 std::vector<IntegerEnum> g_integerEnums;
 
-// Assigns `_G[e.parent][e.sub]`, creating `_G[e.parent]` if it doesn't exist
-// (same pattern as RegisterTableFunction). With `onlyIfMissing`, leaves a
-// value already at `_G[e.parent][e.sub]` as it is.
+// Assigns `_G[e.parent][e.sub]`, creating `_G[e.parent]` if it doesn't exist.
+// With `onlyIfMissing`, leaves a value already at `_G[e.parent][e.sub]` as it
+// is.
 void SetIntegerEnum(void *L, const IntegerEnum &e, bool onlyIfMissing) {
-    GetField(L, GLOBALS_INDEX, e.parent);     // [parentTbl?]
-    if (Type(L, -1) != TYPE_TABLE) {
-        SetTop(L, -2);                        // []
-        CreateTable(L, 0, 1);                 // [parentTbl]
-        PushValue(L, -1);                     // [parentTbl, parentTbl]
-        SetField(L, GLOBALS_INDEX, e.parent); // _G[parent] = parentTbl; pops. [parentTbl]
-    }
+    PushGlobalTable(L, e.parent);             // [parentTbl]
 
     if (onlyIfMissing) {
         GetField(L, -1, e.sub);               // [parentTbl, existing]

@@ -1,5 +1,39 @@
 # Globals
 
+## `WrathClassicAPI`
+
+Every function that WrathClassicAPI adds is in two places: under its
+documented name, and under the same name in the `WrathClassicAPI` table.
+A function in a namespace keeps its namespace as a subtable.
+
+```lua
+WrathClassicAPI.GetServerTime()                  -- the same function as GetServerTime
+WrathClassicAPI.C_Item.IsBound(itemLocation)     -- the same function as C_Item.IsBound
+```
+
+The client's interface and every addon load after WrathClassicAPI, and
+any of them can replace one of these globals with its own function. No
+error shows when that happens. Nothing else writes the `WrathClassicAPI`
+table, so you can use it to:
+
+```lua
+-- Call the function when its global was replaced
+local now = WrathClassicAPI.GetServerTime()
+
+-- Find out whether the global was replaced
+if GetServerTime ~= WrathClassicAPI.GetServerTime then
+    -- something else replaced GetServerTime
+end
+```
+
+Use the documented name in normal code. Code that calls `GetServerTime()`
+also runs on other clients. Code that calls
+`WrathClassicAPI.GetServerTime()` runs only with WrathClassicAPI. Use the
+table only for a name that is known to be replaced, or to test for that.
+
+Frame methods (`tooltip:SetItemByID(...)`) are not in the table, and
+neither are enums or other values such as `WRATH_CLASSIC_API_VERSION`.
+
 ## `LE_EXPANSION_*`
 
 Numeric expansion constants, matching `Enum.ExpansionLevel`:

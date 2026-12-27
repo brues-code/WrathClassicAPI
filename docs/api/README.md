@@ -183,6 +183,7 @@ installation and build instructions.
   - [`C_FriendList.IsIgnoredByGuid(guid)`](FriendList.md#c_friendlistisignoredbyguidguid)
 
 - [Globals](Globals.md)
+  - [`WrathClassicAPI`](Globals.md#wrathclassicapi)
   - [`LE_EXPANSION_*`](Globals.md#le_expansion_)
   - [`LE_PARTY_CATEGORY_*`](Globals.md#le_party_category_)
 
