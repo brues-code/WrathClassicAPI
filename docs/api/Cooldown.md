@@ -76,7 +76,7 @@ SetCVar("countdownForCooldowns", "1")   -- numbers on the action bars
 
 `ActionButton_UpdateCooldownNumberHidden(button)` applies the CVar to a
 button's cooldown. The stock action buttons call it whenever their cooldown
-updates, and again when `SetCVar` changes the CVar.
+updates, and again when the CVar changes, however it changes.
 
 The time left is rounded up: `57`, `1:56`, `3m`, `2h`, `2d`, and `4.3`
 under the milliseconds threshold. The font string is `Fonts\FRIZQT__.TTF`

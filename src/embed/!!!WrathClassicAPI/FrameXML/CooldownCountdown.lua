@@ -11,7 +11,8 @@ local actionButtons = setmetatable({}, { __mode = "k" });
 function ActionButton_UpdateCooldownNumberHidden(actionButton)
 	local cooldown = actionButton.cooldown or _G[actionButton:GetName().."Cooldown"];
 	if cooldown then
-		cooldown:SetHideCountdownNumbers(not GetCVarBool(countdownForCooldownsCVarName));
+		local shouldBeHidden = CVarCallbackRegistry:GetCVarValueBool(countdownForCooldownsCVarName) ~= true;
+		cooldown:SetHideCountdownNumbers(shouldBeHidden);
 	end
 end
 
@@ -20,13 +21,9 @@ hooksecurefunc("ActionButton_UpdateCooldown", function(self)
 	ActionButton_UpdateCooldownNumberHidden(self);
 end);
 
-local function OnCVarSet(name)
-	if type(name) == "string" and name:lower() == countdownForCooldownsCVarName:lower() then
-		for actionButton in pairs(actionButtons) do
-			ActionButton_UpdateCooldownNumberHidden(actionButton);
-		end
+CVarCallbackRegistry:SetCVarCachable(countdownForCooldownsCVarName);
+CVarCallbackRegistry:RegisterCallback(countdownForCooldownsCVarName, function()
+	for actionButton in pairs(actionButtons) do
+		ActionButton_UpdateCooldownNumberHidden(actionButton);
 	end
-end
-
-hooksecurefunc("SetCVar", OnCVarSet);
-hooksecurefunc(C_CVar, "SetCVar", OnCVarSet);
+end);
