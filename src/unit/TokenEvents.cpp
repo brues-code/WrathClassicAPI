@@ -31,7 +31,9 @@
 // append into whatever array it returns. `nameplateN` goes where 3.80.2 lists
 // it (after player, vehicle, pet, party and raid tokens), the soft tokens
 // last. For a SoftTargetForce target it drops `target`
-// (Target::Reason::Hidden).
+// (Target::Reason::Hidden). A `nameplate` token in the list it is handed is
+// another client mod's (the engine has none), numbered as that mod numbers
+// its plates, not as ours are, so it is dropped.
 
 #include "unit/TokenEvents.h"
 
@@ -95,13 +97,22 @@ void AppendNamePlate(int &n, int index) {
         std::snprintf(g_tokens[n++], kTokenSize, "nameplate%d", index);
 }
 
+bool IsNamePlateToken(const char *token) { return _strnicmp(token, "nameplate", 9) == 0; }
+
+bool HasNamePlateToken(char *const *tokens, int count) {
+    for (int i = 0; i < count; ++i)
+        if (IsNamePlateToken(tokens[i]))
+            return true;
+    return false;
+}
+
 char **__cdecl TokenIds_h(const uint64_t *guid, int *count) {
     char **engine = g_tokenIdsOriginal(guid, count);
     if (engine == nullptr || guid == nullptr)
         return engine;
     // A SoftTargetForce target is no one's `target`.
     const bool hidden = Target::Reason::Hidden() && *guid == Target::Reason::Selection();
-    if (!hidden && !HasToken(*guid))
+    if (!hidden && !HasToken(*guid) && !HasNamePlateToken(engine, *count))
         return engine;
     const int total = *count < kSlots ? *count : kSlots;
     for (int i = 0; i < kSlots; ++i)
@@ -109,7 +120,7 @@ char **__cdecl TokenIds_h(const uint64_t *guid, int *count) {
     int n = 0;
     int nameplate = NamePlate::TokenIndex(*guid);
     for (int i = 0; i < total && n < kSlots; ++i) {
-        if (hidden && _stricmp(engine[i], "target") == 0)
+        if ((hidden && _stricmp(engine[i], "target") == 0) || IsNamePlateToken(engine[i]))
             continue;
         if (nameplate != 0 && !NamePlate::RanksAheadOfToken(engine[i])) {
             AppendNamePlate(n, nameplate);

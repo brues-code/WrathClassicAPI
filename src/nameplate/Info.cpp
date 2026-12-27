@@ -23,6 +23,11 @@
 //     includeForbidden changes nothing.
 //   - The frames are the engine's own plate frames, pushed as the same Lua
 //     object every other path gets for them.
+//
+// Other client mods (awesome_wotlk's family) put lookups by GUID in
+// C_NamePlate that answer with nameplateN numbers of their own, which the
+// tokens here do not share; they are taken out, so the table holds what
+// 3.80.2's does.
 
 #include "nameplate/Plates.h"
 
@@ -58,9 +63,26 @@ int __cdecl Script_GetNamePlateForUnit(void *L) {
     return 1;
 }
 
+constexpr const char *kForeign[] = {"GetNamePlateByGUID", "GetNamePlateTokenByGUID"};
+
+void RemoveForeign() {
+    void *L = Game::Lua::State();
+    if (L == nullptr)
+        return;
+    Game::Lua::GetField(L, Game::Lua::GLOBALS_INDEX, "C_NamePlate");
+    if (Game::Lua::Type(L, -1) == Game::Lua::TYPE_TABLE) {
+        for (const char *name : kForeign) {
+            Game::Lua::PushNil(L);
+            Game::Lua::SetField(L, -2, name);
+        }
+    }
+    Game::Lua::SetTop(L, -2);
+}
+
 void RegisterLuaFunctions() {
     Game::Lua::RegisterTableFunction("C_NamePlate", "GetNamePlates", &Script_GetNamePlates);
     Game::Lua::RegisterTableFunction("C_NamePlate", "GetNamePlateForUnit", &Script_GetNamePlateForUnit);
+    RemoveForeign();
 }
 
 const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};

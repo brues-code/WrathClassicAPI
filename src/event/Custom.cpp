@@ -20,6 +20,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <vector>
 
 namespace Event::Custom {
 
@@ -35,6 +36,13 @@ struct ReservedName {
 };
 ReservedName g_reserved[MAX_RESERVED];
 int g_reservedCount = 0;
+
+// Names registered by `AutoSilence`, and the table entries they hold besides
+// our reservations (rebuilt by RegisterReservedEvents, cleared at reload).
+constexpr int MAX_SILENCED = 16;
+const char *g_silenced[MAX_SILENCED];
+int g_silencedCount = 0;
+std::vector<int> g_dropped;
 
 using FillEvents_t = void(__cdecl *)(const char **list, int count);
 
@@ -60,7 +68,55 @@ int CurrentCount() {
     return *reinterpret_cast<int *>(Offsets::VAR_EVENT_LIST_COUNT);
 }
 
+int ReservedSlot(const char *name) {
+    for (int i = 0; i < g_reservedCount; ++i)
+        if (std::strcmp(g_reserved[i].name, name) == 0)
+            return g_reserved[i].slot;
+    return -1;
+}
+
+bool IsSilenced(const char *name) {
+    for (int i = 0; i < g_silencedCount; ++i)
+        if (std::strcmp(g_silenced[i], name) == 0)
+            return true;
+    return false;
+}
+
+// Every entry a silenced name holds that is not our reservation for it.
+void CollectDropped() {
+    g_dropped.clear();
+    const int count = CurrentCount();
+    for (int i = 0; i < count; ++i) {
+        const char *name = ReadName(i);
+        if (name != nullptr && IsSilenced(name) && ReservedSlot(name) != i)
+            g_dropped.push_back(i);
+    }
+}
+
+// FrameScript_SignalEvent is where every dispatch ends: vFireEvent, the unit
+// events, and other client mods calling it directly. The caller pops the
+// values, so a dropped event only skips the listeners.
+using SignalEvent_t = void(__cdecl *)(uint32_t index, void *L, int argCount);
+SignalEvent_t g_signalOriginal = nullptr;
+
+void __cdecl SignalEvent_h(uint32_t index, void *L, int argCount) {
+    for (const int dropped : g_dropped)
+        if (static_cast<uint32_t>(dropped) == index)
+            return;
+    g_signalOriginal(index, L, argCount);
+}
+
+const Game::HookAutoRegister _signalHook{Offsets::FUN_FRAMESCRIPT_SIGNAL_EVENT,
+                                         reinterpret_cast<void *>(&SignalEvent_h),
+                                         reinterpret_cast<void **>(&g_signalOriginal)};
+
 } // namespace
+
+AutoSilence::AutoSilence(const char *name) {
+    if (name == nullptr || g_silencedCount >= MAX_SILENCED || IsSilenced(name))
+        return;
+    g_silenced[g_silencedCount++] = name;
+}
 
 AutoReserve::AutoReserve(const char *name) {
     if (name == nullptr || g_reservedCount >= MAX_RESERVED)
@@ -166,6 +222,10 @@ void RegisterReservedEvents() {
     // list. Cache the integer ID for fast `Fire()` lookups.
     for (int i = 0; i < g_reservedCount; ++i)
         g_reserved[i].slot = existing + i;
+
+    // Other mods' entries are in place now: theirs from the engine's own fill,
+    // and any a FillEvents hook appended to this one.
+    CollectDropped();
 }
 
 namespace {
@@ -187,6 +247,7 @@ const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};
 void PrepareForReload() {
     for (int i = 0; i < g_reservedCount; ++i)
         g_reserved[i].slot = -1;
+    g_dropped.clear();
 }
 
 const Game::ReloadAutoRegister _reload{&PrepareForReload};

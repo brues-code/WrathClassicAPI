@@ -40,6 +40,12 @@
 //
 // While a token names a unit, the unit fires unit events for it too
 // (Unit::TokenEvents).
+//
+// Other client mods (awesome_wotlk and the clients built on it) register
+// these events too and fire them with nameplateN numbers of their own, which
+// the tokens here do not share; only ours reach frames. They also fire
+// NAME_PLATE_OWNER_CHANGED (not in 3.80.2) with their numbers, so it reaches
+// none.
 
 #include "nameplate/Plates.h"
 
@@ -65,6 +71,10 @@ constexpr const char kRemoved[] = "NAME_PLATE_UNIT_REMOVED";
 const Event::Custom::AutoReserve _created{kCreated};
 const Event::Custom::AutoReserve _added{kAdded};
 const Event::Custom::AutoReserve _removed{kRemoved};
+const Event::Custom::AutoSilence _createdOnly{kCreated};
+const Event::Custom::AutoSilence _addedOnly{kAdded};
+const Event::Custom::AutoSilence _removedOnly{kRemoved};
+const Event::Custom::AutoSilence _ownerChanged{"NAME_PLATE_OWNER_CHANGED"};
 
 struct Binding {
     const void *plate;

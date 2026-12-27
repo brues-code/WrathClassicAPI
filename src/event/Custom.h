@@ -50,6 +50,17 @@ struct AutoReserve {
     explicit AutoReserve(const char *name);
 };
 
+// Make `name` ours alone. Other client mods register events in the same table
+// and find one by scanning it for its name, so a name we reserve can also
+// hold an earlier entry of theirs, sharing our listeners. Nothing fired on any
+// entry `name` holds besides our own reservation reaches a frame; for a name
+// we do not reserve, that is every entry. Place a static instance at file
+// scope, as with AutoReserve. Same name twice is deduped; more than 16 names
+// silently drops the overflow.
+struct AutoSilence {
+    explicit AutoSilence(const char *name);
+};
+
 // Returns the integer event ID currently assigned to `name` — one of our
 // reservations or any engine event — or -1 if the name isn't registered
 // yet (e.g. before the GameUI post-hook has run, or for a reservation
