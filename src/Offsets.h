@@ -2153,7 +2153,7 @@ enum Offsets {
     // (Packet_AuraUpdate 0x007300A0 is its one caller), the only writer of the
     // aura entries: every slot the packet names is unpacked in place (all
     // cleared first for updateAll), then the engine's added / removed / dose /
-    // refresh handling runs. Aura::Instance reads the result after it.
+    // refresh handling runs. aura/Update.cpp owns its hook.
     FUN_CGUNIT_ON_AURA_UPDATE          = 0x0072F5D0,
 
     // `IsAuraStealable` — `__cdecl(targetUnit, auraEntry, spellRecord)`
@@ -3871,6 +3871,51 @@ enum Offsets {
     // UNIT_FIELD_CHANNEL_OBJECT in the unit descriptor (`unit +
     // OFF_UNIT_DESCRIPTOR`, index 14): the GUID the unit's channel is aimed at.
     OFF_UNIT_FIELD_CHANNEL_OBJECT = 0x38,
+
+    // The cast setters, `void __thiscall`. Each writes the unit's cast or
+    // channel above and clears the other, and its caller then fires
+    // UNIT_SPELLCAST_START / UNIT_SPELLCAST_CHANNEL_START:
+    //   SetUICastingSpell(int spellID, const WOWGUID *target, int castTimeMs),
+    //     ret 0xC, from StartSpellCastVisuals (0x00805330, SMSG_SPELL_START);
+    //   SetUIChannelSpell(int spellID, int durationMs), ret 8, from
+    //     MSG_CHANNEL_START (0x00801C90);
+    //   SetUICastingDirect(int spellID, const WOWGUID *target, uint32 startMs,
+    //     uint32 endMs), ret 0x10, and SetUIChannelDirect(int spellID, uint32
+    //     startMs, uint32 endMs), ret 0xC, from SMSG_UNIT_SPELLCAST_START
+    //     (0x008020C0): a cast already in progress.
+    // For the target and the focus (the first two also for an arena opponent,
+    // FUN_ARENA_OPPONENT_INDEX) each then runs FUN_UNIT_PROCESS_CAST_NOT_INTERRUPTIBLE.
+    FUN_UNIT_SET_UI_CASTING_SPELL = 0x0072AB60,
+    FUN_UNIT_SET_UI_CHANNEL_SPELL = 0x0072AD20,
+    FUN_UNIT_SET_UI_CASTING_DIRECT = 0x0072AC50,
+    FUN_UNIT_SET_UI_CHANNEL_DIRECT = 0x0072AE00,
+
+    // The notInterruptible UnitCastingInfo and UnitChannelInfo return:
+    // CGUnit_C::IsCastNotInterruptible — `bool __thiscall(unit)`, AL — reads
+    // bit 0x8 of CGUnit_C::m_clientFlags2 (+0xA34), and answers false while
+    // the player knows no interrupt or silence (CGSpellBook's school masks,
+    // 0x00BE8DA8..0x00BE8DB4). CGUnit_C::ProcessCastNotInterruptible — `bool
+    // __thiscall(unit, const SpellRec *spell)`, ret 4, AL — sets the bit
+    // again from the spell (its AttributesEx7 0x2000, its PreventionType),
+    // the player's masks and the unit's immunities (the masks a
+    // SMSG_SPELL_START can carry, +0xA64 / +0xA68, and its immunity auras),
+    // and returns it; with no interrupt or silence known it returns true and
+    // leaves the bit clear. Any unit works. The engine runs it only for the
+    // target, the focus and arena opponents: in the cast setters above, in
+    // CGGameUI::Target (0x00524BF0), and in OnAuraUpdate
+    // (FUN_CGUNIT_ON_AURA_UPDATE) after an aura is added or removed during a
+    // PreventionType-silence cast, which then fires
+    // EVENT_UNIT_SPELLCAST_NOT_INTERRUPTIBLE or _INTERRUPTIBLE through
+    // FUN_SCRIPT_SEND_UNIT_SIGNAL when the answer changed (0x0072FDBB).
+    FUN_UNIT_IS_CAST_NOT_INTERRUPTIBLE = 0x0071AB20,
+    FUN_UNIT_PROCESS_CAST_NOT_INTERRUPTIBLE = 0x007262E0,
+    EVENT_UNIT_SPELLCAST_INTERRUPTIBLE = 0x14E,
+    EVENT_UNIT_SPELLCAST_NOT_INTERRUPTIBLE = 0x14F,
+
+    // CGBattlefieldInfo::GetArenaOpponentIndex — `int __cdecl(const WOWGUID
+    // *guid, uint32_t *index)`: 1 and the 0-based arenaN index when `guid` is
+    // one of the five arena opponents, else 0.
+    FUN_ARENA_OPPONENT_INDEX = 0x006CF670,
 
     // CGUnit_C::GetShapeshiftForm — `uint32_t __thiscall(this)`, no stack
     // args. Returns the SpellShapeshiftForm.dbc ID (byte 3 of

@@ -24,20 +24,17 @@
 // Its third case, a creature whose cache record has TypeFlags2 bit 20, has no
 // 3.3.5 source: the creature record has one type-flag word.
 //
-// The target is read while UnitCastingInfo / UnitChannelInfo report the spell,
-// with the same test the engine's Script_UnitCastingInfo (0x00611DF0) and
-// Script_UnitChannelInfo (0x00612090) apply: the spell's record exists and its
-// end has not passed. A cast is aimed at CGUnit_C::m_castingObject, a channel
-// at UNIT_FIELD_CHANNEL_OBJECT. Only a unit target counts; a cast at a game
-// object (opening a chest) or a ground channel has none.
+// The target is read while UnitCastingInfo / UnitChannelInfo report the spell
+// (Spell::Cast::Reported). A cast is aimed at CGUnit_C::m_castingObject, a
+// channel at UNIT_FIELD_CHANNEL_OBJECT. Only a unit target counts; a cast at a
+// game object (opening a chest) or a ground channel has none.
 
 #include "Game.h"
 #include "Guid.h"
 #include "cache/Cache.h"
 #include "Offsets.h"
 #include "dbc/Store.h"
-#include "spell/Lookup.h"
-#include "time/Clock.h"
+#include "spell/Cast.h"
 #include "unit/Name.h"
 #include "unit/Player.h"
 #include "unit/Resolve.h"
@@ -54,22 +51,14 @@ template <typename T> T Read(const void *base, unsigned off) {
     return *reinterpret_cast<const T *>(static_cast<const uint8_t *>(base) + off);
 }
 
-// Whether the spell in the unit's `spellOff` slot is in progress, as the
-// engine's UnitCastingInfo / UnitChannelInfo decide it.
-bool InProgress(const void *unit, unsigned spellOff, unsigned endOff) {
-    uint8_t record[Offsets::SPELL_DBC_RECORD_SIZE];
-    return Spell::Lookup::CopyRecord(Read<uint32_t>(unit, spellOff), record) &&
-           static_cast<int32_t>(Time::Clock::NowMs() - Read<uint32_t>(unit, endOff)) < 0;
-}
-
 // The GUID `caster` is casting or channeling at, or an invalid pair.
 Guid::Pair TargetOf(const void *caster) {
-    if (InProgress(caster, Offsets::OFF_UNIT_CASTING_SPELL_ID, Offsets::OFF_UNIT_CAST_END_MS))
+    uint8_t record[Offsets::SPELL_DBC_RECORD_SIZE];
+    if (Cast::Reported(caster, Cast::kCast, record))
         return {Read<uint32_t>(caster, Offsets::OFF_UNIT_CASTING_OBJECT),
                 Read<uint32_t>(caster, Offsets::OFF_UNIT_CASTING_OBJECT + 4)};
     const uint8_t *desc = Unit::Descriptor(caster);
-    if (desc != nullptr &&
-        InProgress(caster, Offsets::OFF_UNIT_CHANNEL_SPELL_ID, Offsets::OFF_UNIT_CHANNEL_END_MS))
+    if (desc != nullptr && Cast::Reported(caster, Cast::kChannel, record))
         return {Read<uint32_t>(desc, Offsets::OFF_UNIT_FIELD_CHANNEL_OBJECT),
                 Read<uint32_t>(desc, Offsets::OFF_UNIT_FIELD_CHANNEL_OBJECT + 4)};
     return {};

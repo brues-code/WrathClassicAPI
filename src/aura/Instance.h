@@ -24,9 +24,9 @@
 // for it, and an aura removed and applied again gets a new one. IDs are never
 // reused.
 //
-// The aura entries change only in CGUnit_C::OnAuraUpdate (the aura packets),
-// which is hooked: after it, each slot is compared with what was recorded for
-// it, in the engine's own terms. The getters compare first too, since the
+// The aura entries change only in CGUnit_C::OnAuraUpdate (the aura packets):
+// after it (OnAuraUpdate below), each slot is compared with what was recorded
+// for it, in the engine's own terms. The getters compare first too, since the
 // engine's own UNIT_AURA fires inside it. A slot whose spell is gone or changed is a
 // removal, a slot newly live an addition, and a live slot whose entry changed
 // otherwise (stacks, duration, expiration, caster, flags) an update in place.
@@ -35,6 +35,10 @@
 // last `Drain`: what `UNIT_AURA_DELTA` reports. A unit first seen, or whose
 // object was rebuilt, reports a full update instead.
 namespace Aura::Instance {
+
+// Compares `unit`'s slots with what was recorded for them. Aura::Update runs it
+// after every CGUnit_C::OnAuraUpdate.
+void OnAuraUpdate(const uint8_t *unit);
 
 // The instance ID of the live aura in `slot` on `unit`, or 0 when the slot
 // holds none.

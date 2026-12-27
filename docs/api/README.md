@@ -537,6 +537,7 @@ installation and build instructions.
   - [`UnitHasIncomingResurrection(unit)`](Unit.md#unithasincomingresurrectionunit)
   - [`UnitSpellTargetName(unit)` / `UnitSpellTargetClass(unit)`](Unit.md#unitspelltargetnameunit--unitspelltargetclassunit)
   - [`UnitShouldDisplaySpellTargetName(unit)` / `PlayerIsSpellTarget(unit)`](Unit.md#unitshoulddisplayspelltargetnameunit--playerisspelltargetunit)
+  - [`notInterruptible` from `UnitCastingInfo(unit)` / `UnitChannelInfo(unit)`](Unit.md#notinterruptible-from-unitcastinginfounit--unitchannelinfounit)
   - [`UnitGUID("player")`](Unit.md#unitguidplayer)
   - [`GetPlayerInfoByGUID(guid)`](Unit.md#getplayerinfobyguidguid)
   - [`UnitThreatPercentageOfLead(unit, mobGUID)`](Unit.md#unitthreatpercentageofleadunit-mobguid)

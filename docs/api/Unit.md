@@ -413,6 +413,30 @@ if PlayerIsSpellTarget("target") then
 end
 ```
 
+## `notInterruptible` from `UnitCastingInfo(unit)` / `UnitChannelInfo(unit)`
+
+```
+name, subText, text, texture, startTime, endTime, isTradeSkill, castID, notInterruptible = UnitCastingInfo(unit)
+name, subText, text, texture, startTime, endTime, isTradeSkill, notInterruptible = UnitChannelInfo(unit)
+```
+
+`notInterruptible` is true when none of your interrupts or silences can
+stop the cast: the spell cannot be silenced, or an aura on the caster makes
+it immune. The value is correct for every unit, so a cast bar on a
+nameplate, a party frame or a boss frame can show the shield.
+
+- While you know no interrupt or silence, it is false.
+- When an aura changes the value during the cast,
+  `UNIT_SPELLCAST_NOT_INTERRUPTIBLE` or `UNIT_SPELLCAST_INTERRUPTIBLE` fires
+  once for each token that names the unit.
+- A mob that is immune to interrupts but has no aura that says so reports
+  false.
+
+```lua
+local notInterruptible = select(9, UnitCastingInfo("nameplate1"))
+castBar.shield:SetShown(notInterruptible)
+```
+
 ## `UnitGUID("player")`
 
 Returns your GUID from the moment addons start loading, so main-chunk

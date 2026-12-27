@@ -20,7 +20,6 @@
 #include "Instance.h"
 
 #include "Data.h"
-#include "Game.h"
 #include "Guid.h"
 #include "Offsets.h"
 #include "tick/FrameTick.h"
@@ -122,7 +121,7 @@ void Reconcile(Record &r, const uint8_t *unit) {
 
 // The unit's record, compared with its slots: started over for a unit first
 // seen or an object rebuilt. The getters run it too, since the engine's own
-// UNIT_AURA fires inside OnAuraUpdate, before the hook's comparison.
+// UNIT_AURA fires inside CGUnit_C::OnAuraUpdate, before ours runs it.
 Record *Track(const uint8_t *unit) {
     const uint64_t guid = GuidOf(unit);
     if (guid == 0)
@@ -138,17 +137,6 @@ Record *Track(const uint8_t *unit) {
     Reconcile(r, unit);
     return &r;
 }
-
-using OnAuraUpdate_t = void(__fastcall *)(uint8_t *unit, void *edx, void *msg, int updateAll);
-OnAuraUpdate_t g_orig = nullptr;
-
-void __fastcall OnAuraUpdate_h(uint8_t *unit, void *edx, void *msg, int updateAll) {
-    g_orig(unit, edx, msg, updateAll);
-    Track(unit);
-}
-
-const Game::HookAutoRegister _hook{Offsets::FUN_CGUNIT_ON_AURA_UPDATE, reinterpret_cast<void *>(&OnAuraUpdate_h),
-                                   reinterpret_cast<void **>(&g_orig)};
 
 // Drops the units whose object is gone, once a second.
 void Sweep() {
@@ -168,6 +156,8 @@ void Sweep() {
 const Tick::FrameTick::AutoSubscribe _sweep{&Sweep};
 
 } // namespace
+
+void OnAuraUpdate(const uint8_t *unit) { Track(unit); }
 
 uint32_t IDForSlot(const uint8_t *unit, int slot) {
     const Record *r = unit != nullptr ? Track(unit) : nullptr;
