@@ -69,21 +69,15 @@ int SetTooltipUnitAura(void *tooltip, const AuraInfo *info) {
 
 enum class Polarity { Any, Helpful, Harmful };
 
-// The usage error, with the tooltip's name as the engine's own methods give it.
-int Usage(void *L, void *tooltip, const char *format) {
-    using GetName_t = const char *(__fastcall *)(void *object);
-    const char *name = At<GetName_t>(At<const void *>(tooltip, 0), Offsets::VTBL_SCRIPTOBJECT_GET_NAME)(tooltip);
-    Game::Lua::Error(L, format, name != nullptr ? name : "<unnamed>");
-    return 0;
-}
-
 int Set(void *L, Polarity polarity, const char *usage) {
     void *tooltip =
         UI::FrameObject::ResolveSelf(L, UI::FrameObject::TypeId(Offsets::VAR_TOOLTIP_OBJECT_TYPE));
     if (tooltip == nullptr)
         return 0;
-    if (Game::Lua::IsString(L, 2) == 0 || Game::Lua::IsNumber(L, 3) == 0)
-        return Usage(L, tooltip, usage);
+    if (Game::Lua::IsString(L, 2) == 0 || Game::Lua::IsNumber(L, 3) == 0) {
+        Game::Lua::Error(L, usage, UI::FrameObject::DisplayName(tooltip));
+        return 0;
+    }
     const auto *unit = static_cast<const uint8_t *>(Unit::ResolveToken(Game::Lua::ToString(L, 2)));
     const double id = Game::Lua::ToNumber(L, 3);
     const int slot = id > 0.0 ? Aura::Instance::SlotForID(unit, static_cast<uint32_t>(id)) : -1;

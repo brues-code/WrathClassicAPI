@@ -79,14 +79,10 @@ const char *NameOf(void *object) {
     return Read<GetName_t>(Read<const void *>(object, 0), Offsets::VTBL_SCRIPTOBJECT_GET_NAME)(object, nullptr);
 }
 
-const char *DisplayName(void *object) {
-    const char *name = NameOf(object);
-    return name != nullptr ? name : "<unnamed>";
-}
-
 // The engine's warning for a child it does not know.
 void WarnUnknown(void *status, void *frame, const void *parent, const void *child) {
-    Warn(status, "Frame %s: Unknown child node in %s element: %s", DisplayName(frame), Tag(parent), Tag(child));
+    Warn(status, "Frame %s: Unknown child node in %s element: %s", UI::FrameObject::DisplayName(frame), Tag(parent),
+         Tag(child));
 }
 
 int TextureType() { return UI::FrameObject::TypeId(Offsets::VAR_SIMPLETEXTURE_OBJECT_TYPE); }
@@ -131,12 +127,14 @@ void BindNode(void *L, void *frame, void *mask, const void *maskNode, void *stat
                 if (void *base = TargetTexture(L, frame, target))
                     Texture::Mask::Add(base, mask);
                 else
-                    Warn(status, "Texture %s: Can't find texture to be masked %s", DisplayName(mask), target);
+                    Warn(status, "Texture %s: Can't find texture to be masked %s", UI::FrameObject::DisplayName(mask),
+                         target);
             } else if (key != nullptr && *key != '\0') {
                 if (void *base = ChildTexture(L, frame, key))
                     Texture::Mask::Add(base, mask);
                 else
-                    Warn(status, "Texture %s: Can't find child texture to be masked %s", DisplayName(mask), key);
+                    Warn(status, "Texture %s: Can't find child texture to be masked %s",
+                         UI::FrameObject::DisplayName(mask), key);
             }
         }
     }

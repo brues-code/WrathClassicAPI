@@ -111,6 +111,14 @@ bool IsA(void *object, int typeId) {
                                                                                    typeId);
 }
 
+const char *DisplayName(void *object) {
+    using GetName_t = const char *(__thiscall *)(void *object);
+    const void *const *vtable = *static_cast<const void *const *const *>(object);
+    const char *name =
+        reinterpret_cast<GetName_t>(vtable[Offsets::VTBL_SCRIPTOBJECT_GET_NAME / 4])(object);
+    return name != nullptr ? name : "<unnamed>";
+}
+
 void *ResolveSelf(void *L, int typeId) {
     if (Game::Lua::Type(L, 1) != Game::Lua::TYPE_TABLE) {
         Game::Lua::Error(L, "Attempt to find 'this' in non-table object (used '.' instead of ':' ?)");

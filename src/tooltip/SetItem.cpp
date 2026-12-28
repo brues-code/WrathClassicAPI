@@ -108,21 +108,15 @@ bool ReadID(void *L, int &id) {
     return true;
 }
 
-// `format`'s usage error with the tooltip's name in place of %s.
-int Usage(void *L, const void *tooltip, const char *format) {
-    using GetName_t = const char *(__thiscall *)(const void *object);
-    const char *name = At<GetName_t>(At<const void *>(tooltip, 0), Offsets::VTBL_SCRIPTOBJECT_GET_NAME)(tooltip);
-    Game::Lua::Error(L, format, name != nullptr ? name : "<unnamed>");
-    return 0;
-}
-
 int __cdecl Script_SetItemByID(void *L) {
     void *tooltip = Self(L);
     if (tooltip == nullptr)
         return 0;
     int id = 0;
-    if (!ReadID(L, id))
-        return Usage(L, tooltip, "Usage: %s:SetItemByID(ID)");
+    if (!ReadID(L, id)) {
+        Game::Lua::Error(L, "Usage: %s:SetItemByID(ID)", UI::FrameObject::DisplayName(tooltip));
+        return 0;
+    }
     Game::Lua::PushBool(L, Show(tooltip, id, 0, false) != 0);
     return 1;
 }
@@ -152,8 +146,10 @@ int __cdecl Script_SetItemByGUID(void *L) {
     void *tooltip = Self(L);
     if (tooltip == nullptr)
         return 0;
-    if (Game::Lua::IsString(L, 2) == 0)
-        return Usage(L, tooltip, "Usage: %s:SetItemByGUID(itemGUID)");
+    if (Game::Lua::IsString(L, 2) == 0) {
+        Game::Lua::Error(L, "Usage: %s:SetItemByGUID(itemGUID)", UI::FrameObject::DisplayName(tooltip));
+        return 0;
+    }
     const Guid::Pair guid = Guid::Parse(Game::Lua::ToString(L, 2));
     const auto *item =
         guid.valid() ? static_cast<const uint8_t *>(Guid::ResolveObject(guid, Offsets::OBJ_FLAGS_ITEM_ONLY)) : nullptr;

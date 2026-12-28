@@ -233,18 +233,12 @@ void *Self(void *L) {
     return UI::FrameObject::ResolveSelf(L, UI::FrameObject::TypeId(Offsets::VAR_SIMPLETEXTURE_OBJECT_TYPE));
 }
 
-const char *Name(void *texture) {
-    const char *name = reinterpret_cast<const char *(__fastcall *)(void *, void *)>(
-        At<const void *const *>(texture, 0)[Offsets::VTBL_FRAME_GET_NAME / 4])(texture, nullptr);
-    return name != nullptr ? name : "<unnamed>";
-}
-
 int __cdecl Script_SetDesaturation(void *L) {
     void *texture = Self(L);
     if (texture == nullptr)
         return 0;
     if (!Lua::IsNumber(L, 2)) {
-        Lua::Error(L, "Usage: %s:SetDesaturation(amount)", Name(texture));
+        Lua::Error(L, "Usage: %s:SetDesaturation(amount)", UI::FrameObject::DisplayName(texture));
         return 0;
     }
     Set(texture, Lua::ToNumber(L, 2));

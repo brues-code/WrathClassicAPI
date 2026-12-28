@@ -277,3 +277,32 @@ GameTooltip:SetOwner(UIParent, "ANCHOR_PRELOAD")
 GameTooltip:SetSpellByID(2657)  -- Smelt Copper — populates even on a non-miner
 GameTooltip:Show()
 ```
+
+## `GameTooltip:AddSpellByID(spellID [, isPet [, showSubtext]])`
+
+Adds the tooltip of a spell below the lines that the tooltip already shows.
+The tooltip does not clear first. The spell can be any spell ID, also a spell
+that you did not learn.
+
+| Argument | Type | Description |
+|---|---|---|
+| `spellID` | number | The ID of the spell. |
+| `isPet` | boolean | If `true`, the cost, range and cooldown are those of your pet. The default is `false`. |
+| `showSubtext` | boolean | If `true`, the rank shows to the right of the spell name. The default is `false`. |
+
+Returns `true` when the added lines show something that changes over time,
+such as the cooldown left. Otherwise, returns `false`. If no spell has this
+ID, the call adds no lines and returns `false`.
+
+If `spellID` is not a number, or is less than 0, the call raises an error.
+
+The tooltip's `OnTooltipSetSpell` script runs after the lines are added.
+`GetSpell` and [`HasSpell`](#gametooltiphasspell) still report the spell that
+the tooltip showed before the call, or no spell if it showed none.
+
+```lua
+GameTooltip:SetOwner(UIParent, "ANCHOR_CURSOR")
+GameTooltip:AddLine("Rank 3 grants:")
+GameTooltip:AddSpellByID(133)  -- Fireball, below the header
+GameTooltip:Show()
+```

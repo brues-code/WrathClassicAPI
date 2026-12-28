@@ -1967,6 +1967,18 @@ enum Offsets {
     // remaining cooldown (ms) and the copy's charges left. The other copy
     // fields SetItem reads from the item itself.
     FUN_TOOLTIP_SET_ITEM = 0x006277F0,
+    // CGTooltip::SetSpell — `int __thiscall(tooltip, int spellID, BOOL brief,
+    // uint cooldown, BOOL isPet, BOOL showRank, BOOL isInspect, BOOL useRank,
+    // const TalentRec *talent, CGTalentGroup_C *talentGroup, BOOL append,
+    // BOOL usePreview, int spellRank, int rank, int maxRank, BOOL showLearn)`,
+    // ret 0x3C: fills and shows the spell tooltip, `cooldown` the ms left to
+    // show, and returns 1 when it added a line that changes over time (the
+    // cooldown left). Script SetSpellByID (0x00625B90) calls it with
+    // everything past showRank 0, spellRank and rank -1. With `append` it
+    // does not clear first, leaves the tooltip's spell (OFF_TOOLTIP_SPELL_ID)
+    // as it was, and keeps the tooltip shown when no spell has the ID; the
+    // talent tooltip (0x00626E20) appends the next rank that way.
+    FUN_TOOLTIP_SET_SPELL = 0x006238A0,
     FUN_ITEM_LINK_INFO_CLEAR = 0x0050F590,
     OFF_TOOLTIP_ITEM_LINK_INFO = 0x3E8,
     OFF_ITEM_LINK_INFO_COOLDOWN = 0x94,

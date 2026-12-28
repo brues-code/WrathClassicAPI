@@ -276,7 +276,7 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       `GetDisplayText`, `GetNumLines`, `Set/GetVisibleTextByteLimit`,
       `SetSecureText`, `ResetInputMode`, `SetAlphabeticOnly`,
       `SetNumericFullRange`. `[C]` `editbox/Methods.cpp`. S–M.
-- [ ] Tooltips: `GameTooltip:AddSpellByID` (M). `[C]` `tooltip/*`.
+- [x] Tooltips: `GameTooltip:AddSpellByID`. `tooltip/AddSpell.cpp`.
 - [x] `GameTooltip:SetFrameStack(showHidden, showRegions,
       highlightIndexChanged)`: regions, the highlight, anchors, source and the
       `OnTooltipSetFrameStack` argument. `tooltip/FrameStack.cpp`.

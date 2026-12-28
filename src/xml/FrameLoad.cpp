@@ -60,15 +60,6 @@ namespace {
 
 AutoSubscribe *g_subs = nullptr;
 
-template <typename T> T VirtualAt(void *object, unsigned slot) {
-    return *reinterpret_cast<T *>(*static_cast<uint8_t **>(object) + slot);
-}
-
-const char *FrameName(void *frame) {
-    const char *name = VirtualAt<const char *(__thiscall *)(void *)>(frame, Offsets::VTBL_FRAME_GET_NAME)(frame);
-    return name != nullptr ? name : "<unnamed>";
-}
-
 bool HasMethod(const void *scripts) {
     if (scripts == nullptr)
         return false;
@@ -88,7 +79,7 @@ void BindMethods(void *L, int index, void *frame, const void *scripts, void *sta
         ScriptSlot::ScriptIx *slot = ScriptSlot::Of(frame, Tag(c));
         if (slot == nullptr)
             continue; // the engine's pass has warned about the element
-        const int ref = Method::Ref(L, index, method, status, FrameName(frame), Tag(c));
+        const int ref = Method::Ref(L, index, method, status, UI::FrameObject::DisplayName(frame), Tag(c));
         if (slot->luaRef > 0)
             Game::Lua::Unref(L, Game::Lua::REGISTRY_INDEX, slot->luaRef);
         slot->luaRef = ref;
@@ -116,8 +107,8 @@ void __fastcall LoadXML(void *layout, void *edx, const void *node, void *status)
         const int top = Game::Lua::GetTop(L);
         UI::FrameObject::Push(L, frame);
         if (defMixins)
-            Mixin::ApplyChain(L, top + 1, def, status, FrameName(frame));
-        Mixin::ApplyChain(L, top + 1, node, status, FrameName(frame));
+            Mixin::ApplyChain(L, top + 1, def, status, UI::FrameObject::DisplayName(frame));
+        Mixin::ApplyChain(L, top + 1, node, status, UI::FrameObject::DisplayName(frame));
         Game::Lua::SetTop(L, top);
     }
     if (def != nullptr) {
@@ -142,7 +133,7 @@ void __fastcall LoadXML(void *layout, void *edx, const void *node, void *status)
         const int top = Game::Lua::GetTop(L);
         UI::FrameObject::Push(L, frame);
         if (keyValues)
-            KeyValues::Apply(L, top + 1, node, status, FrameName(frame));
+            KeyValues::Apply(L, top + 1, node, status, UI::FrameObject::DisplayName(frame));
         if (methods)
             BindMethods(L, top + 1, frame, scripts, status);
         Game::Lua::SetTop(L, top);

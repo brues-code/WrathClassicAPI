@@ -514,6 +514,7 @@ installation and build instructions.
   - [`GameTooltip:SetFrameStack([showHidden [, showRegions [, highlightIndexChanged]]])`](Tooltip.md#gametooltipsetframestackshowhidden--showregions--highlightindexchanged)
   - [`/fstack [showHidden [showRegions [showAnchors]]]`](Tooltip.md#fstack-showhidden-showregions-showanchors)
   - [`GameTooltip:SetSpellByID(spellID)` for any spell](Tooltip.md#gametooltipsetspellbyidspellid-for-any-spell)
+  - [`GameTooltip:AddSpellByID(spellID [, isPet [, showSubtext]])`](Tooltip.md#gametooltipaddspellbyidspellid--ispet--showsubtext)
 
 - [UIColor](UIColor.md)
   - [`C_UIColor.GetColors()`](UIColor.md#c_uicolorgetcolors)

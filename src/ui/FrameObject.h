@@ -48,6 +48,10 @@ void *Resolve(void *L, int idx, int typeId);
 // Whether the script object `object` is of `typeId` (its IsA virtual).
 bool IsA(void *object, int typeId);
 
+// The name the engine's errors and warnings give a script object: its name
+// (its GetName virtual), or "<unnamed>" when it has none.
+const char *DisplayName(void *object);
+
 // The script type id a class's type variable (e.g. VAR_SIMPLEFRAME_OBJECT_TYPE)
 // holds, assigned from VAR_SCRIPTOBJECT_TYPE_COUNTER on first use as the
 // engine's own script methods do.
