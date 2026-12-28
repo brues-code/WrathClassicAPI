@@ -356,6 +356,7 @@ installation and build instructions.
   - [`Enum.QuestTag`](QuestLog.md#enumquesttag)
   - [`CanAbandonQuest(questID)`](QuestLog.md#canabandonquestquestid)
   - [`C_QuestLog.ShouldShowQuestRewards(questID)`](QuestLog.md#c_questlogshouldshowquestrewardsquestid)
+  - [`GetQuestLogRewardXP([questID])`](QuestLog.md#getquestlogrewardxpquestid)
   - [`C_QuestLog.IsQuestFromContentPush(questID)`](QuestLog.md#c_questlogisquestfromcontentpushquestid)
   - [`Enum.QuestFrequency`](QuestLog.md#enumquestfrequency)
   - [`GetQuestID()`](QuestLog.md#getquestid)

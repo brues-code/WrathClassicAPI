@@ -8,8 +8,8 @@ Quest calls keyed by questID. Two kinds:
   quest log, or a party member's.
 * **Quest data** (`GetTitleForQuestID`, `RequestLoadQuestByID`,
   `HaveQuestData`, `GetQuestInfo`, `GetQuestObjectives`,
-  `GetQuestTagInfo`, `CanAbandonQuest`, `ShouldShowQuestRewards`, the
-  `C_QuestInfoSystem` reward calls) read a
+  `GetQuestTagInfo`, `CanAbandonQuest`, `ShouldShowQuestRewards`,
+  `GetQuestLogRewardXP`, the `C_QuestInfoSystem` reward calls) read a
   quest's details, which the client keeps for any quest it has seen, even
   one not in your log. The client asks the server for a quest it has not
   seen; the details arrive a moment later.
@@ -317,6 +317,27 @@ then asks the server for them (see `HaveQuestData`).
 
 A missing or non-number `questID` raises
 `Usage: local shouldShow = C_QuestLog.ShouldShowQuestRewards(questID)`.
+
+## `GetQuestLogRewardXP([questID])`
+
+Returns the experience you get for handing in the quest, at your current
+level. Without a number it is the quest selected in the quest log. With
+`questID` it is any quest, in your log or not.
+
+```lua
+print(GetQuestLogRewardXP(70)) -- Hare Today, Gone Tomorrow
+print(GetQuestLogRewardXP())   -- the selected quest
+```
+
+The amount includes your auras that raise quest experience. Recruit-a-Friend
+triples it for each linked friend in your party within 100 yards, while you
+are below level 60. When the quest has a level, it counts only if the quest
+is not grey for you or the friend, and both of you have the level the quest
+needs. At the maximum level it is `0`.
+
+For a `questID` whose details the client does not have yet, it returns `0`
+and asks the server for them; `QUEST_LOG_UPDATE` fires when they arrive (see
+`HaveQuestData`). A `questID` of 0 or below returns `0`.
 
 ## `C_QuestLog.IsQuestFromContentPush(questID)`
 

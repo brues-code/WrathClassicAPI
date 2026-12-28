@@ -2501,6 +2501,10 @@ enum Offsets {
     // +0x14; IsQuestCompleteEx (0x005E0EA0) tests the template flags at +0x50.
     OFF_QUEST_INFO_ID                  = 0x14,
     OFF_QUEST_FLAGS                    = 0x50,
+    // The quest's level (-1: the player's own level) and the level it needs,
+    // as Script_GetQuestLogRewardXP reads them.
+    OFF_QUEST_LEVEL                    = 0x08,
+    OFF_QUEST_MIN_LEVEL                = 0x0C,
     QUEST_FLAG_HIDDEN_REWARDS          = 0x200,
     // The reward spell the quest shows, and the spell cast on the player when
     // it is handed in (a "learn" spell teaches the shown one), as
@@ -2823,6 +2827,37 @@ enum Offsets {
     FUN_SCRIPT_ADD_QUEST_WATCH         = 0x005E67C0,
     FUN_SCRIPT_REMOVE_QUEST_WATCH      = 0x005DF700,
     FUN_QUESTLOG_INITIALIZE_GAME       = 0x005E71A0,
+
+    // Script_GetQuestLogRewardXP `int __cdecl(lua_State *)`: the selected
+    // quest's XP reward, no arguments. Below PLAYER_FIELD_MAX_LEVEL it is
+    // CalculateExperience(questID, level), tripled for each party member
+    // that passes the Recruit-a-Friend test while the player is below 60,
+    // then scaled by GetQuestXPMultiplier and rounded; 0 at the max level.
+    // A member counts when it is a player object, IsRAFPlayer, and within
+    // VAR_QUEST_RAF_RANGE_SQ of the player (DistanceSquaredToPos with its
+    // GetPosition); for a quest with a level, both levels must also be at
+    // most questLevel + GetQuestGreenRange and at least the quest's
+    // OFF_QUEST_MIN_LEVEL. Its helpers:
+    //   CalculateExperience `int __cdecl(int questID, int level)`: the
+    //     QuestXP.dbc reward for the quest at that level, rounded as the
+    //     quest log shows it; 0 for an uncached quest.
+    //   CGPlayer_C::IsRAFPlayer `bool __stdcall(uint64 guid)` (AL).
+    //   CGObject_C::DistanceSquaredToPos `float __thiscall(object, const
+    //     float pos[3])`: from the object's GetPosition.
+    //   CGUnit::GetQuestGreenRange `int __fastcall(const void *const
+    //     *unitFields)`: ECX = unit + OFF_UNIT_DESCRIPTOR, by the unit's
+    //     level.
+    //   CGPlayer_C::GetQuestXPMultiplier `float __thiscall(player)`: 1 plus
+    //     the player's SPELL_AURA_MOD_XP_QUEST_PCT auras.
+    // VAR_QUEST_RAF_RANGE_SQ is a float, 0x461C4000 = 10000.0 (100 yards).
+    FUN_SCRIPT_GET_QUEST_LOG_REWARD_XP = 0x005E49B0,
+    VAR_QUEST_RAF_RANGE_SQ             = 0x00AD1238,
+    FUN_QUEST_CALCULATE_EXPERIENCE     = 0x005E0420,
+    FUN_PLAYER_IS_RAF_PLAYER           = 0x006D7590,
+    FUN_OBJECT_DISTANCE_SQUARED_TO_POS = 0x004F61D0,
+    FUN_UNIT_QUEST_GREEN_RANGE         = 0x0058AAB0,
+    FUN_PLAYER_QUEST_XP_MULTIPLIER     = 0x007246A0,
+    QUEST_RAF_MAX_LEVEL                = 60,
     // QUEST_ACCEPTED: QuestAcceptCallback (0x006DF2B0) and the quest log
     // slot watcher OnUpdateQuest (0x006DF370) fire it through
     // FrameScript_SignalEvent with "%d", GetQuestIndex(questID), after the
@@ -4806,6 +4841,7 @@ enum Offsets {
     OFF_UNIT_FIELD_DISPLAYID = 0xF4,
     OFF_UNIT_FIELD_NATIVEDISPLAYID = 0xF8,
     OFF_PLAYER_FIELD_FLAGS = 0x08, // 0x400 helm hidden, 0x800 cloak hidden
+    OFF_PLAYER_FIELD_MAX_LEVEL = 0x11AC, // PLAYER_FIELD_MAX_LEVEL
     PLAYER_FLAG_GHOST = 0x10,      // in OFF_PLAYER_FIELD_FLAGS; Script_UnitIsGhost
     OFF_PLAYER_FIELD_GUILD_ID = 0x0C,
     OFF_PLAYER_FIELD_SKIN = 0x14,
