@@ -48,6 +48,9 @@
 // Turning clicks off takes the frame out of the press, so it gets no
 // release; turning motion off or on picks the focus again, so the frame gets
 // OnLeave or OnEnter. The setters are protected, as EnableMouse is.
+//
+// The two hooks also carry Input::GlobalMouse: GLOBAL_MOUSE_DOWN before the
+// press, GLOBAL_MOUSE_UP after every pressed frame's release.
 
 #include "frame/MouseInput.h"
 
@@ -58,6 +61,7 @@
 #include "frame/Methods.h"
 #include "frame/MotionFocus.h"
 #include "frame/Protection.h"
+#include "input/GlobalMouse.h"
 #include "ui/FrameObject.h"
 #include "xml/FrameLoad.h"
 #include "xml/Node.h"
@@ -197,6 +201,7 @@ Handler_t g_origUp = nullptr;
 
 int __cdecl OnMouseDown_h(const void *eventData, void *topArg) {
     auto *top = static_cast<uint8_t *>(topArg);
+    Input::GlobalMouse::Press(eventData, top);
     if (g_users == 0 && g_extras.empty())
         return g_origDown(eventData, top);
     const MouseEvent evt(eventData, Offsets::EVENT_MOUSE_DOWN);
@@ -222,12 +227,14 @@ int __cdecl OnMouseDown_h(const void *eventData, void *topArg) {
 }
 
 int __cdecl OnMouseUp_h(const void *eventData, void *top) {
+    const Input::GlobalMouse::Release release(eventData, top);
     const int result = g_origUp(eventData, top);
     if (!g_extras.empty()) {
         RunExtras(Offsets::VTBL_FRAME_ON_LAYER_MOUSE_UP, MouseEvent(eventData, Offsets::EVENT_MOUSE_UP));
         if (ButtonsDown(eventData) == 0)
             g_extras.clear();
     }
+    release.Fire(result);
     return result;
 }
 

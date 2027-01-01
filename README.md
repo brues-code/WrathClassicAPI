@@ -287,6 +287,7 @@ See [Console](docs/api/Console.md) for details.
 | `FACTION_STANDING_CHANGED` | `factionID, newStanding, repGained` | Once per reputation change, after the "+N reputation" message. `repGained` is the signed delta. Does not fire for the initial faction sync at login |
 | `FRAMESTACK_VISIBILITY_UPDATED` | *(none)* | At the start of the next frame after one or more `fstack_*` cvars change |
 | `GET_ITEM_INFO_RECEIVED` | `itemID, success` | When item data loads that a lookup (`GetItemInfo`, the `C_Item.Get*ByID` getters) found missing from the cache |
+| `GLOBAL_MOUSE_DOWN` / `GLOBAL_MOUSE_UP` | `button` | When you press or release a mouse button: on a frame, on the world, or while you turn the camera. `button` is the name `OnClick` gets. `DOWN` fires before the frame's `OnMouseDown`, `UP` after its `OnMouseUp` |
 | `GROUP_JOINED` / `GROUP_FORMED` / `GROUP_LEFT` | `category` | When you join (`JOINED`, then `FORMED`) or leave a group. `category` is `LE_PARTY_CATEGORY_HOME` for your own group or `LE_PARTY_CATEGORY_INSTANCE` for a battleground or arena group |
 | `GROUP_ROSTER_UPDATE` | *(none)* | Once at the end of a frame in which your group changed: members, leader, loot method, raid subgroups, or joining or leaving a group |
 | `HEARTHSTONE_BOUND` | *(none)* | Each time you bind your hearthstone, including a rebind at the same inn. `GetBindLocation()` already returns the new location |

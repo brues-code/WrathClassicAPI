@@ -151,6 +151,45 @@ f:SetScript("OnEvent", function(self, event, itemID, success)
 end)
 ```
 
+## `GLOBAL_MOUSE_DOWN` / `GLOBAL_MOUSE_UP` events
+
+Payload: `button`
+
+`GLOBAL_MOUSE_DOWN` fires when you press a mouse button, and
+`GLOBAL_MOUSE_UP` fires when you release one. The events fire for a click on
+a frame, a click on the game world, and a click while you turn the camera
+with the mouse. `button` is the name of the button: the same name that
+`OnClick` and `OnMouseDown` receive.
+
+| `button` | Button |
+|---|---|
+| `"LeftButton"` | Left button |
+| `"RightButton"` | Right button |
+| `"MiddleButton"` | Middle button |
+| `"Button4"` to `"Button31"` | Other buttons, for example the side buttons |
+
+- `GLOBAL_MOUSE_DOWN` fires before the frame under the cursor gets its
+  `OnMouseDown`. `GLOBAL_MOUSE_UP` fires after the frames that got the press
+  get their `OnMouseUp`.
+- A press during a loading screen or a screen fade, or a press on the open
+  console, does not fire `GLOBAL_MOUSE_DOWN`. Its release can still fire
+  `GLOBAL_MOUSE_UP`.
+- A `GLOBAL_MOUSE_UP` can come without a `GLOBAL_MOUSE_DOWN` before it, for
+  example when you press a button over another window and release it over
+  the game.
+- A release that ends the drag of a frame by its title region does not fire
+  `GLOBAL_MOUSE_UP`.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterEvent("GLOBAL_MOUSE_DOWN")
+f:SetScript("OnEvent", function(self, event, button)
+    if MyMenu:IsShown() and not MyMenu:IsMouseOver() then
+        MyMenu:Hide()
+    end
+end)
+```
+
 ## `GROUP_JOINED` / `GROUP_FORMED` / `GROUP_LEFT` events
 
 Payload: `category`

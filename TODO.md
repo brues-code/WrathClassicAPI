@@ -219,8 +219,7 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       interactions (`CONFIRM_XP_LOSS`, `CONFIRM_BINDER`). Plan in ClassicAPI
       `docs/notes/player-interaction-3802.md`. S–M.
 - [x] ★ `INSPECT_READY(inspecteeGUID)`. `src/inspect/Ready.cpp`.
-- [ ] ★ `GLOBAL_MOUSE_DOWN`/`GLOBAL_MOUSE_UP` (menus close on them).
-      `[C]` `input/GlobalMouse.cpp`. S.
+- [x] ★ `GLOBAL_MOUSE_DOWN`/`GLOBAL_MOUSE_UP`. `src/input/GlobalMouse.cpp`.
 - [x] `PLAYER_IN_COMBAT_CHANGED`, `PLAYER_LEVEL_CHANGED`, `UI_SCALE_CHANGED`,
       `PVP_TIMER_UPDATE`, `LEARNED_SPELL_IN_SKILL_LINE`,
       `PLAYER_MOUNT_DISPLAY_CHANGED`, `UNIT_TARGETABLE_CHANGED`.

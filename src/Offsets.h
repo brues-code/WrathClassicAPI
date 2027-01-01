@@ -5483,6 +5483,12 @@ enum Offsets {
     //     whether no frame took the move.
     OFF_SIMPLE_TOP_MOUSE_DATA = 0x1210, // m_mousePosition, the whole EVENT_DATA_MOUSE
     OFF_SIMPLE_TOP_MOVING_FRAME = 0xD0C,
+    // m_moveResizeReason: why m_moveResizeFrame moves. LAYOUT (the Ctrl/Alt
+    // layout drag) and TITLE (a title region) start on a press; OnMouseUp then
+    // only stops the move. SCRIPT is StartMoving / StartSizing.
+    OFF_SIMPLE_TOP_MOVE_RESIZE_REASON = 0xD10,
+    MOVE_RESIZE_REASON_LAYOUT = 1,
+    MOVE_RESIZE_REASON_TITLE = 2,
     OFF_SIMPLE_TOP_MOUSE_MOVE_CALLBACK = 0x123C,
     FUN_SIMPLETOP_MOVE_FRAME = 0x00493CE0, // __thiscall(top, const CMouseEvent *), ret 4
     VAR_MOUSE_EVENT_TIME = 0x00B499A4,
@@ -5513,6 +5519,8 @@ enum Offsets {
     OFF_MOUSE_EVENT_ID = 0x8,
     OFF_MOUSE_EVENT_DATA = 0x10,
     MOUSE_EVENT_DATA_SIZE = 0x24,
+    OFF_MOUSE_DATA_MODE = 0x0,
+    MOUSE_MODE_RELATIVE = 1, // mouse-look: the cursor hidden, moves as deltas
     OFF_MOUSE_DATA_BUTTON = 0x4,
     OFF_MOUSE_DATA_BUTTONS_DOWN = 0x8,
     EVENT_MOUSE_DOWN = 0x400500C8,
@@ -6691,6 +6699,10 @@ enum Offsets {
     // none): LeftButton 1, MiddleButton 2, RightButton 4, Button4..Button31
     // 8..0x40000000. Case-insensitive.
     FUN_STRING_TO_MOUSE_BUTTON = 0x007DC010,
+    // GetMouseButtonName — the button's bit in EAX, its name in EAX:
+    // "LeftButton", "MiddleButton", "RightButton", "Button4".."Button31", or
+    // "UNKNOWN". The name OnClick, OnMouseDown and OnMouseUp receive.
+    FUN_MOUSE_BUTTON_TO_STRING = 0x0096F530,
     // CGGameUI::IsKeyDown — `int __cdecl(KEY)`: while a key binding runs
     // (CGUIBindings::m_keyStateOverride), a modifier (0..5) reads the
     // binding's held-modifier mask, so the binding's own modifiers read up;

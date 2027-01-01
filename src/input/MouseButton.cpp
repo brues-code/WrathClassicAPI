@@ -29,4 +29,16 @@ uint32_t FromName(const char *name) {
     return button;
 }
 
+// The namer takes the bit in EAX and returns the name in EAX.
+const char *Name(uint32_t button) {
+    const uint32_t fn = Offsets::FUN_MOUSE_BUTTON_TO_STRING;
+    const char *name;
+    __asm {
+        mov eax, button
+        call fn
+        mov name, eax
+    }
+    return name;
+}
+
 } // namespace Input::MouseButton

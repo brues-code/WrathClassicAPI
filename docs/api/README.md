@@ -137,6 +137,7 @@ installation and build instructions.
   - [`BAG_UPDATE_DELAYED` event](Events.md#bag_update_delayed-event)
   - [`CURSOR_CHANGED` event](Events.md#cursor_changed-event)
   - [`GET_ITEM_INFO_RECEIVED` event](Events.md#get_item_info_received-event)
+  - [`GLOBAL_MOUSE_DOWN` / `GLOBAL_MOUSE_UP` events](Events.md#global_mouse_down--global_mouse_up-events)
   - [`GROUP_JOINED` / `GROUP_FORMED` / `GROUP_LEFT` events](Events.md#group_joined--group_formed--group_left-events)
   - [`GROUP_ROSTER_UPDATE` event](Events.md#group_roster_update-event)
   - [`HEARTHSTONE_BOUND` event](Events.md#hearthstone_bound-event)

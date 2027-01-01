@@ -22,4 +22,8 @@ namespace Input::MouseButton {
 // RightButton 4, Button4..Button31 8..0x40000000; case-insensitive.
 uint32_t FromName(const char *name);
 
+// The engine's GetMouseButtonName (FUN_MOUSE_BUTTON_TO_STRING): the name of a
+// button's bit, the one OnClick receives, or "UNKNOWN".
+const char *Name(uint32_t button);
+
 } // namespace Input::MouseButton
