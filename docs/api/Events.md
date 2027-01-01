@@ -656,3 +656,29 @@ f:SetScript("OnEvent", function(self, event, unitTarget)
     print(UnitName(unitTarget), "selectable state changed")
 end)
 ```
+
+## `INSPECT_READY` event
+
+Payload: `inspecteeGUID`
+
+Fires when the inspect data of a player arrives after `NotifyInspect(unit)`.
+`inspecteeGUID` is the GUID of that player, in the form `UnitGUID` gives.
+
+When the event fires, the game has the player's talents and equipped items.
+`GetInventoryItemLink(unit, slot)` and the talent functions with
+`isInspect` give the new data. `INSPECT_TALENT_READY` fires before it.
+
+Data for a player other than the last one that `NotifyInspect` asked for
+does not fire the event. After `ClearInspectPlayer()`, no data fires it
+until the next `NotifyInspect`.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterEvent("INSPECT_READY")
+f:SetScript("OnEvent", function(self, event, inspecteeGUID)
+    if UnitGUID("target") == inspecteeGUID then
+        print(GetInventoryItemLink("target", 1))
+    end
+end)
+NotifyInspect("target")
+```

@@ -335,6 +335,7 @@ See [Console](docs/api/Console.md) for details.
 | `PLAYER_MOUNT_DISPLAY_CHANGED` | *(none)* | When you mount, dismount or change to a different mount |
 | `UNIT_TARGETABLE_CHANGED` | `unitTarget` | When a unit becomes selectable or stops being selectable, once per frame for each token that names the unit |
 | `PLAYER_INTERACTION_MANAGER_FRAME_SHOW` / `PLAYER_INTERACTION_MANAGER_FRAME_HIDE` | `type` | When the window of an NPC, a player or an object opens or closes, right after its own open or close event. `type` is an `Enum.PlayerInteractionType` value |
+| `INSPECT_READY` | `inspecteeGUID` | When the talents and equipped items of the player that `NotifyInspect` asked for arrive, after `INSPECT_TALENT_READY` |
 
 </details>
 

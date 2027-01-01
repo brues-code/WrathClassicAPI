@@ -352,6 +352,16 @@ enum Offsets {
     EVENT_PETITION_VENDOR_SHOW = 481,
     EVENT_GUILDBANKFRAME_OPENED = 536,
 
+    // Inspect. CGCharacterInfo::m_inspectTarget: the GUID NotifyInspect asked
+    // for (CGCharacterInfo::SetInspectTarget); ClearInspectPlayer zeroes it.
+    // Packet_SMSG_INSPECT_TALENT — `int __cdecl(void *, int msgID, uint time,
+    // CDataStore *)`: the server's answer to NotifyInspect (talents, then the
+    // equipped items). For the inspect target only, it stores the talents,
+    // fires INSPECT_TALENT_READY (its only fire), then stores the items.
+    VAR_INSPECT_TARGET_GUID = 0x00C24220,
+    FUN_PACKET_SMSG_INSPECT_TALENT = 0x006CE0C0,
+    EVENT_INSPECT_TALENT_READY = 556,
+
     // Item-data cache. The engine's `DBCache<ItemStats_C>::GetRecord`
     // — `__thiscall(this, itemID, *guid, callback, param, unique)`.
     // With `callback == nullptr`, returns the cached record or NULL

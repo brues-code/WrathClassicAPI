@@ -162,6 +162,7 @@ installation and build instructions.
   - [`LEARNED_SPELL_IN_SKILL_LINE` event](Events.md#learned_spell_in_skill_line-event)
   - [`PLAYER_MOUNT_DISPLAY_CHANGED` event](Events.md#player_mount_display_changed-event)
   - [`UNIT_TARGETABLE_CHANGED` event](Events.md#unit_targetable_changed-event)
+  - [`INSPECT_READY` event](Events.md#inspect_ready-event)
 
 - [Expansion](Expansion.md)
   - [`GetClassicExpansionLevel()`](Expansion.md#getclassicexpansionlevel)

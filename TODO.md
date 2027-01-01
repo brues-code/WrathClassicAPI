@@ -218,9 +218,7 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       `IsReplacingUnit`, and the spirit healer (18) and binder (20)
       interactions (`CONFIRM_XP_LOSS`, `CONFIRM_BINDER`). Plan in ClassicAPI
       `docs/notes/player-interaction-3802.md`. S–M.
-- [ ] ★ `INSPECT_READY(inspecteeGUID)`. 3.3.5 fires only `INSPECT_TALENT_READY`
-      with no GUID. Fire it from the inspect-result path with the GUID that
-      `NotifyInspect` asked for. Tsoukie: `Util/Specialization.lua`. S.
+- [x] ★ `INSPECT_READY(inspecteeGUID)`. `src/inspect/Ready.cpp`.
 - [ ] ★ `GLOBAL_MOUSE_DOWN`/`GLOBAL_MOUSE_UP` (menus close on them).
       `[C]` `input/GlobalMouse.cpp`. S.
 - [x] `PLAYER_IN_COMBAT_CHANGED`, `PLAYER_LEVEL_CHANGED`, `UI_SCALE_CHANGED`,
