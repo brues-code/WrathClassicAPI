@@ -5095,6 +5095,17 @@ enum Offsets {
     // the one before. Keeps each record's fade state at the bottom.
     FUN_SMF_SCROLL_MESSAGES = 0x00969FA0,
     FUN_SMF_CLEAR = 0x00969960,          // __thiscall(smf)
+    // ScrollUp / ScrollDown — `int __thiscall(smf)`: one line toward the oldest
+    // / newest message, 1 when it moved. At its end (ScrollUp: the top flag,
+    // ScrollDown: the bottom flag) each runs RefreshMessages and returns 0.
+    FUN_SMF_SCROLL_UP = 0x0096A8A0,
+    FUN_SMF_SCROLL_DOWN = 0x0096A8E0,
+    // RefreshMessages — `__thiscall(smf)`: each shown line at full alpha and
+    // shown, its display and fade times from the start.
+    FUN_SMF_REFRESH_MESSAGES = 0x00969410,
+    // SetInsertMode — `__thiscall(smf, int mode)`, ret 4: 0 top, 1 bottom, then
+    // UpdateRect. Lines keep the anchors they were made with.
+    FUN_SMF_SET_INSERT_MODE = 0x0096A9D0,
     // RemoveLinesByAccessID — `__thiscall(smf, int accessID)`, ret 4: compacts
     // the kept records forward in ring order from the oldest. Its only caller is
     // Script_RemoveMessagesByAccessID (0x00973270).

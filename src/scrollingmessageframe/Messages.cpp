@@ -46,6 +46,7 @@
 #include "Game.h"
 #include "Offsets.h"
 #include "scrollingmessageframe/Methods.h"
+#include "scrollingmessageframe/Ring.h"
 #include "storm/Memory.h"
 #include "ui/FrameObject.h"
 
@@ -60,60 +61,29 @@ namespace ScrollingMessageFrame::Messages {
 
 namespace {
 
+using namespace ScrollingMessageFrame::Ring;
+
 constexpr const char *kStoreKey = "WrathClassicAPI.ScrollingMessageFrame.values";
 constexpr int kFirstExtra = 6; // self, text, r, g, b, then the values kept with the message
 
 using AddMessage_t = void(__fastcall *)(void *smf, void *, const char *text, const uint32_t *color, int typeID,
                                         int addToTop, int accessID, int extraData);
-using ScrollMessages_t = void(__fastcall *)(void *smf, void *, int scroll);
 using Clear_t = void(__fastcall *)(void *smf, void *);
 using RemoveLines_t = void(__fastcall *)(void *smf, void *, int accessID);
 using SetColor_t = void(__fastcall *)(uint32_t *color, void *, float a, float r, float g, float b);
 
-template <typename T> T &At(void *object, uintptr_t offset) {
-    return *reinterpret_cast<T *>(static_cast<uint8_t *>(object) + offset);
-}
-
-void *Self(void *L) { return UI::FrameObject::ResolveSelf(L, UI::FrameObject::TypeId(Offsets::VAR_SMF_OBJECT_TYPE)); }
-
-int &Count(void *smf) { return At<int>(smf, Offsets::OFF_SMF_NUM_MESSAGES); }
-int Max(void *smf) { return At<int>(smf, Offsets::OFF_SMF_MAX_MESSAGES); }
-int &Newest(void *smf) { return At<int>(smf, Offsets::OFF_SMF_CURRENT_LINE); }
-int &Scroll(void *smf) { return At<int>(smf, Offsets::OFF_SMF_CURRENT_SCROLL); }
-uint8_t *Records(void *smf) { return At<uint8_t *>(smf, Offsets::OFF_SMF_LINES); }
-uint8_t *Record(void *smf, int record) { return Records(smf) + record * Offsets::SMF_LINE_STRIDE; }
-template <typename T> T &Field(void *smf, int record, uintptr_t offset) { return At<T>(Record(smf, record), offset); }
-
-// The record of message `index`, 1 the oldest.
-int RecordOf(void *smf, int index) {
-    const int record = Newest(smf) - Count(smf) + index;
-    return record < 0 ? record + Max(smf) : record;
-}
-
-// The lines between the newest message and the bottom line, in ring order.
-int ScrollOffset(void *smf) {
-    if (Newest(smf) < 0)
-        return 0;
-    const int offset = Newest(smf) - Scroll(smf);
-    return offset < 0 ? offset + Max(smf) : offset;
-}
-
-void Layout(void *smf, int scroll) {
-    reinterpret_cast<ScrollMessages_t>(Offsets::FUN_SMF_SCROLL_MESSAGES)(smf, nullptr, scroll);
-}
-
 // What a Lua callback can change under a walk: the record array (SetMaxLines
 // makes a new one), the limit, the count and the newest record.
-struct Ring {
+struct Snapshot {
     const uint8_t *records;
     int max;
     int count;
     int newest;
 };
 
-Ring RingOf(void *smf) { return {Records(smf), Max(smf), Count(smf), Newest(smf)}; }
+Snapshot SnapshotOf(void *smf) { return {Records(smf), Max(smf), Count(smf), Newest(smf)}; }
 
-bool SameRing(const Ring &a, const Ring &b) {
+bool Same(const Snapshot &a, const Snapshot &b) {
     return a.records == b.records && a.max == b.max && a.count == b.count && a.newest == b.newest;
 }
 
@@ -213,7 +183,7 @@ void Rotate(void *L, void *smf, int span, int by) {
     Newest(smf) = moved(Newest(smf));
     Scroll(smf) = moved(Scroll(smf));
     auto *nodes = At<uint8_t *>(smf, Offsets::OFF_SMF_DISPLAY_NODES);
-    const int shown = At<int>(smf, Offsets::OFF_SMF_NUM_DISPLAYED);
+    const int shown = NumDisplayed(smf);
     for (int i = 0; i < shown; ++i) {
         auto &line = At<RecordBytes *>(nodes + i * Offsets::SMF_DISPLAY_NODE_STRIDE, Offsets::OFF_SMF_DISPLAY_NODE_LINE);
         if (line != nullptr)
@@ -512,7 +482,7 @@ int __cdecl Script_RemoveMessagesByPredicate(void *L) {
     const int top = GetTop(L);
     const int errfunc = PushErrorHandler(L);
     const int base = GetTop(L);
-    const Ring ring = RingOf(smf);
+    const Snapshot ring = SnapshotOf(smf);
     std::vector<uint8_t> remove(static_cast<size_t>(count), 0);
     int kept = count;
     for (int i = 0; i < count; ++i) {
@@ -524,7 +494,7 @@ int __cdecl Script_RemoveMessagesByPredicate(void *L) {
             --kept;
         }
         SetTop(L, base);
-        if (!SameRing(RingOf(smf), ring)) {
+        if (!Same(SnapshotOf(smf), ring)) {
             SetTop(L, top);
             return 0;
         }
@@ -606,7 +576,7 @@ int __cdecl Script_TransformMessages(void *L) {
     const int top = GetTop(L);
     const int errfunc = PushErrorHandler(L);
     const int base = GetTop(L);
-    const Ring ring = RingOf(smf);
+    const Snapshot ring = SnapshotOf(smf);
     bool changed = false;
     for (int i = 1; i <= count; ++i) {
         const int record = RecordOf(smf, i);
@@ -614,14 +584,14 @@ int __cdecl Script_TransformMessages(void *L) {
         PushValue(L, 2);
         const bool selected = PCall(L, PushMessage(L, smf, record), 1, errfunc) == 0 && ToBoolean(L, -1) != 0;
         SetTop(L, base);
-        if (!SameRing(RingOf(smf), ring))
+        if (!Same(SnapshotOf(smf), ring))
             break;
         if (!selected)
             continue;
         CheckStack(L, 2);
         PushValue(L, 3);
         const bool transformed = PCall(L, PushMessage(L, smf, record), MULTRET, errfunc) == 0;
-        if (!SameRing(RingOf(smf), ring))
+        if (!Same(SnapshotOf(smf), ring))
             break;
         if (transformed) {
             // text, r, g, b at base+1..base+4, nil where fewer came back. A
@@ -672,19 +642,19 @@ int __cdecl Script_AdjustMessageColors(void *L) {
     if (count <= 0)
         return 0;
     const int top = GetTop(L);
-    const Ring ring = RingOf(smf);
+    const Snapshot ring = SnapshotOf(smf);
     bool changed = false;
     for (int i = 1; i <= count; ++i) {
         const int record = RecordOf(smf, i);
         CheckStack(L, 2);
         PushValue(L, 2);
         if (PCall(L, PushMessage(L, smf, record), 4, 0) != 0) {
-            if (changed && SameRing(RingOf(smf), ring))
+            if (changed && Same(SnapshotOf(smf), ring))
                 Layout(smf, Scroll(smf));
             RawError(L);
             return 0;
         }
-        if (!SameRing(RingOf(smf), ring)) {
+        if (!Same(SnapshotOf(smf), ring)) {
             SetTop(L, top);
             break;
         }

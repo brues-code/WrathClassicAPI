@@ -129,3 +129,73 @@ ChatFrame1:AdjustMessageColors(function(text, r, g, b)
     return false
 end)
 ```
+
+## `smf:GetScrollOffset()` / `smf:GetMaxScrollRange()` / `smf:ScrollByAmount(amount)`
+
+The scroll offset is the number of lines that the frame is scrolled away from
+the newest message. When the frame is not scrolled, the offset is 0.
+
+- `GetMaxScrollRange()` returns `GetNumMessages() - 1`, or 0 for an empty
+  frame. At that offset, the oldest message is the bottom line.
+- `ScrollByAmount(amount)` adds `amount` to the offset. A positive amount
+  scrolls to older messages. The function stops where `ScrollUp()` and
+  `ScrollDown()` stop: after the oldest message shows on the frame, the offset
+  does not increase. As a result, the offset can stay less than
+  `GetMaxScrollRange()`.
+- `ScrollByAmount` also shows the faded lines again, also when the offset does
+  not change.
+- If `amount` is not a number, `ScrollByAmount` gives an error.
+
+```lua
+ChatFrame1:ScrollByAmount(3)      -- 3 lines up
+ChatFrame1:GetScrollOffset()      -- 3
+ChatFrame1:ScrollByAmount(-100)   -- back to the newest message
+```
+
+## `smf:GetNumVisibleLines()` / `smf:GetPagingScrollAmount()`
+
+`GetNumVisibleLines()` returns the number of lines that the frame has room for
+at its scroll position, the same value as `GetNumLinesDisplayed()`.
+`GetPagingScrollAmount()` returns one line less than that, and at least 1: the
+distance that a page scroll moves while one line stays on screen.
+
+```lua
+-- page up with the mouse wheel and Shift
+frame:SetScript("OnMouseWheel", function(self, delta)
+    if IsShiftKeyDown() then
+        delta = delta * self:GetPagingScrollAmount()
+    end
+    self:ScrollByAmount(delta)
+end)
+```
+
+## `smf:ResetAllFadeTimes()`
+
+Shows the lines at full alpha, including lines that have faded out. Their fade
+starts again from the beginning.
+
+```lua
+ChatFrame1:ResetAllFadeTimes()
+```
+
+## `smf:SetInsertMode(mode)`
+
+The insert mode tells where the newest message shows. `mode` is one of these
+values:
+
+| Value | Newest message |
+|---|---|
+| `SCROLLING_MESSAGE_FRAME_INSERT_MODE_BOTTOM` (2), or `"BOTTOM"` | At the bottom, with older messages above it. The default. |
+| `SCROLLING_MESSAGE_FRAME_INSERT_MODE_TOP` (1), or `"TOP"` | At the top, with older messages below it. |
+
+The names can be in any case. `GetInsertMode()` returns `"TOP"` or
+`"BOTTOM"`. Lines keep the mode they were made with, so set the mode before
+the frame shows messages, or call `Clear()` after the change. Any other value
+gives an error.
+
+```lua
+local f = CreateFrame("ScrollingMessageFrame", nil, UIParent)
+f:SetInsertMode(SCROLLING_MESSAGE_FRAME_INSERT_MODE_TOP)
+f:AddMessage("first")
+f:AddMessage("second")   -- shows above "first"
+```

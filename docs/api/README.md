@@ -394,6 +394,10 @@ installation and build instructions.
   - [`smf:RemoveMessagesByPredicate(predicate)`](ScrollingMessageFrame.md#smfremovemessagesbypredicatepredicate)
   - [`smf:BackFillMessage(text, [r, g, b,] ...)`](ScrollingMessageFrame.md#smfbackfillmessagetext-r-g-b-)
   - [`smf:AdjustMessageColors(transformFunction)`](ScrollingMessageFrame.md#smfadjustmessagecolorstransformfunction)
+  - [`smf:GetScrollOffset()` / `smf:GetMaxScrollRange()` / `smf:ScrollByAmount(amount)`](ScrollingMessageFrame.md#smfgetscrolloffset--smfgetmaxscrollrange--smfscrollbyamountamount)
+  - [`smf:GetNumVisibleLines()` / `smf:GetPagingScrollAmount()`](ScrollingMessageFrame.md#smfgetnumvisiblelines--smfgetpagingscrollamount)
+  - [`smf:ResetAllFadeTimes()`](ScrollingMessageFrame.md#smfresetallfadetimes)
+  - [`smf:SetInsertMode(mode)`](ScrollingMessageFrame.md#smfsetinsertmodemode)
 
 - [SecureCalls](SecureCalls.md)
   - [`securecallfunction(func, ...)`](SecureCalls.md#securecallfunctionfunc-)
