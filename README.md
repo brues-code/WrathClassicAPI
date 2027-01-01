@@ -277,65 +277,65 @@ See [Console](docs/api/Console.md) for details.
 
 | Event | Payload | When it fires |
 |-------|---------|---------------|
-| `GET_ITEM_INFO_RECEIVED` | `itemID, success` | When item data loads that a lookup (`GetItemInfo`, the `C_Item.Get*ByID` getters) found missing from the cache |
-| `ITEM_DATA_LOAD_RESULT`  | `itemID, success` | When item data requested with `C_Item.RequestLoadItemData(ByID)` is available — immediately if already cached. An item asked for both ways fires both events |
-| `QUEST_DATA_LOAD_RESULT` | `questID, success` | The engine has just filled the quest static-info cache for an **explicit** `C_QuestLog.RequestLoadQuestByID` call |
-| `BAG_UPDATE_DELAYED` | *(none)* | Once at the end of a frame in which one or more `BAG_UPDATE` events fired. Register for this event instead of `BAG_UPDATE` and rescan bags once per frame. During a loading screen, the event holds; the first in-world frame fires it once for the settled inventory |
-| `INVENTORY_SEARCH_UPDATE` | *(none)* | When `C_Container.SetItemSearch` changes the bag search |
-| `BAG_SLOT_FLAGS_UPDATED` | `slot` | When `C_Container.SetBagSlotFlag` changes an equipped bag's flags. `slot` is its `bagIndex` (1 to 4) |
-| `BANK_BAG_SLOT_FLAGS_UPDATED` | `slot` | When `C_Container.SetBagSlotFlag` changes a bank bag's flags. `slot` is the bank bag's number (1 to 7) |
+| `ACTION_RANGE_CHECK_UPDATE` | `slot, isInRange, checksRange` | When a slot with `C_ActionBar.EnableActionRangeCheck` on goes in or out of range of its target, and once after each enable |
+| `ACTION_USABLE_CHANGED` | `changes` | When the game refreshes which actions you can use and some changed, just before `ACTIONBAR_UPDATE_USABLE`. `changes` lists `{ slot, usable, noMana }` |
 | `BAG_NEW_ITEMS_UPDATED` | *(none)* | Each time a bag item gets the new flag that `C_NewItems.IsNewItem` reads, also when it has the flag already |
-| `FACTION_STANDING_CHANGED` | `factionID, newStanding, repGained` | Once per reputation change, after the "+N reputation" message. `repGained` is the signed delta. Does not fire for the initial faction sync at login |
-| `QUEST_TURNED_IN` | `questID, xpReward, moneyReward` | When the server confirms a quest turn-in. `xpReward` / `moneyReward` are the amounts actually granted, with the server's XP/money rates applied (copper for money; `xpReward` is 0 at max level) |
-| `QUEST_REMOVED` | `questID` | When a quest leaves the quest log for any reason — turned in, abandoned, or auto-failed |
-| `QUEST_ACCEPTED` | `questIndex, questID` | Has the questID after the quest log index: when you accept a quest, already in the log at `questIndex` |
-| `QUEST_WATCH_LIST_CHANGED` | `questID, added` | When `AddQuestWatch` adds a quest to the watch list or `RemoveQuestWatch` takes one off |
-| `SUPER_TRACKED_QUEST_CHANGED` | `superTrackedQuestID` | When `SetSuperTrackedQuestID` changes the super-tracked quest |
-| `PLAYER_SWING` | `swingDuration, swingType` | Each time one of your main-hand, off-hand or ranged attack timers resets. `swingDuration` is the seconds until that timer's next attack |
-| `PLAYER_SWING_RANGE_UPDATE` | `swingType, isInRange, checksRange` | When your target moves into or out of range for a swing type turned on with `C_SwingTimer.EnableRangeCheck` |
-| `SOUNDKIT_FINISHED` | `soundHandle` | When a sound played with `runFinishCallback` set to `true` ends |
-| `PLAYER_ENTERING_WORLD` | `isInitialLogin, isReloadingUi` | Has a payload: `isInitialLogin` is `true` on a login from character select, `isReloadingUi` is `true` after a `/reload`, and both are `false` after any other loading screen |
+| `BAG_SLOT_FLAGS_UPDATED` | `slot` | When `C_Container.SetBagSlotFlag` changes an equipped bag's flags. `slot` is its `bagIndex` (1 to 4) |
+| `BAG_UPDATE_DELAYED` | *(none)* | Once at the end of a frame in which one or more `BAG_UPDATE` events fired. Register for this event instead of `BAG_UPDATE` and rescan bags once per frame. During a loading screen, the event holds; the first in-world frame fires it once for the settled inventory |
+| `BANK_BAG_SLOT_FLAGS_UPDATED` | `slot` | When `C_Container.SetBagSlotFlag` changes a bank bag's flags. `slot` is the bank bag's number (1 to 7) |
 | `CURSOR_CHANGED` | `isDefault, newCursorType, oldCursorType, oldCursorVirtualID` | When the type of what the cursor holds changes. The types are `Enum.UICursorType` values |
-| `WEAPON_SLOT_CHANGED` | *(none)* | When the item in the main hand, off hand or ranged slot changes, at most once a frame. Relic changes don't fire it |
-| `HEARTHSTONE_BOUND` | *(none)* | Each time you bind your hearthstone, including a rebind at the same inn. `GetBindLocation()` already returns the new location |
-| `PLAYER_AVG_ITEM_LEVEL_UPDATE` | *(none)* | When the values `GetAverageItemLevel` returns change: you change your gear, can use other items, or the data of an item loads. At most once per frame |
-| `INCOMING_RESURRECT_CHANGED` | `unitTarget` | When a resurrection cast at a unit starts or stops, once for each token that names the unit. `UnitHasIncomingResurrection` returns the new value |
-| `GROUP_ROSTER_UPDATE` | *(none)* | Once at the end of a frame in which your group changed: members, leader, loot method, raid subgroups, or joining or leaving a group |
-| `GROUP_JOINED` / `GROUP_FORMED` / `GROUP_LEFT` | `category` | When you join (`JOINED`, then `FORMED`) or leave a group. `category` is `LE_PARTY_CATEGORY_HOME` for your own group or `LE_PARTY_CATEGORY_INSTANCE` for a battleground or arena group |
-| `UNIT_POWER_UPDATE` / `UNIT_POWER_FREQUENT` | `unitTarget, powerType` | When a unit's power of any type changes, once for each token that names the unit. `powerType` is a token such as `"MANA"` or `"RUNIC_POWER"` |
-| `UNIT_MAXPOWER` | `unitTarget, powerType` | When a unit's maximum power of any type changes, once for each token that names the unit |
+| `FACTION_STANDING_CHANGED` | `factionID, newStanding, repGained` | Once per reputation change, after the "+N reputation" message. `repGained` is the signed delta. Does not fire for the initial faction sync at login |
 | `FRAMESTACK_VISIBILITY_UPDATED` | *(none)* | At the start of the next frame after one or more `fstack_*` cvars change |
-| `UNIT_AURA_DELTA` | `unitTarget, updateInfo` | At most once per frame when a unit's auras change, once for each token that names the unit. `updateInfo` lists the auras added, changed and removed |
+| `GET_ITEM_INFO_RECEIVED` | `itemID, success` | When item data loads that a lookup (`GetItemInfo`, the `C_Item.Get*ByID` getters) found missing from the cache |
+| `GROUP_JOINED` / `GROUP_FORMED` / `GROUP_LEFT` | `category` | When you join (`JOINED`, then `FORMED`) or leave a group. `category` is `LE_PARTY_CATEGORY_HOME` for your own group or `LE_PARTY_CATEGORY_INSTANCE` for a battleground or arena group |
+| `GROUP_ROSTER_UPDATE` | *(none)* | Once at the end of a frame in which your group changed: members, leader, loot method, raid subgroups, or joining or leaving a group |
+| `HEARTHSTONE_BOUND` | *(none)* | Each time you bind your hearthstone, including a rebind at the same inn. `GetBindLocation()` already returns the new location |
+| `INCOMING_RESURRECT_CHANGED` | `unitTarget` | When a resurrection cast at a unit starts or stops, once for each token that names the unit. `UnitHasIncomingResurrection` returns the new value |
+| `INSPECT_READY` | `inspecteeGUID` | When the talents and equipped items of the player that `NotifyInspect` asked for arrive, after `INSPECT_TALENT_READY` |
+| `INVENTORY_SEARCH_UPDATE` | *(none)* | When `C_Container.SetItemSearch` changes the bag search |
+| `ITEM_DATA_LOAD_RESULT`  | `itemID, success` | When item data requested with `C_Item.RequestLoadItemData(ByID)` is available — immediately if already cached. An item asked for both ways fires both events |
+| `LEARNED_SPELL_IN_SKILL_LINE` | `spellID, skillLineIndex, isGuildPerkSpell` | When you learn a spell that goes into your spellbook, right after `LEARNED_SPELL_IN_TAB` |
+| `LOOT_HISTORY_AUTO_SHOW` | `rollID, isMasterLoot` | When a roll starts on an item that binds when picked up |
+| `LOOT_HISTORY_FULL_UPDATE` | *(none)* | When an item is added to the loot history, or old items are removed. Every index can be different |
+| `LOOT_HISTORY_ROLL_CHANGED` | `historyIndex, playerIndex` | When a player in the loot history selects need, greed, disenchant or pass, or rolls the dice |
+| `LOOT_HISTORY_ROLL_COMPLETE` | *(none)* | When an item in the loot history has a winner, or all players passed |
+| `LOSS_OF_CONTROL_ADDED` | `unitTarget, effectIndex` | When a loss-of-control effect on you starts, or its timer is extended. `effectIndex` is the effect's index for `C_LossOfControl.GetActiveLossOfControlData` |
+| `LOSS_OF_CONTROL_UPDATE` | `unitTarget` | Once in each frame in which a loss-of-control effect on you started, changed or ended |
 | `NAME_PLATE_CREATED` | `namePlateFrame` | The first time a nameplate frame is shown |
 | `NAME_PLATE_UNIT_ADDED` / `NAME_PLATE_UNIT_REMOVED` | `unitToken` | When a unit gets or loses a nameplate. `unitToken` is its `nameplateN` token |
+| `PLAYER_AVG_ITEM_LEVEL_UPDATE` | *(none)* | When the values `GetAverageItemLevel` returns change: you change your gear, can use other items, or the data of an item loads. At most once per frame |
+| `PLAYER_ENTERING_WORLD` | `isInitialLogin, isReloadingUi` | Has a payload: `isInitialLogin` is `true` on a login from character select, `isReloadingUi` is `true` after a `/reload`, and both are `false` after any other loading screen |
+| `PLAYER_IN_COMBAT_CHANGED` | `inCombat` | When you enter combat (right after `PLAYER_REGEN_DISABLED`) or leave it (right before `PLAYER_REGEN_ENABLED`) |
+| `PLAYER_INTERACTION_MANAGER_FRAME_SHOW` / `PLAYER_INTERACTION_MANAGER_FRAME_HIDE` | `type` | When the window of an NPC, a player or an object opens or closes, right after its own open or close event. `type` is an `Enum.PlayerInteractionType` value |
+| `PLAYER_LEVEL_CHANGED` | `oldLevel, newLevel, real` | When your level changes, after `PLAYER_LEVEL_UP`. `real` is always `true` |
+| `PLAYER_MOUNT_DISPLAY_CHANGED` | *(none)* | When you mount, dismount or change to a different mount |
 | `PLAYER_SOFT_ENEMY_CHANGED` / `PLAYER_SOFT_FRIEND_CHANGED` | *(none)* | When the `softenemy` / `softfriend` unit changes to a different unit, or to nothing |
 | `PLAYER_SOFT_INTERACT_CHANGED` | `oldTarget, newTarget` | When the `softinteract` object changes, and when you become able or unable to interact with it from where you stand (then both GUIDs are the same) |
 | `PLAYER_SOFT_TARGET_INTERACTION` | *(none)* | When `C_PlayerInteractionManager.InteractUnit` uses a `soft…` or `any…` token, for example from the Interact Key |
-| `LOSS_OF_CONTROL_ADDED` | `unitTarget, effectIndex` | When a loss-of-control effect on you starts, or its timer is extended. `effectIndex` is the effect's index for `C_LossOfControl.GetActiveLossOfControlData` |
-| `LOSS_OF_CONTROL_UPDATE` | `unitTarget` | Once in each frame in which a loss-of-control effect on you started, changed or ended |
-| `LOOT_HISTORY_FULL_UPDATE` | *(none)* | When an item is added to the loot history, or old items are removed. Every index can be different |
-| `LOOT_HISTORY_ROLL_CHANGED` | `historyIndex, playerIndex` | When a player in the loot history selects need, greed, disenchant or pass, or rolls the dice |
+| `PLAYER_SWING` | `swingDuration, swingType` | Each time one of your main-hand, off-hand or ranged attack timers resets. `swingDuration` is the seconds until that timer's next attack |
+| `PLAYER_SWING_RANGE_UPDATE` | `swingType, isInRange, checksRange` | When your target moves into or out of range for a swing type turned on with `C_SwingTimer.EnableRangeCheck` |
+| `PVP_TIMER_UPDATE` | `unitTarget` | When a player's PvP timer starts or runs out, once for each token that names the player, and for you when you log in |
+| `QUEST_ACCEPTED` | `questIndex, questID` | Has the questID after the quest log index: when you accept a quest, already in the log at `questIndex` |
+| `QUEST_DATA_LOAD_RESULT` | `questID, success` | The engine has just filled the quest static-info cache for an **explicit** `C_QuestLog.RequestLoadQuestByID` call |
+| `QUEST_REMOVED` | `questID` | When a quest leaves the quest log for any reason — turned in, abandoned, or auto-failed |
+| `QUEST_TURNED_IN` | `questID, xpReward, moneyReward` | When the server confirms a quest turn-in. `xpReward` / `moneyReward` are the amounts actually granted, with the server's XP/money rates applied (copper for money; `xpReward` is 0 at max level) |
+| `QUEST_WATCH_LIST_CHANGED` | `questID, added` | When `AddQuestWatch` adds a quest to the watch list or `RemoveQuestWatch` takes one off |
+| `SOUNDKIT_FINISHED` | `soundHandle` | When a sound played with `runFinishCallback` set to `true` ends |
+| `SUPER_TRACKED_QUEST_CHANGED` | `superTrackedQuestID` | When `SetSuperTrackedQuestID` changes the super-tracked quest |
+| `UI_SCALE_CHANGED` | *(none)* | Each time the interface scale is applied to `UIParent`: a `uiScale` or `useUiScale` change or a new window size, and once before `PLAYER_LOGIN` |
+| `UNIT_AURA_DELTA` | `unitTarget, updateInfo` | At most once per frame when a unit's auras change, once for each token that names the unit. `updateInfo` lists the auras added, changed and removed |
+| `UNIT_MAXPOWER` | `unitTarget, powerType` | When a unit's maximum power of any type changes, once for each token that names the unit |
+| `UNIT_POWER_UPDATE` / `UNIT_POWER_FREQUENT` | `unitTarget, powerType` | When a unit's power of any type changes, once for each token that names the unit. `powerType` is a token such as `"MANA"` or `"RUNIC_POWER"` |
+| `UNIT_TARGETABLE_CHANGED` | `unitTarget` | When a unit becomes selectable or stops being selectable, once per frame for each token that names the unit |
+| `UPDATE_OVERRIDE_ACTIONBAR` / `UPDATE_EXTRA_ACTIONBAR` | *(none)* | Once at the end of a frame in which the spell set that replaces your bar changed |
 | `UPDATE_POSSESS_BAR` | *(none)* | When you start or stop possessing a unit |
 | `UPDATE_VEHICLE_ACTIONBAR` | *(none)* | Each time the vehicle and possess bar is updated |
-| `UPDATE_OVERRIDE_ACTIONBAR` / `UPDATE_EXTRA_ACTIONBAR` | *(none)* | Once at the end of a frame in which the spell set that replaces your bar changed |
-| `ACTION_RANGE_CHECK_UPDATE` | `slot, isInRange, checksRange` | When a slot with `C_ActionBar.EnableActionRangeCheck` on goes in or out of range of its target, and once after each enable |
-| `ACTION_USABLE_CHANGED` | `changes` | When the game refreshes which actions you can use and some changed, just before `ACTIONBAR_UPDATE_USABLE`. `changes` lists `{ slot, usable, noMana }` |
-| `LOOT_HISTORY_ROLL_COMPLETE` | *(none)* | When an item in the loot history has a winner, or all players passed |
-| `LOOT_HISTORY_AUTO_SHOW` | `rollID, isMasterLoot` | When a roll starts on an item that binds when picked up |
-| `VOICE_CHAT_TTS_VOICES_UPDATE` | *(none)* | When the installed text-to-speech voices change |
-| `VOICE_CHAT_TTS_SPEAK_TEXT_UPDATE` | `status, utteranceID` | At once after `C_VoiceChat.SpeakText`, with `status` `Enum.VoiceTtsStatusCode.InputTextEnqueued` |
-| `VOICE_CHAT_TTS_PLAYBACK_STARTED` / `VOICE_CHAT_TTS_PLAYBACK_FINISHED` | `utteranceID` | When the speech starts to play, and when it has played to its end |
 | `VOICE_CHAT_TTS_PLAYBACK_BOOKMARK` | `utteranceID, bookmarkName` | When the speech reaches a `<bookmark>` tag |
 | `VOICE_CHAT_TTS_PLAYBACK_FAILED` | `utteranceID, status` | When the speech cannot play |
-| `PLAYER_IN_COMBAT_CHANGED` | `inCombat` | When you enter combat (right after `PLAYER_REGEN_DISABLED`) or leave it (right before `PLAYER_REGEN_ENABLED`) |
-| `PLAYER_LEVEL_CHANGED` | `oldLevel, newLevel, real` | When your level changes, after `PLAYER_LEVEL_UP`. `real` is always `true` |
-| `UI_SCALE_CHANGED` | *(none)* | Each time the interface scale is applied to `UIParent`: a `uiScale` or `useUiScale` change or a new window size, and once before `PLAYER_LOGIN` |
-| `PVP_TIMER_UPDATE` | `unitTarget` | When a player's PvP timer starts or runs out, once for each token that names the player, and for you when you log in |
-| `LEARNED_SPELL_IN_SKILL_LINE` | `spellID, skillLineIndex, isGuildPerkSpell` | When you learn a spell that goes into your spellbook, right after `LEARNED_SPELL_IN_TAB` |
-| `PLAYER_MOUNT_DISPLAY_CHANGED` | *(none)* | When you mount, dismount or change to a different mount |
-| `UNIT_TARGETABLE_CHANGED` | `unitTarget` | When a unit becomes selectable or stops being selectable, once per frame for each token that names the unit |
-| `PLAYER_INTERACTION_MANAGER_FRAME_SHOW` / `PLAYER_INTERACTION_MANAGER_FRAME_HIDE` | `type` | When the window of an NPC, a player or an object opens or closes, right after its own open or close event. `type` is an `Enum.PlayerInteractionType` value |
-| `INSPECT_READY` | `inspecteeGUID` | When the talents and equipped items of the player that `NotifyInspect` asked for arrive, after `INSPECT_TALENT_READY` |
+| `VOICE_CHAT_TTS_PLAYBACK_STARTED` / `VOICE_CHAT_TTS_PLAYBACK_FINISHED` | `utteranceID` | When the speech starts to play, and when it has played to its end |
+| `VOICE_CHAT_TTS_SPEAK_TEXT_UPDATE` | `status, utteranceID` | At once after `C_VoiceChat.SpeakText`, with `status` `Enum.VoiceTtsStatusCode.InputTextEnqueued` |
+| `VOICE_CHAT_TTS_VOICES_UPDATE` | *(none)* | When the installed text-to-speech voices change |
+| `WEAPON_SLOT_CHANGED` | *(none)* | When the item in the main hand, off hand or ranged slot changes, at most once a frame. Relic changes don't fire it |
 
 </details>
 
