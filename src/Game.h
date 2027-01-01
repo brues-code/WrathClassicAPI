@@ -60,6 +60,7 @@ constexpr int TYPE_THREAD = 8;
 using lua_isnumber_t = int(__cdecl *)(void *L, int idx);
 using lua_isstring_t = int(__cdecl *)(void *L, int idx);
 using lua_tonumber_t = double(__cdecl *)(void *L, int idx);
+using lua_tointeger_t = int(__cdecl *)(void *L, int idx);
 using lua_tolstring_t = const char *(__cdecl *)(void *L, int idx, unsigned int *len);
 using lua_pushnumber_t = void(__cdecl *)(void *L, double n);
 using lua_pushnil_t = void(__cdecl *)(void *L);
@@ -136,6 +137,9 @@ using lua_getinfo_t = int(__cdecl *)(void *L, const char *what, Debug *ar);
 extern const lua_isnumber_t IsNumber;
 extern const lua_isstring_t IsString;
 extern const lua_tonumber_t ToNumber;
+// lua_tointeger: the number rounded as the engine's lua_Integer cast does, 0
+// for a value that is not a number.
+extern const lua_tointeger_t ToInteger;
 extern const lua_tolstring_t ToLString;
 extern const lua_pushnumber_t PushNumber;
 extern const lua_pushnil_t PushNil;

@@ -1,0 +1,131 @@
+# ScrollingMessageFrame
+
+## Message values
+
+`smf:AddMessage(text, r, g, b, ...)` keeps every value after `b` with the
+message: numbers, strings, booleans, tables and `nil` values, in their order.
+The methods on this page give each message to your function as
+`text, r, g, b, ...`, with those values at the end.
+
+- `r`, `g` and `b` are the color that the frame shows for the message. After
+  `UpdateColorByID` or `AdjustMessageColors` changes the color, they change
+  too. The frame keeps each channel in steps of 1/255, so `0.5` comes back as
+  `0.50196…`.
+- A message that was added without a color gives the color of the frame's
+  text.
+- The chat frames add most lines as
+  `AddMessage(text, r, g, b, chatTypeID, false, accessID, typeID)`, and system
+  lines as `AddMessage(text, r, g, b, chatTypeID)`.
+
+`AddMessage` also reads its usual `typeID`, `backFill`, `accessID` and
+`extraData` from these values. `GetMessageInfo(index [, accessID])` returns
+`text, accessID, typeID, extraData`.
+
+```lua
+ChatFrame1:AddMessage("hello", 1, 0.5, 0, 7, false, 0, 0, "myAddon")
+ChatFrame1:TransformMessages(function(text, r, g, b, ...)
+    return select(5, ...) == "myAddon"   -- the 5th value after b
+end, function(text, r, g, b, ...)
+    return text .. " (seen)", r, g, b, ...
+end)
+```
+
+## `smf:TransformMessages(predicate, transformFunction)`
+
+Changes the messages that `predicate` selects. The function calls
+`predicate(text, r, g, b, ...)` for each message, from the oldest to the
+newest. If `predicate` returns true, the function calls
+`transformFunction(text, r, g, b, ...)`, and the message gets the values that
+`transformFunction` returns, in the same order.
+
+- The new `text`, `r`, `g`, `b` and values after `b` work as in `AddMessage`
+  with a color. Without all three of `r`, `g` and `b`, the message takes the
+  color of the frame's text. If `text` is not a string or a number, the
+  message shows as an empty line.
+- A changed message shows at full alpha, and fades again from the start.
+- If one of the two functions gives an error for a message, the error goes to
+  the error handler, and the message stays as it was.
+- If one of the two functions adds, removes or clears messages, or calls
+  `SetMaxLines`, the function stops at that message.
+- The frame keeps its scroll position.
+- If `predicate` or `transformFunction` is not a function, the function gives
+  an error.
+
+```lua
+-- show the messages of chat type 7 in red
+ChatFrame1:TransformMessages(function(text, r, g, b, chatTypeID)
+    return chatTypeID == 7
+end, function(text, r, g, b, ...)
+    return text, 1, 0, 0, ...
+end)
+```
+
+## `smf:RemoveMessagesByPredicate(predicate)`
+
+Removes the messages that `predicate` selects. The function calls
+`predicate(text, r, g, b, ...)` for each message, from the oldest to the
+newest. If `predicate` returns true, the function removes the message. The
+other messages keep their order.
+
+- The function calls `predicate` for all messages before it removes any
+  message. If `predicate` gives an error for a message, the error goes to the
+  error handler, and the frame keeps that message.
+- If `predicate` adds, removes or clears messages, or calls `SetMaxLines`, the
+  function stops and removes no message.
+- The frame keeps its scroll position, counted in lines from the newest
+  message. If fewer messages remain, the frame shows the oldest message at the
+  bottom.
+- If `predicate` is not a function, the function gives an error.
+
+```lua
+-- remove the lines that mention "gold"
+ChatFrame1:RemoveMessagesByPredicate(function(text)
+    return text:find("gold", 1, true) ~= nil
+end)
+```
+
+## `smf:BackFillMessage(text, [r, g, b,] ...)`
+
+Adds a message as the oldest message of the frame. `AddMessage` adds the
+newest message. `BackFillMessage` adds history behind the messages that the
+frame already has: walk the history from the newest entry to the oldest, and
+add each entry with this function. The messages that the frame already has do
+not move.
+
+- The function takes the same arguments as `AddMessage`, and keeps the values
+  after `b` in the same way. An empty `text` adds nothing.
+- If the frame has as many messages as `GetMaxLines()`, the function drops
+  the message, because it is older than every message that the frame keeps.
+- The frame shows the message when its lines reach the oldest message and
+  there is room above them.
+- If `text` is not a string or a number, the function gives an error.
+
+```lua
+for i = #history, 1, -1 do
+    local entry = history[i]
+    frame:BackFillMessage(entry.text, entry.r, entry.g, entry.b)
+end
+```
+
+## `smf:AdjustMessageColors(transformFunction)`
+
+Changes the color of messages. The function calls
+`transformFunction(text, r, g, b, ...)` for each message, from the oldest to
+the newest. If it returns `true, r, g, b`, the message takes that color.
+
+- At least one of the returned `r`, `g` and `b` must be a number. A channel
+  that is not a number takes that channel of the frame's text color.
+- The message keeps its text, its values, and its place in the fade.
+- An error in `transformFunction` stops the function and goes to the caller.
+  The messages changed before the error keep their new color.
+- If `transformFunction` is not a function, the function gives an error.
+
+```lua
+-- show red lines in blue
+ChatFrame1:AdjustMessageColors(function(text, r, g, b)
+    if r > 0.9 and g < 0.1 and b < 0.1 then
+        return true, 0, 0, 1
+    end
+    return false
+end)
+```

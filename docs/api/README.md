@@ -388,6 +388,13 @@ installation and build instructions.
   - [`FACTION_STANDING_CHANGED` event](Reputation.md#faction_standing_changed-event)
   - [`FactionData` table shape](Reputation.md#factiondata-table-shape)
 
+- [ScrollingMessageFrame](ScrollingMessageFrame.md)
+  - [Message values](ScrollingMessageFrame.md#message-values)
+  - [`smf:TransformMessages(predicate, transformFunction)`](ScrollingMessageFrame.md#smftransformmessagespredicate-transformfunction)
+  - [`smf:RemoveMessagesByPredicate(predicate)`](ScrollingMessageFrame.md#smfremovemessagesbypredicatepredicate)
+  - [`smf:BackFillMessage(text, [r, g, b,] ...)`](ScrollingMessageFrame.md#smfbackfillmessagetext-r-g-b-)
+  - [`smf:AdjustMessageColors(transformFunction)`](ScrollingMessageFrame.md#smfadjustmessagecolorstransformfunction)
+
 - [SecureCalls](SecureCalls.md)
   - [`securecallfunction(func, ...)`](SecureCalls.md#securecallfunctionfunc-)
   - [`securecallmethod(object, method, ...)`](SecureCalls.md#securecallmethodobject-method-)

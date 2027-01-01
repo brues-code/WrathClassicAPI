@@ -1706,6 +1706,7 @@ enum Offsets {
     LUA_IS_NUMBER     = 0x0084DF20, // int  lua_isnumber(L, idx)
     LUA_IS_STRING     = 0x0084DF60, // int  lua_isstring(L, idx)
     LUA_TO_NUMBER     = 0x0084E030, // double lua_tonumber(L, idx)
+    LUA_TO_INTEGER    = 0x0084E070, // int lua_tointeger(L, idx) — 0 for a non-number
     LUA_TO_LSTRING    = 0x0084E0E0, // const char *lua_tolstring(L, idx, len*)
     LUA_PUSH_NIL      = 0x0084E280, // void lua_pushnil(L)
     LUA_PUSH_NUMBER   = 0x0084E2A0, // void lua_pushnumber(L, double)
@@ -5046,6 +5047,59 @@ enum Offsets {
     OFF_CVAR_FLOAT_VALUE = 0x2C,
     OFF_CVAR_INT_VALUE = 0x30,
     CVAR_CATEGORY_GAME = 4,
+
+    // --- ScrollingMessageFrame (src/scrollingmessageframe/) ----------------------------------
+    //
+    // CSimpleMessageScrollFrame (Engine/Source/Frame/CSimpleMessageScrollFrame.{h,cpp}
+    // in the decompiled client), each address checked against Wow.exe.
+    //
+    // The messages are a ring of `max` records. The newest is record `cur`
+    // (-1 when the frame is empty), the oldest record (cur - count + 1) mod
+    // max. `scroll` is the record in the bottom line. Several engine paths
+    // assume a ring that is not full holds records 0..count-1 (ScrollToTop
+    // goes to record 0, UpdateColorByID walks 0..count-1).
+    OFF_SMF_NUM_MESSAGES = 0x2BC,
+    OFF_SMF_MAX_MESSAGES = 0x2C0,
+    OFF_SMF_CURRENT_LINE = 0x2C4,
+    OFF_SMF_CURRENT_SCROLL = 0x2C8,
+    OFF_SMF_NUM_DISPLAYED = 0x2CC,
+    // m_atTop: the last layout of a shown frame reached the oldest message.
+    OFF_SMF_AT_TOP = 0x2D0,
+    OFF_SMF_FONT = 0x2DC,             // CSimpleFontedFrameFont *
+    OFF_SMF_FONT_COLOR = 0x48,        // on the font: CImVector, the text colour AddMessage falls back to
+    OFF_SMF_TIME_VISIBLE = 0x2E4,     // float
+    OFF_SMF_FADE_DURATION = 0x2E8,    // float
+    OFF_SMF_LINES = 0x314,            // TSGrowableArray<CSimpleMessageScrollFrameLine>::m_data
+    OFF_SMF_DISPLAY_NODES = 0x324,    // TSGrowableArray<CSimpleMessageScrollFrameDisplayNode>::m_data
+    // CSimpleMessageScrollFrameLine, one message record.
+    SMF_LINE_STRIDE = 0x20,
+    OFF_SMF_LINE_TEXT = 0x00,         // char *, SMemAlloc'd; the ring frees it when it reuses the record
+    OFF_SMF_LINE_COLOR = 0x04,        // CImVector (bytes b g r a); a is the fade alpha
+    OFF_SMF_LINE_VISIBLE = 0x08,      // BOOL
+    OFF_SMF_LINE_TIME_LEFT = 0x0C,    // float
+    OFF_SMF_LINE_FADE_LEFT = 0x10,    // float
+    OFF_SMF_LINE_TYPE_ID = 0x14,
+    OFF_SMF_LINE_ACCESS_ID = 0x18,
+    OFF_SMF_LINE_EXTRA_DATA = 0x1C,
+    // CSimpleMessageScrollFrameDisplayNode, one shown line: its font string and
+    // the record it shows. The first m_numDisplayed nodes are live.
+    SMF_DISPLAY_NODE_STRIDE = 0x10,
+    OFF_SMF_DISPLAY_NODE_LINE = 0x0C,
+    VAR_SMF_OBJECT_TYPE = 0x00DCE4A4,
+    // AddMessage — `__thiscall(smf, const char *text, const CImVector &color,
+    // int typeID, int addToTop, int accessID, int extraData)`, ret 0x18. Its only
+    // caller is Script_AddMessage (0x00972F20).
+    FUN_SMF_ADD_MESSAGE = 0x0096A9F0,
+    // ScrollMessages — `__thiscall(smf, int scroll)`, ret 4: lays the lines out
+    // up from record `scroll` and runs OnMessageScrollChanged when it differs from
+    // the one before. Keeps each record's fade state at the bottom.
+    FUN_SMF_SCROLL_MESSAGES = 0x00969FA0,
+    FUN_SMF_CLEAR = 0x00969960,          // __thiscall(smf)
+    // RemoveLinesByAccessID — `__thiscall(smf, int accessID)`, ret 4: compacts
+    // the kept records forward in ring order from the oldest. Its only caller is
+    // Script_RemoveMessagesByAccessID (0x00973270).
+    FUN_SMF_REMOVE_LINES_BY_ACCESS_ID = 0x0096A510,
+    FUN_SMF_REGISTER_SCRIPT_METHODS = 0x00972810, // __cdecl(L): Frame's, then its own
 
     // --- StatusBar (src/statusbar/Fill.cpp) -------------------------------------------------
     //

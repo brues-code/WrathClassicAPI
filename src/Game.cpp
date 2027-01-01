@@ -26,6 +26,7 @@ namespace Lua {
     F(IsNumber,    lua_isnumber,    LUA_IS_NUMBER)    \
     F(IsString,    lua_isstring,    LUA_IS_STRING)    \
     F(ToNumber,    lua_tonumber,    LUA_TO_NUMBER)    \
+    F(ToInteger,   lua_tointeger,   LUA_TO_INTEGER)   \
     F(ToLString,   lua_tolstring,   LUA_TO_LSTRING)   \
     F(PushNumber,  lua_pushnumber,  LUA_PUSH_NUMBER)  \
     F(PushNil,     lua_pushnil,     LUA_PUSH_NIL)     \
