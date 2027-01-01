@@ -499,3 +499,160 @@ end)
 ```
 
 Rune changes fire `RUNE_POWER_UPDATE`, not these events.
+
+## `PLAYER_IN_COMBAT_CHANGED` event
+
+Payload: `inCombat`
+
+Fires when you enter or leave combat. `inCombat` is `true` when you enter
+combat and `false` when you leave it. It is the same value that
+`UnitAffectingCombat("player")` gives at that time.
+
+When you enter combat, the event fires right after `PLAYER_REGEN_DISABLED`.
+When you leave combat, it fires right before `PLAYER_REGEN_ENABLED`.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterEvent("PLAYER_IN_COMBAT_CHANGED")
+f:SetScript("OnEvent", function(self, event, inCombat)
+    print(inCombat and "In combat" or "Out of combat")
+end)
+```
+
+## `PLAYER_LEVEL_CHANGED` event
+
+Payload: `oldLevel, newLevel, real`
+
+Fires when your level changes. When it fires, `UnitLevel("player")` already
+returns `newLevel`. `PLAYER_LEVEL_UP` fires before it. `real` is always
+`true`.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterEvent("PLAYER_LEVEL_CHANGED")
+f:SetScript("OnEvent", function(self, event, oldLevel, newLevel)
+    print(("Level %d -> %d"):format(oldLevel, newLevel))
+end)
+```
+
+## `UI_SCALE_CHANGED` event
+
+Payload: *(none)*
+
+Fires each time the game applies the interface scale to `UIParent`. This
+occurs when:
+
+- the `uiScale` setting changes while `useUiScale` is on,
+- the `useUiScale` setting changes, or
+- the size of the game window changes.
+
+The event also fires one time when you log in and after each `/reload`,
+right before `PLAYER_LOGIN`.
+
+When the event fires, `UIParent` already has the new scale. The event also
+fires when the new scale is the same as the old scale. When a change of the
+window size also fires `DISPLAY_SIZE_CHANGED`, `UI_SCALE_CHANGED` comes after
+it. A call to `UIParent:SetScale()` from Lua does not fire the event.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterEvent("UI_SCALE_CHANGED")
+f:SetScript("OnEvent", function()
+    print(UIParent:GetScale())
+end)
+```
+
+## `PVP_TIMER_UPDATE` event
+
+Payload: `unitTarget`
+
+Fires when the PvP timer of a player starts or runs out.
+`unitTarget` is the unit token of the player. The event fires one time for
+each token that names the player, for example `"player"`, or `"target"`
+for another player that you target.
+
+The event also fires for you when you log in, right after
+`PLAYER_ENTERING_WORLD`. A `/reload` or a loading screen does not fire it.
+
+A player who turned PvP on (for example with `/pvp`) has no timer, so the
+event does not fire when PvP is turned on.
+
+When the event fires for you,
+`IsPVPTimerRunning()` and `GetPVPTimer()` give the new values.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterUnitEvent("PVP_TIMER_UPDATE", "player")
+f:SetScript("OnEvent", function()
+    if IsPVPTimerRunning() then
+        f.endTime = GetTime() + GetPVPTimer() / 1000
+    else
+        f.endTime = nil
+    end
+end)
+```
+
+## `LEARNED_SPELL_IN_SKILL_LINE` event
+
+Payload: `spellID, skillLineIndex, isGuildPerkSpell`
+
+Fires when you learn a spell that goes into your spellbook, for example
+from a trainer, a quest or a talent. It fires right after
+`LEARNED_SPELL_IN_TAB`.
+
+| Value | Type | Notes |
+|---|---|---|
+| `spellID` | number | The spell that you learned |
+| `skillLineIndex` | number | The spellbook tab that holds the spell, from 1. It is the same number that `LEARNED_SPELL_IN_TAB` gives. Use it with `GetSpellTabInfo` |
+| `isGuildPerkSpell` | boolean | Always `false` |
+
+The spells that you already know when you log in do not fire the event.
+Profession recipes and other spells that do not go into the spellbook do
+not fire it.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterEvent("LEARNED_SPELL_IN_SKILL_LINE")
+f:SetScript("OnEvent", function(self, event, spellID, skillLineIndex)
+    print("Learned", GetSpellInfo(spellID), "in", GetSpellTabInfo(skillLineIndex))
+end)
+```
+
+## `PLAYER_MOUNT_DISPLAY_CHANGED` event
+
+Payload: *(none)*
+
+Fires when you mount, dismount, or change to a different mount.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterEvent("PLAYER_MOUNT_DISPLAY_CHANGED")
+f:SetScript("OnEvent", function()
+    print(IsMounted() and "Mounted" or "Not mounted")
+end)
+```
+
+## `UNIT_TARGETABLE_CHANGED` event
+
+Payload: `unitTarget`
+
+Fires when a unit becomes selectable or stops being selectable, for
+example a boss that leaves the fight for a phase. `unitTarget` is the unit
+token.
+
+- The event fires one time for each token that names the unit, for
+  example `"target"` and `"focus"`.
+- It fires only for units that the client can see.
+- It fires one time per unit at the end of the frame. If the unit changes
+  more than one time in a frame, one event fires.
+
+When a unit stops being selectable, the game first removes it as your
+target. This occurs before the event fires.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterUnitEvent("UNIT_TARGETABLE_CHANGED", "boss1", "boss2")
+f:SetScript("OnEvent", function(self, event, unitTarget)
+    print(UnitName(unitTarget), "selectable state changed")
+end)
+```

@@ -221,12 +221,15 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       `NotifyInspect` asked for. Tsoukie: `Util/Specialization.lua`. S.
 - [ ] ★ `GLOBAL_MOUSE_DOWN`/`GLOBAL_MOUSE_UP` (menus close on them).
       `[C]` `input/GlobalMouse.cpp`. S.
-- [ ] `UI_SCALE_CHANGED`, `ADDONS_UNLOADING(closingClient)`,
-      `UNIT_CONNECTION(unit, isConnected)`, `PLAYER_STARTED/STOPPED_MOVING`,
-      `…_TURNING`, `…_LOOKING`, `PLAYER_IN_COMBAT_CHANGED`,
-      `PLAYER_LEVEL_CHANGED`, `PLAYER_MOUNT_DISPLAY_CHANGED`, `PVP_TIMER_UPDATE`,
+- [x] `PLAYER_IN_COMBAT_CHANGED`, `PLAYER_LEVEL_CHANGED`, `UI_SCALE_CHANGED`,
+      `PVP_TIMER_UPDATE`, `LEARNED_SPELL_IN_SKILL_LINE`,
+      `PLAYER_MOUNT_DISPLAY_CHANGED`, `UNIT_TARGETABLE_CHANGED`.
+      `src/unit/InCombatChanged.cpp`, `LevelChanged.cpp`, `Targetable.cpp`,
+      `src/ui/Scale.cpp`, `src/pvp/Timer.cpp`, `src/spell/Learn.cpp`,
+      `src/player/MountDisplay.cpp`.
+- [ ] `ADDONS_UNLOADING(closingClient)`, `UNIT_CONNECTION(unit, isConnected)`,
+      `PLAYER_STARTED/STOPPED_MOVING`, `…_TURNING`, `…_LOOKING`,
       `COMBO_TARGET_CHANGED`, `WEAPON_ENCHANT_CHANGED`,
-      `LEARNED_SPELL_IN_SKILL_LINE`, `UNIT_TARGETABLE_CHANGED`,
       `ENCHANT_SPELL_SELECTED`, `UPDATE_SPELL_TARGET_ITEM_CONTEXT`,
       `PLAYER_SPECIALIZATION_CHANGED` (§8.2), `NEW_RECIPE_LEARNED`.
       `[C]` paths in ClassicAPI `docs/api/Events.md`. S each.

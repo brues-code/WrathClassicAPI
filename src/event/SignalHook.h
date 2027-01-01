@@ -20,10 +20,13 @@
 //     takes no payload.
 //   - A payload gives the event the arguments it fires with instead of the
 //     engine's, after the observers ran. One per event.
+//   - An after-observer runs once the event's script handlers have run, once
+//     per fire, and reads the payload they got.
 //
 // Declare a file-scope
 //   static const Event::SignalHook::AutoObserve _o{Offsets::EVENT_X, &OnX};
 //   static const Event::SignalHook::AutoPayload _p{Offsets::EVENT_X, &PayloadX};
+//   static const Event::SignalHook::AutoObserveAfter _a{Offsets::EVENT_X, &AfterX};
 
 #include <cstdarg>
 
@@ -45,6 +48,16 @@ struct AutoPayload {
     int eventID;
     Fn fn;
     AutoPayload *next;
+};
+
+// `fn` gets the fire's `format` and `args` (the payload's, if one replaced
+// the engine's); read the values with va_arg, in format order.
+struct AutoObserveAfter {
+    using Fn = void (*)(const char *format, va_list args);
+    AutoObserveAfter(int eventID, Fn fn);
+    int eventID;
+    Fn fn;
+    AutoObserveAfter *next;
 };
 
 } // namespace Event::SignalHook

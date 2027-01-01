@@ -326,6 +326,13 @@ See [Console](docs/api/Console.md) for details.
 | `VOICE_CHAT_TTS_PLAYBACK_STARTED` / `VOICE_CHAT_TTS_PLAYBACK_FINISHED` | `utteranceID` | When the speech starts to play, and when it has played to its end |
 | `VOICE_CHAT_TTS_PLAYBACK_BOOKMARK` | `utteranceID, bookmarkName` | When the speech reaches a `<bookmark>` tag |
 | `VOICE_CHAT_TTS_PLAYBACK_FAILED` | `utteranceID, status` | When the speech cannot play |
+| `PLAYER_IN_COMBAT_CHANGED` | `inCombat` | When you enter combat (right after `PLAYER_REGEN_DISABLED`) or leave it (right before `PLAYER_REGEN_ENABLED`) |
+| `PLAYER_LEVEL_CHANGED` | `oldLevel, newLevel, real` | When your level changes, after `PLAYER_LEVEL_UP`. `real` is always `true` |
+| `UI_SCALE_CHANGED` | *(none)* | Each time the interface scale is applied to `UIParent`: a `uiScale` or `useUiScale` change or a new window size, and once before `PLAYER_LOGIN` |
+| `PVP_TIMER_UPDATE` | `unitTarget` | When a player's PvP timer starts or runs out, once for each token that names the player, and for you when you log in |
+| `LEARNED_SPELL_IN_SKILL_LINE` | `spellID, skillLineIndex, isGuildPerkSpell` | When you learn a spell that goes into your spellbook, right after `LEARNED_SPELL_IN_TAB` |
+| `PLAYER_MOUNT_DISPLAY_CHANGED` | *(none)* | When you mount, dismount or change to a different mount |
+| `UNIT_TARGETABLE_CHANGED` | `unitTarget` | When a unit becomes selectable or stops being selectable, once per frame for each token that names the unit |
 
 </details>
 

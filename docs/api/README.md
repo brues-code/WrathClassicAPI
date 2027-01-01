@@ -155,6 +155,13 @@ installation and build instructions.
   - [`GROUP_ROSTER_UPDATE` event](Events.md#group_roster_update-event)
   - [`GROUP_JOINED` / `GROUP_FORMED` / `GROUP_LEFT` events](Events.md#group_joined--group_formed--group_left-events)
   - [`UNIT_POWER_UPDATE` / `UNIT_POWER_FREQUENT` / `UNIT_MAXPOWER` events](Events.md#unit_power_update--unit_power_frequent--unit_maxpower-events)
+  - [`PLAYER_IN_COMBAT_CHANGED` event](Events.md#player_in_combat_changed-event)
+  - [`PLAYER_LEVEL_CHANGED` event](Events.md#player_level_changed-event)
+  - [`UI_SCALE_CHANGED` event](Events.md#ui_scale_changed-event)
+  - [`PVP_TIMER_UPDATE` event](Events.md#pvp_timer_update-event)
+  - [`LEARNED_SPELL_IN_SKILL_LINE` event](Events.md#learned_spell_in_skill_line-event)
+  - [`PLAYER_MOUNT_DISPLAY_CHANGED` event](Events.md#player_mount_display_changed-event)
+  - [`UNIT_TARGETABLE_CHANGED` event](Events.md#unit_targetable_changed-event)
 
 - [Expansion](Expansion.md)
   - [`GetClassicExpansionLevel()`](Expansion.md#getclassicexpansionlevel)

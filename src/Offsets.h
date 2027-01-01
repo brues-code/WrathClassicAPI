@@ -235,6 +235,15 @@ enum Offsets {
     //   - UNIT_LEVEL, SPELLS_CHANGED, SKILL_LINES_CHANGED, UPDATE_FACTION:
     //     each slot's name written by FUN_00608880 (0x00608A10, 0x00608E51,
     //     0x00608E83, 0x00609301).
+    //   - PLAYER_REGEN_DISABLED / _ENABLED: CGGameUI::SetRegenEnabled
+    //     (0x00524600) when the player's UNIT_FLAG_IN_COMBAT flips, and at world
+    //     entry / exit while that flag is set; directly.
+    //   - LEARNED_SPELL_IN_TAB(tab): CGSpellBook::AddKnownSpell
+    //     (FUN_SPELLBOOK_ADD_KNOWN_SPELL) when it gives a notified spell a
+    //     spellbook slot; directly.
+    //   - UPDATE_FLOATING_CHAT_WINDOWS: right after the interface scale is
+    //     applied to UIParent (CGGameUI::SetUIScale 0x00513240,
+    //     CGGameUI::ScaleToScreenSize 0x0051FB80), its only fires; directly.
     EVENT_PARTY_MEMBERS_CHANGED = 0xB5,
     EVENT_PLAYER_LOGIN = 0xFD,
     EVENT_PLAYER_ENTERING_WORLD = 0xFF,
@@ -249,6 +258,57 @@ enum Offsets {
     EVENT_SPELLS_CHANGED = 0xF2,
     EVENT_SKILL_LINES_CHANGED = 0xF7,
     EVENT_UPDATE_FACTION = 0x16A,
+    EVENT_PLAYER_REGEN_DISABLED = 0x98,
+    EVENT_PLAYER_REGEN_ENABLED = 0x99,
+    EVENT_LEARNED_SPELL_IN_TAB = 0x1C0,
+    EVENT_UPDATE_FLOATING_CHAT_WINDOWS = 0x211,
+
+    // CGSpellBook::AddKnownSpell — `void __cdecl(int spellID, BOOL notify,
+    // int replaceSpellID)`: adds a spell to the player's spellbook; with
+    // notify it fires LEARNED_SPELL_IN_TAB for a spell it gave a slot.
+    FUN_SPELLBOOK_ADD_KNOWN_SPELL = 0x00542030,
+
+    // CGGameUI::HandleDisplaySizeChanged — `int __cdecl(const CSizeEvent *)`:
+    // the window-resize handler. With useUiScale it applies uiScale
+    // (SetUIScale); else it fits the scale to the new size (ScaleToScreenSize)
+    // and then fires DISPLAY_SIZE_CHANGED.
+    FUN_GAMEUI_HANDLE_DISPLAY_SIZE_CHANGED = 0x005240E0,
+
+    // CGUnit_C::OnFlagChanged — `void __thiscall(unit, uint oldFlags)`: the
+    // UNIT_FIELD_FLAGS watcher (every unit, on a change). When
+    // UNIT_FLAG_NOT_SELECTABLE sets, it drops the unit as the target
+    // (CGGameUI::BreakTarget).
+    FUN_UNIT_ON_FLAG_CHANGED = 0x0073C330,
+    // Script_SendUniqueSignal — `void __cdecl(const uint64 *guid, int eventID)`:
+    // queues (guid, eventID) once however often it is queued; the frame's
+    // deferred dispatch (0x00614760) fires it through
+    // FUN_SCRIPT_SEND_UNIT_SIGNAL, with the tokens the unit has then.
+    FUN_SCRIPT_SEND_UNIQUE_UNIT_SIGNAL = 0x006143F0,
+
+    // The unit's mount model: CGUnit_C::m_mountDisplayId, the mount display ID
+    // it shows (0 unmounted). Three functions change it:
+    //   - CGUnit_C::OnMountDisplayChanged, `void __thiscall(unit, int
+    //     displayID)`: from the UNIT_FIELD_MOUNTDISPLAYID watcher and the
+    //     mount-spell paths; returns at once for the same ID.
+    //   - CGUnit_C::Dismount, `void __thiscall(unit)`: the player's own
+    //     dismount (it sends CMSG_CANCEL_MOUNT_AURA), which sets it to 0.
+    //   - Packet_SMSG_DISMOUNT, `BOOL __cdecl(void *, int msgID, uint time,
+    //     CDataStore *)`: sets the named unit's to 0.
+    OFF_UNIT_MOUNT_DISPLAY_ID = 0x9C0,
+    FUN_UNIT_ON_MOUNT_DISPLAY_CHANGED = 0x00740450,
+    FUN_UNIT_DISMOUNT = 0x007412E0,
+    FUN_PACKET_SMSG_DISMOUNT = 0x00741A40,
+
+    // The PvP timer. CGPlayer_C::SetPvpCooldownTimestamp — `void
+    // __thiscall(player, uint oldPlayerFlags)`, from the PLAYER_FLAGS watcher
+    // (CGPlayer_C::TogglePlayerFlag, every player) when a PvP bit changes:
+    // with PLAYER_FLAG_PVP_DESIRED it clears the timer; else, unless
+    // PLAYER_FLAG_PVP_TIMER was set before and still is, it restarts it
+    // (now + 300000 ms). CGPlayer_C::PostInitActivePlayer — `void
+    // __thiscall(player)`, when the player object is created (login): after
+    // CGGameUI::EnterWorld, the same, inline, for the player.
+    FUN_PLAYER_SET_PVP_COOLDOWN_TIMESTAMP = 0x006DE750,
+    FUN_PLAYER_POST_INIT_ACTIVE_PLAYER = 0x006E7F50,
 
     // Item-data cache. The engine's `DBCache<ItemStats_C>::GetRecord`
     // — `__thiscall(this, itemID, *guid, callback, param, unique)`.
