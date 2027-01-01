@@ -199,3 +199,47 @@ f:SetInsertMode(SCROLLING_MESSAGE_FRAME_INSERT_MODE_TOP)
 f:AddMessage("first")
 f:AddMessage("second")   -- shows above "first"
 ```
+
+## `smf:AddOnDisplayRefreshedCallback(callback)`
+
+Adds a function that the frame calls as `callback(frame)` after it refreshes
+the messages that it shows. The frame refreshes after a new message, a scroll,
+a resize, a font change, a change of color or text, `ResetAllFadeTimes()`,
+`Clear()` and `SetMaxLines()`.
+
+- The callbacks run one time, in the next update of the frame, in the order
+  that you added them. Many changes in one update give one run.
+- A hidden frame runs its callbacks when it shows again.
+- An error in one callback goes to the error handler, and the other callbacks
+  still run.
+- A change that a callback makes to the frame does not run the callbacks
+  again.
+- If `callback` is not a function, the method gives an error. You cannot
+  remove a callback.
+
+```lua
+ChatFrame1:AddOnDisplayRefreshedCallback(function(frame)
+    MyScrollLabel:SetText(frame:GetScrollOffset() .. " / " .. frame:GetMaxScrollRange())
+end)
+```
+
+## `smf:SetOnScrollChangedCallback(callback)` / `smf:GetOnScrollChangedCallback()`
+
+Sets the function that the frame calls as `callback(frame, offset)` each time
+its scroll offset (`GetScrollOffset()`) changes. `offset` is the new offset.
+
+- The frame calls the function at once, in the same call that changed the
+  offset. A scroll of many lines (`PageUp()`, `ScrollByAmount()`) gives one
+  call, with the final offset.
+- A message added while the frame is scrolled up also changes the offset,
+  because the frame keeps the same lines in view.
+- An error in the function goes to the error handler.
+- `SetOnScrollChangedCallback(nil)` removes the function.
+  `GetOnScrollChangedCallback()` returns the function, or `nil`.
+- If `callback` is not a function or `nil`, the method gives an error.
+
+```lua
+ChatFrame1:SetOnScrollChangedCallback(function(frame, offset)
+    MyNewMessagesButton:SetShown(offset > 0)
+end)
+```

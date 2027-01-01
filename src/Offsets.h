@@ -5100,6 +5100,10 @@ enum Offsets {
     // ScrollDown: the bottom flag) each runs RefreshMessages and returns 0.
     FUN_SMF_SCROLL_UP = 0x0096A8A0,
     FUN_SMF_SCROLL_DOWN = 0x0096A8E0,
+    // PageUp / PageDown — `__thiscall(smf)`: ScrollUp / ScrollDown (inlined)
+    // once for each shown line until one stops, then one step back.
+    FUN_SMF_PAGE_UP = 0x0096AB50,
+    FUN_SMF_PAGE_DOWN = 0x0096ABD0,
     // RefreshMessages — `__thiscall(smf)`: each shown line at full alpha and
     // shown, its display and fade times from the start.
     FUN_SMF_REFRESH_MESSAGES = 0x00969410,
@@ -5111,6 +5115,14 @@ enum Offsets {
     // Script_RemoveMessagesByAccessID (0x00973270).
     FUN_SMF_REMOVE_LINES_BY_ACCESS_ID = 0x0096A510,
     FUN_SMF_REGISTER_SCRIPT_METHODS = 0x00972810, // __cdecl(L): Frame's, then its own
+    // SetMaxLines — `__thiscall(smf, int maxLines)`, ret 4: frees every record
+    // and shown line, then makes `maxLines` empty records. Callers:
+    // Script_SetMaxLines and LoadXML's maxLines.
+    FUN_SMF_SET_MAX_LINES = 0x009698E0,
+    // OnLayerUpdate — `__thiscall(smf, float elapsed)`, ret 4, the vtable's
+    // per-frame update of a shown frame: CSimpleFrame's (the OnUpdate script),
+    // then the fade of the shown lines, then the hyperlink refresh.
+    FUN_SMF_ON_LAYER_UPDATE = 0x00969E60,
 
     // --- StatusBar (src/statusbar/Fill.cpp) -------------------------------------------------
     //

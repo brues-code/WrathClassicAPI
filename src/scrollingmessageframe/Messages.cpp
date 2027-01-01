@@ -45,8 +45,10 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "scrollingmessageframe/Callbacks.h"
 #include "scrollingmessageframe/Methods.h"
 #include "scrollingmessageframe/Ring.h"
+#include "scrollingmessageframe/Store.h"
 #include "storm/Memory.h"
 #include "ui/FrameObject.h"
 
@@ -91,30 +93,7 @@ bool Same(const Snapshot &a, const Snapshot &b) {
 
 // Pushes the record table of the frame whose Lua table is at stack slot 1, or
 // nil when it has none and `create` is false.
-void PushFrameValues(void *L, bool create) {
-    using namespace Game::Lua;
-    GetField(L, REGISTRY_INDEX, kStoreKey); // [store]
-    if (Type(L, -1) != TYPE_TABLE) {
-        SetTop(L, -2);
-        if (!create) {
-            PushNil(L);
-            return;
-        }
-        NewTable(L);
-        PushValue(L, -1);
-        SetField(L, REGISTRY_INDEX, kStoreKey);
-    }
-    PushValue(L, 1);
-    RawGet(L, -2); // [store, records]
-    if (Type(L, -1) != TYPE_TABLE && create) {
-        SetTop(L, -2);
-        NewTable(L);
-        PushValue(L, 1);
-        PushValue(L, -2);
-        RawSet(L, -4); // store[self] = records
-    }
-    Remove(L, -2); // [records]
-}
+void PushFrameValues(void *L, bool create) { Store::PushFrameTable(L, kStoreKey, 1, create); }
 
 // The `n` of the value table at absolute stack slot `values`.
 int ValueCount(void *L, int values) {
@@ -426,7 +405,8 @@ int __cdecl Script_RemoveMessagesByAccessID(void *L) {
 //
 // The lines are laid out again only when they reach the oldest message (the
 // engine's top flag), because only then can the new one show. Otherwise each
-// line keeps its text, and the record it points at moved with it.
+// line keeps its text, and the record it points at moved with it; the
+// display-refreshed callbacks still run, as the scroll range grew.
 int __cdecl Script_BackFillMessage(void *L) {
     using namespace Game::Lua;
     void *smf = Self(L);
@@ -459,6 +439,8 @@ int __cdecl Script_BackFillMessage(void *L) {
         Layout(smf, Newest(smf));
     else if (At<int>(smf, Offsets::OFF_SMF_AT_TOP) != 0)
         Layout(smf, Scroll(smf));
+    else
+        Callbacks::MarkDisplayDirty(smf); // the lines stay, the range grew
     return 0;
 }
 

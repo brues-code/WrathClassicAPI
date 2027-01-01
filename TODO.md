@@ -424,9 +424,15 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
 - [ ] Textures and font strings as mouse targets (scripts, mouse input,
       propagation, `GetMouseFoci` returning regions). Builds on
       `frame/MouseInput.cpp`. L.
-- [ ] ScrollingMessageFrame 3.80 mixin methods: `BackFillMessage`,
-      `RemoveMessagesByPredicate`, `GetScrollOffset`, `GetMaxScrollRange`,
-      `ScrollByAmount`, `ForEachMessage`, `AdjustMessageColors`, … M.
+- [x] ScrollingMessageFrame 3.80 mixin methods: `TransformMessages`,
+      `RemoveMessagesByPredicate`, `BackFillMessage`, `AdjustMessageColors`,
+      the scroll and fade methods, `AddOnDisplayRefreshedCallback`,
+      `SetOnScrollChangedCallback`. Existing methods keep their 3.3.5 shape
+      (`GetMessageInfo`, `GetInsertMode`). `src/scrollingmessageframe/*`.
+      Left out: `ForEachMessage` (takes 3.80's internal entries),
+      `SetScrollAllowed` (3.80 uses it only on ScrollBox and ScrollBar), text
+      selection and copy (`SetTextCopyable`, the copied and right-click
+      callbacks).
 - [ ] Cooldown leftovers: `SetEdgeScale`, `SetUseCircularEdge`,
       `SetCooldownFromDurationObject`, `SetCooldownUNIX`, `SetCountdownFont`,
       `SetTexCoordRange`, `Set/GetUseAuraDisplayTime`. S.

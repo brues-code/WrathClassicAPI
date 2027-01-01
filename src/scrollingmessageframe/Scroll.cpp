@@ -39,6 +39,7 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "scrollingmessageframe/Callbacks.h"
 #include "scrollingmessageframe/Methods.h"
 #include "scrollingmessageframe/Ring.h"
 #include "ui/FrameObject.h"
@@ -105,6 +106,7 @@ int __cdecl Script_ScrollByAmount(void *L) {
     const int max = MaxScrollRange(smf);
     const int target = wanted >= 0 ? (wanted < max ? static_cast<int>(wanted) : max) : 0;
     int steps = target - offset;
+    const Callbacks::ScrollBatch batch{smf};
     if (steps == 0)
         RefreshMessages(smf);
     while (steps > 0 && StepUp(smf))

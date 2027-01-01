@@ -398,6 +398,8 @@ installation and build instructions.
   - [`smf:GetNumVisibleLines()` / `smf:GetPagingScrollAmount()`](ScrollingMessageFrame.md#smfgetnumvisiblelines--smfgetpagingscrollamount)
   - [`smf:ResetAllFadeTimes()`](ScrollingMessageFrame.md#smfresetallfadetimes)
   - [`smf:SetInsertMode(mode)`](ScrollingMessageFrame.md#smfsetinsertmodemode)
+  - [`smf:AddOnDisplayRefreshedCallback(callback)`](ScrollingMessageFrame.md#smfaddondisplayrefreshedcallbackcallback)
+  - [`smf:SetOnScrollChangedCallback(callback)` / `smf:GetOnScrollChangedCallback()`](ScrollingMessageFrame.md#smfsetonscrollchangedcallbackcallback--smfgetonscrollchangedcallback)
 
 - [SecureCalls](SecureCalls.md)
   - [`securecallfunction(func, ...)`](SecureCalls.md#securecallfunctionfunc-)
