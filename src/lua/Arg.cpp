@@ -265,6 +265,19 @@ bool Enum8(void *L, int arg, const char *usage, uint8_t maxValue, uint8_t &out, 
     return true;
 }
 
+bool Enum32(void *L, int arg, const char *usage, uint32_t maxValue, uint32_t &out, Error *error) {
+    const Slot at{arg, nullptr};
+    if (Present(L, at, usage, false, error) < 0)
+        return false;
+    if (!IsNumber(L, arg))
+        return Record(L, at, nullptr, usage, error);
+    const uint32_t value = static_cast<uint32_t>(ToInteger64(ToNumber(L, arg)));
+    if (value > maxValue)
+        return Record(L, at, nullptr, usage, error);
+    out = value;
+    return true;
+}
+
 bool Bool(void *L, int arg, const char *usage, bool &out, bool optional, Error *error) {
     return ReadBool(L, Slot{arg, nullptr}, usage, out, optional, error);
 }

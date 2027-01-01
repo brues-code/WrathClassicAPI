@@ -210,12 +210,14 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
 ### 2.3 Events
 
 - [x] ★ `QUEST_ACCEPTED` gains questID as its 2nd value. `src/quest/LogEvents.cpp`.
-- [ ] ★ `PLAYER_INTERACTION_MANAGER_FRAME_SHOW`/`HIDE(interactionType)` +
-      `Enum.PlayerInteractionType`. Fire them natively where 3.3.5 fires
-      `MERCHANT_SHOW`, `BANKFRAME_OPENED`, `MAIL_SHOW`, `GOSSIP_SHOW`,
-      `TRAINER_SHOW`, `AUCTION_HOUSE_SHOW`, the tabard frame and the rest (and
-      their close events). Modern bag, mail and vendor addons key on these.
-      Tsoukie: `Util/PlayerInteractionFrameManager.lua`. S–M.
+- [x] ★ `PLAYER_INTERACTION_MANAGER_FRAME_SHOW`/`HIDE(interactionType)` +
+      `Enum.PlayerInteractionType` + `IsInteractingWithNpcOfType`.
+      `src/interaction/Manager.cpp`.
+- [ ] The rest of `C_PlayerInteractionManager`: `ClearInteraction`,
+      `ConfirmationInteraction`, `IsValidNPCInteraction`, `ReopenInteraction`,
+      `IsReplacingUnit`, and the spirit healer (18) and binder (20)
+      interactions (`CONFIRM_XP_LOSS`, `CONFIRM_BINDER`). Plan in ClassicAPI
+      `docs/notes/player-interaction-3802.md`. S–M.
 - [ ] ★ `INSPECT_READY(inspecteeGUID)`. 3.3.5 fires only `INSPECT_TALENT_READY`
       with no GUID. Fire it from the inspect-result path with the GUID that
       `NotifyInspect` asked for. Tsoukie: `Util/Specialization.lua`. S.

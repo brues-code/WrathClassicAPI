@@ -137,6 +137,10 @@ inline int64_t ToInteger64(double value) {
 // as 0. Anything else is the usage error, with no `what`.
 bool Enum8(void *L, int arg, const char *usage, uint8_t maxValue, uint8_t &out, Error *error = nullptr);
 
+// A 32-bit enum argument (PlayerInteractionType FUN_140D7C120): as Enum8, but
+// cut to the low 32 bits, so a negative number is out of range.
+bool Enum32(void *L, int arg, const char *usage, uint32_t maxValue, uint32_t &out, Error *error = nullptr);
+
 // A bool argument (FUN_140A6CB40): lua_toboolean of any value present, so
 // every value but false counts as true.
 bool Bool(void *L, int arg, const char *usage, bool &out, bool optional = false, Error *error = nullptr);

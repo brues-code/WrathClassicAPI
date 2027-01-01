@@ -345,6 +345,11 @@ installation and build instructions.
   - [`GetAverageItemLevel()`](PlayerInfo.md#getaverageitemlevel)
   - [`PLAYER_AVG_ITEM_LEVEL_UPDATE` event](PlayerInfo.md#player_avg_item_level_update-event)
 
+- [PlayerInteractionManager](PlayerInteractionManager.md)
+  - [`PLAYER_INTERACTION_MANAGER_FRAME_SHOW` / `PLAYER_INTERACTION_MANAGER_FRAME_HIDE` events](PlayerInteractionManager.md#player_interaction_manager_frame_show--player_interaction_manager_frame_hide-events)
+  - [`C_PlayerInteractionManager.IsInteractingWithNpcOfType(type)`](PlayerInteractionManager.md#c_playerinteractionmanagerisinteractingwithnpcoftypetype)
+  - [`Enum.PlayerInteractionType`](PlayerInteractionManager.md#enumplayerinteractiontype)
+
 - [QuestLog](QuestLog.md)
   - [`C_QuestLog.GetQuestIDForLogIndex(questLogIndex)`](QuestLog.md#c_questloggetquestidforlogindexquestlogindex)
   - [`C_QuestLog.ReadyForTurnIn(questID)`](QuestLog.md#c_questlogreadyforturninquestid)

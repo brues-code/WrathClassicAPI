@@ -310,6 +310,48 @@ enum Offsets {
     FUN_PLAYER_SET_PVP_COOLDOWN_TIMESTAMP = 0x006DE750,
     FUN_PLAYER_POST_INIT_ACTIVE_PLAYER = 0x006E7F50,
 
+    // The interaction target (VAR_INTERACT_TARGET_GUID): the NPC, player or
+    // object whose window is open. Every window's opener calls
+    // CGGameUI::SetInteractTarget, `void __cdecl(const uint64 *guid)`, before
+    // it fires its open event. That first ends the current target (through
+    // ClearInteractTarget, even for the same GUID), then stores the new one.
+    // CGGameUI::CloseInteraction, `void __cdecl()`, is the one place the
+    // target is cleared: it zeroes it, then closes the window whose GUID it
+    // was. Its callers are ClearInteractTarget (0x00518D50: a window's own
+    // closer, the walk-away check, a dying NPC, SetInteractTarget) and the
+    // leave-world handler (0x00528C30).
+    FUN_GAMEUI_SET_INTERACT_TARGET = 0x0051FCE0,
+    FUN_GAMEUI_CLOSE_INTERACTION = 0x00512E60,
+    // CGBattlefieldInfo::m_battlemaster: 0 while a battleground list opened
+    // without an NPC is shown.
+    VAR_BATTLEMASTER_GUID = 0x00BEA568,
+    // The window open events, all fired right after the opener's
+    // SetInteractTarget (BATTLEFIELDS_SHOW also without one, for a list with
+    // no battlemaster; PET_STABLE_SHOW again on each stable list).
+    EVENT_ITEM_TEXT_BEGIN = 276,
+    EVENT_GOSSIP_SHOW = 280,
+    EVENT_QUEST_GREETING = 285,
+    EVENT_QUEST_DETAIL = 286,
+    EVENT_QUEST_PROGRESS = 287,
+    EVENT_QUEST_COMPLETE = 288,
+    // The quest frame's close (CGQuestInfo::QuestGiverFinished 0x0058CA70,
+    // ClearState 0x0058B720) clears its NPC, ends the interaction target,
+    // then fires QUEST_FINISHED.
+    EVENT_QUEST_FINISHED = 289,
+    EVENT_TAXIMAP_OPENED = 291,
+    EVENT_TRAINER_SHOW = 294,
+    EVENT_MERCHANT_SHOW = 302,
+    EVENT_TRADE_SHOW = 305,
+    EVENT_BANKFRAME_OPENED = 339,
+    EVENT_OPEN_TABARD_FRAME = 364,
+    EVENT_GUILD_REGISTRAR_SHOW = 367,
+    EVENT_MAIL_SHOW = 402,
+    EVENT_BATTLEFIELDS_SHOW = 411,
+    EVENT_AUCTION_HOUSE_SHOW = 415,
+    EVENT_PET_STABLE_SHOW = 431,
+    EVENT_PETITION_VENDOR_SHOW = 481,
+    EVENT_GUILDBANKFRAME_OPENED = 536,
+
     // Item-data cache. The engine's `DBCache<ItemStats_C>::GetRecord`
     // — `__thiscall(this, itemID, *guid, callback, param, unique)`.
     // With `callback == nullptr`, returns the cached record or NULL
