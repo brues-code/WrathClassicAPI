@@ -279,11 +279,14 @@ See [Console](docs/api/Console.md) for details.
 |-------|---------|---------------|
 | `ACTION_RANGE_CHECK_UPDATE` | `slot, isInRange, checksRange` | When a slot with `C_ActionBar.EnableActionRangeCheck` on goes in or out of range of its target, and once after each enable |
 | `ACTION_USABLE_CHANGED` | `changes` | When the game refreshes which actions you can use and some changed, just before `ACTIONBAR_UPDATE_USABLE`. `changes` lists `{ slot, usable, noMana }` |
+| `ADDONS_UNLOADING` | `closingClient` | When the interface unloads (a `/reload`, a logout, a lost connection or the game closing), right before `PLAYER_LOGOUT` and before the SavedVariables are saved. `closingClient` is `true` when the game closes |
 | `BAG_NEW_ITEMS_UPDATED` | *(none)* | Each time a bag item gets the new flag that `C_NewItems.IsNewItem` reads, also when it has the flag already |
 | `BAG_SLOT_FLAGS_UPDATED` | `slot` | When `C_Container.SetBagSlotFlag` changes an equipped bag's flags. `slot` is its `bagIndex` (1 to 4) |
 | `BAG_UPDATE_DELAYED` | *(none)* | Once at the end of a frame in which one or more `BAG_UPDATE` events fired. Register for this event instead of `BAG_UPDATE` and rescan bags once per frame. During a loading screen, the event holds; the first in-world frame fires it once for the settled inventory |
 | `BANK_BAG_SLOT_FLAGS_UPDATED` | `slot` | When `C_Container.SetBagSlotFlag` changes a bank bag's flags. `slot` is the bank bag's number (1 to 7) |
+| `COMBO_TARGET_CHANGED` | *(none)* | When your combo points move to a different unit |
 | `CURSOR_CHANGED` | `isDefault, newCursorType, oldCursorType, oldCursorVirtualID` | When the type of what the cursor holds changes. The types are `Enum.UICursorType` values |
+| `ENCHANT_SPELL_SELECTED` | *(none)* | When an enchant, oil, stone or poison you use starts to wait for you to choose the item |
 | `FACTION_STANDING_CHANGED` | `factionID, newStanding, repGained` | Once per reputation change, after the "+N reputation" message. `repGained` is the signed delta. Does not fire for the initial faction sync at login |
 | `FRAMESTACK_VISIBILITY_UPDATED` | *(none)* | At the start of the next frame after one or more `fstack_*` cvars change |
 | `GET_ITEM_INFO_RECEIVED` | `itemID, success` | When item data loads that a lookup (`GetItemInfo`, the `C_Item.Get*ByID` getters) found missing from the cache |
@@ -325,11 +328,13 @@ See [Console](docs/api/Console.md) for details.
 | `SUPER_TRACKED_QUEST_CHANGED` | `superTrackedQuestID` | When `SetSuperTrackedQuestID` changes the super-tracked quest |
 | `UI_SCALE_CHANGED` | *(none)* | Each time the interface scale is applied to `UIParent`: a `uiScale` or `useUiScale` change or a new window size, and once before `PLAYER_LOGIN` |
 | `UNIT_AURA_DELTA` | `unitTarget, updateInfo` | At most once per frame when a unit's auras change, once for each token that names the unit. `updateInfo` lists the auras added, changed and removed |
+| `UNIT_CONNECTION` | `unitTarget, isConnected` | When a party or raid member goes offline or comes back online, once for each token that names the member |
 | `UNIT_MAXPOWER` | `unitTarget, powerType` | When a unit's maximum power of any type changes, once for each token that names the unit |
 | `UNIT_POWER_UPDATE` / `UNIT_POWER_FREQUENT` | `unitTarget, powerType` | When a unit's power of any type changes, once for each token that names the unit. `powerType` is a token such as `"MANA"` or `"RUNIC_POWER"` |
 | `UNIT_TARGETABLE_CHANGED` | `unitTarget` | When a unit becomes selectable or stops being selectable, once per frame for each token that names the unit |
 | `UPDATE_OVERRIDE_ACTIONBAR` / `UPDATE_EXTRA_ACTIONBAR` | *(none)* | Once at the end of a frame in which the spell set that replaces your bar changed |
 | `UPDATE_POSSESS_BAR` | *(none)* | When you start or stop possessing a unit |
+| `UPDATE_SPELL_TARGET_ITEM_CONTEXT` | *(none)* | When a spell that waited for you to choose a target stops waiting: you chose it, you cancelled, or it failed |
 | `UPDATE_VEHICLE_ACTIONBAR` | *(none)* | Each time the vehicle and possess bar is updated |
 | `VOICE_CHAT_TTS_PLAYBACK_BOOKMARK` | `utteranceID, bookmarkName` | When the speech reaches a `<bookmark>` tag |
 | `VOICE_CHAT_TTS_PLAYBACK_FAILED` | `utteranceID, status` | When the speech cannot play |

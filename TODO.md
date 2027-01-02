@@ -226,12 +226,15 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       `src/unit/InCombatChanged.cpp`, `LevelChanged.cpp`, `Targetable.cpp`,
       `src/ui/Scale.cpp`, `src/pvp/Timer.cpp`, `src/spell/Learn.cpp`,
       `src/player/MountDisplay.cpp`.
-- [ ] `ADDONS_UNLOADING(closingClient)`, `UNIT_CONNECTION(unit, isConnected)`,
-      `PLAYER_STARTED/STOPPED_MOVING`, `…_TURNING`, `…_LOOKING`,
-      `COMBO_TARGET_CHANGED`, `WEAPON_ENCHANT_CHANGED`,
-      `ENCHANT_SPELL_SELECTED`, `UPDATE_SPELL_TARGET_ITEM_CONTEXT`,
-      `PLAYER_SPECIALIZATION_CHANGED` (§8.2), `NEW_RECIPE_LEARNED`.
+- [x] `ADDONS_UNLOADING(closingClient)`, `UNIT_CONNECTION(unit, isConnected)`,
+      `COMBO_TARGET_CHANGED`. `src/addons/Unloading.cpp`,
+      `src/group/Connection.cpp`, `src/target/ComboTarget.cpp`.
+- [ ] `PLAYER_STARTED/STOPPED_MOVING`, `…_TURNING`, `…_LOOKING`,
+      `NEW_RECIPE_LEARNED`, `PLAYER_SPECIALIZATION_CHANGED` (§8.2).
       `[C]` paths in ClassicAPI `docs/api/Events.md`. S each.
+- [x] `ENCHANT_SPELL_SELECTED`, `UPDATE_SPELL_TARGET_ITEM_CONTEXT`, as the
+      Forever client fires them (3.80 never does). `src/spell/ItemContext.cpp`.
+      Not ported: `WEAPON_ENCHANT_CHANGED`. Neither 3.80 nor Forever fires it.
 - [ ] ★ `UNIT_IN_RANGE_UPDATE`, `UNIT_DISTANCE_CHECK_UPDATE` (raid frames).
       `[C]` `unit/InRangeEvent.cpp`, `DistanceCheck.cpp`. M.
 

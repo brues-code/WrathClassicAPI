@@ -33,10 +33,9 @@
 #include "Offsets.h"
 #include "event/Custom.h"
 #include "tick/FrameTick.h"
-#include "unit/Resolve.h"
+#include "unit/Tokens.h"
 
 #include <cstdint>
-#include <cstring>
 #include <vector>
 
 namespace Aura::Delta {
@@ -46,28 +45,6 @@ namespace {
 const Event::Custom::AutoReserve _event{"UNIT_AURA_DELTA"};
 
 int EventID() { return Event::Custom::Lookup("UNIT_AURA_DELTA"); }
-
-// The engine's token list is a shared buffer any engine call may refill.
-constexpr int kMaxTokens = 16;
-constexpr int kTokenSize = 32;
-
-struct Tokens {
-    char text[kMaxTokens][kTokenSize];
-    int count = 0;
-};
-
-Tokens CopyTokens(uint64_t guid) {
-    Tokens out;
-    const Guid::Pair pair = Guid::Split(guid);
-    const uint32_t raw[2] = {pair.lo, pair.hi};
-    int count = 0;
-    const char *const *tokens = Unit::GuidToTokens(raw, &count);
-    if (tokens == nullptr)
-        return out;
-    for (int i = 0; i < count && out.count < kMaxTokens; ++i)
-        strncpy_s(out.text[out.count++], tokens[i], _TRUNCATE);
-    return out;
-}
 
 // Sets `key` on the table at the top to a list of `ids`; none leaves it nil.
 void SetIDs(void *L, const char *key, const std::vector<uint32_t> &ids) {
@@ -107,7 +84,7 @@ void PushInfo(void *L, const Instance::Delta &d) {
 }
 
 void Fire(const Instance::Delta &d) {
-    const Tokens tokens = CopyTokens(d.guid);
+    const Unit::Tokens tokens = Unit::CopyTokens(d.guid);
     void *L = Game::Lua::State();
     if (tokens.count == 0 || L == nullptr)
         return;

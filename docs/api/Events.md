@@ -53,6 +53,27 @@ f:IsEventRegistered("PLAYER_LOGIN") -- true, nil
 f:IsEventRegistered("UNIT_MANA")    -- false, nil
 ```
 
+## `ADDONS_UNLOADING` event
+
+Payload: `closingClient`
+
+Fires when the interface unloads: on a `/reload`, when you log out, when
+the connection to the server is lost, and when the game closes. It fires
+right before `PLAYER_LOGOUT`, before the game saves the SavedVariables, so
+a handler can still change them.
+
+`closingClient` is `true` when the game closes, for example after `/quit`
+or `ForceQuit()`. It is `false` for a `/reload`, a logout to the character
+screen, and a lost connection.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterEvent("ADDONS_UNLOADING")
+f:SetScript("OnEvent", function(self, event, closingClient)
+    MyAddonDB.lastExit = closingClient and "quit" or "reload or logout"
+end)
+```
+
 ## `BAG_UPDATE_DELAYED` event
 
 Payload: *(none)*
@@ -69,6 +90,25 @@ f:SetScript("OnEvent", function() RescanBags() end)   -- runs at most once per f
 
 During a loading screen the event holds; the first in-world frame fires it once
 for the settled inventory. Same coalescing behavior as modern WoW.
+
+## `COMBO_TARGET_CHANGED` event
+
+Payload: *(none)*
+
+Fires when your combo points move to a different unit: when you get the
+first combo point on a new target. When the event fires,
+`GetComboPoints("player", "target")` already gives the new count.
+
+When you spend your combo points or they run out, they stay on the same
+unit, so the event does not fire.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterEvent("COMBO_TARGET_CHANGED")
+f:SetScript("OnEvent", function()
+    print("Combo points on target:", GetComboPoints("player", "target"))
+end)
+```
 
 ## `CURSOR_CHANGED` event
 
@@ -122,6 +162,30 @@ cursor, and nothing once the new content is in place.
 `CURSOR_CHANGED` fires only when the cursor type changes. Swapping one
 held item for another, or one spell for another, keeps the type and
 fires nothing. It arrives on the frame after the change.
+
+## `ENCHANT_SPELL_SELECTED` event
+
+Payload: *(none)*
+
+Fires when you use an enchant, a weapon oil, a sharpening stone, a poison
+or a similar spell or item, and it waits for you to choose the item. It
+fires one time each time such a spell starts to wait, at the end of the
+frame. When it fires, `SpellCanTargetItem()` returns 1.
+
+`UPDATE_SPELL_TARGET_ITEM_CONTEXT` fires when the spell stops waiting.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterEvent("ENCHANT_SPELL_SELECTED")
+f:RegisterEvent("UPDATE_SPELL_TARGET_ITEM_CONTEXT")
+f:SetScript("OnEvent", function(self, event)
+    if event == "ENCHANT_SPELL_SELECTED" then
+        OpenAllBags()
+    else
+        CloseAllBags()
+    end
+end)
+```
 
 ## `GET_ITEM_INFO_RECEIVED` event
 
@@ -641,6 +705,26 @@ f:SetScript("OnEvent", function()
 end)
 ```
 
+## `UNIT_CONNECTION` event
+
+Payload: `unitTarget, isConnected`
+
+Fires when a member of your party or raid goes offline or comes back
+online. It fires one time for each token that names the member, for
+example `"party2"` and `"raid7"`. `isConnected` is `true` when the member
+came back online. When the event fires, `UnitIsConnected(unitTarget)`
+already gives the new state.
+
+A player who joins or leaves the group does not fire the event.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterEvent("UNIT_CONNECTION")
+f:SetScript("OnEvent", function(self, event, unitTarget, isConnected)
+    print(UnitName(unitTarget), isConnected and "is online" or "is offline")
+end)
+```
+
 ## `UNIT_POWER_UPDATE` / `UNIT_POWER_FREQUENT` / `UNIT_MAXPOWER` events
 
 Payload: `unitTarget, powerType`
@@ -691,6 +775,24 @@ local f = CreateFrame("Frame")
 f:RegisterUnitEvent("UNIT_TARGETABLE_CHANGED", "boss1", "boss2")
 f:SetScript("OnEvent", function(self, event, unitTarget)
     print(UnitName(unitTarget), "selectable state changed")
+end)
+```
+
+## `UPDATE_SPELL_TARGET_ITEM_CONTEXT` event
+
+Payload: *(none)*
+
+Fires when a spell that waited for you to choose a target stops waiting:
+you chose the target, you cancelled the spell, or it failed. It fires for
+every spell that waits for a target, not only for the ones that fire
+`ENCHANT_SPELL_SELECTED`. When it fires, `SpellIsTargeting()` already
+returns nil.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterEvent("UPDATE_SPELL_TARGET_ITEM_CONTEXT")
+f:SetScript("OnEvent", function()
+    print("No spell waits for a target now")
 end)
 ```
 

@@ -34,10 +34,9 @@
 #include "Offsets.h"
 #include "event/Custom.h"
 #include "unit/Power.h"
-#include "unit/Resolve.h"
+#include "unit/Tokens.h"
 
 #include <cstdint>
-#include <cstring>
 
 namespace Unit::PowerEvents {
 
@@ -47,28 +46,7 @@ const Event::Custom::AutoReserve _update{"UNIT_POWER_UPDATE"};
 const Event::Custom::AutoReserve _frequent{"UNIT_POWER_FREQUENT"};
 const Event::Custom::AutoReserve _max{"UNIT_MAXPOWER"};
 
-// The engine's token list is a shared static buffer of 32-byte strings that
-// any handler may refill, so it is copied before the first fire.
-constexpr int kMaxTokens = 16;
-constexpr int kTokenSize = 32;
-
-struct Tokens {
-    char text[kMaxTokens][kTokenSize];
-    int count = 0;
-};
-
-Tokens CopyTokens(const uint64_t *guid) {
-    Tokens out;
-    int count = 0;
-    const char *const *tokens = Unit::GuidToTokens(reinterpret_cast<const uint32_t *>(guid), &count);
-    if (tokens == nullptr)
-        return out;
-    for (int i = 0; i < count && out.count < kMaxTokens; ++i)
-        strncpy_s(out.text[out.count++], tokens[i], _TRUNCATE);
-    return out;
-}
-
-void Signal(const Tokens &tokens, const char *eventName, const char *powerToken) {
+void Signal(const Unit::Tokens &tokens, const char *eventName, const char *powerToken) {
     const int eventID = Event::Custom::Lookup(eventName);
     for (int i = 0; i < tokens.count; ++i)
         Event::Custom::Fire(eventID, "%s%s", tokens.text[i], powerToken);
@@ -86,7 +64,7 @@ void __cdecl SendUnitSignal_h(const uint64_t *guid, int eventID) {
     if (!isPower && !isMax)
         return;
     const char *powerToken = Unit::Power::TypeToken(isPower ? power : maxPower);
-    const Tokens tokens = CopyTokens(guid);
+    const Unit::Tokens tokens = Unit::CopyTokens(*guid);
     if (isMax) {
         Signal(tokens, "UNIT_MAXPOWER", powerToken);
         return;

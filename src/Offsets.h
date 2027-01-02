@@ -113,6 +113,19 @@ enum Offsets {
 
     // ClientServices::Connection() — `ClientConnection * __cdecl(void)`.
     FUN_CLIENT_SERVICES_CONNECTION = 0x006B0970,
+    // ClientServices::s_currentConnection, which Connection() returns (it
+    // raises a fatal error when null; read this where it can be).
+    VAR_CLIENT_CURRENT_CONNECTION = 0x00C79CF4,
+    // ClientConnection::m_quitAfterLogout (uint8): a /quit is logging out.
+    // HandleLogoutComplete (0x006B2180) tears the world down for the
+    // character screen (ClientDestroyGame(1, 1, 0)), then quits on it.
+    OFF_CLIENT_CONNECTION_QUIT_AFTER_LOGOUT = 0x2F58,
+    // ClientDestroyGame — `void __cdecl(int charSelect, int resumeGlue, int
+    // worldLogin)`: the world teardown, CGGameUI::Shutdown (PLAYER_LOGOUT)
+    // among it. resumeGlue is 0 only from the engine's destroy (the client
+    // closes); logout complete passes (1, 1, 0), a disconnect (0, 1, 0), a
+    // failed character login (1, 1, 1).
+    FUN_CLIENT_DESTROY_GAME = 0x00406510,
     // The connection's character list (TSGrowableArray<CHARACTER_INFO>), as
     // EnumerateCharacters reads it.
     OFF_CLIENT_CONNECTION_CHAR_COUNT = 0x2F10,
@@ -246,6 +259,19 @@ enum Offsets {
     //     CGGameUI::ScaleToScreenSize 0x0051FB80), its only fires; directly.
     EVENT_PARTY_MEMBERS_CHANGED = 0xB5,
     EVENT_PLAYER_LOGIN = 0xFD,
+    // PLAYER_LOGOUT's only fire is CGGameUI::Shutdown, before it saves
+    // anything: from the world teardown (FUN_CLIENT_DESTROY_GAME, through
+    // CGGameUI::ShutdownGame 0x00529160) and from a /reload (CGGameUI's idle).
+    EVENT_PLAYER_LOGOUT = 0xFE,
+
+    // CGGameUI::UpdateComboPoints — `void __cdecl(const uint64 *target,
+    // uint points)`, from SMSG_UPDATE_COMBO_POINTS only: stores the target in
+    // VAR_COMBO_TARGET_GUID and the points, then fires UNIT_COMBO_POINTS for
+    // the player. The server sends the target with every change, the
+    // clearing one too, so the target changes only when the first point lands
+    // on a new unit. CGGameUI's initialize zeroes it.
+    FUN_GAMEUI_UPDATE_COMBO_POINTS = 0x00519780,
+    VAR_COMBO_TARGET_GUID = 0x00BD08A8,
     EVENT_PLAYER_ENTERING_WORLD = 0xFF,
     EVENT_RAID_ROSTER_UPDATE = 0x1B3,
     EVENT_UNIT_MANA = 0x13,
@@ -1068,6 +1094,22 @@ enum Offsets {
     // The minimap also skips a member whose zone is on another continent.
     OFF_PARTY_MEMBER_FLAGS = 0x08,
     PARTY_MEMBER_FLAG_CONNECTED = 0x01,
+    // Where the online bit changes:
+    //   - Packet_HandlePartyMemberStats — `int __cdecl(void *, int msgID, uint
+    //     time, CDataStore *)`, SMSG_PARTY_MEMBER_STATS and its _FULL form:
+    //     stores the new record, then passes the old and new ones to
+    //     CGPlayer_C::DispatchPartyMemberStatsChanges — `void __cdecl(const
+    //     uint64 *guid, uint changes, const record *old, const record *new)`,
+    //     which raises the unit events (also called by two record refreshes,
+    //     0x006E15A0 and 0x0072A950).
+    //   - Packet_SMSG_GROUP_LIST — `int __cdecl(void *, int msgID, uint time,
+    //     CDataStore *)`: each party member's record through
+    //     CGPartyInfo::AddMember, each raid member's in CGRaidInfo::UpdateRoster
+    //     (which fires RAID_ROSTER_UPDATE), all with no unit event.
+    FUN_PACKET_PARTY_MEMBER_STATS = 0x006CF9B0,
+    FUN_DISPATCH_PARTY_MEMBER_STATS_CHANGES = 0x006CF740,
+    FUN_PACKET_SMSG_GROUP_LIST = 0x006D8870,
+    SMSG_PARTY_MEMBER_STATS = 0x07E,
     PARTY_MEMBER_FLAG_NO_POSITION = 0x20,
     OFF_PARTY_MEMBER_ZONE_ID = 0x1A,
     OFF_PARTY_MEMBER_POS_X = 0x1C,
@@ -6147,6 +6189,19 @@ enum Offsets {
     VAR_SPELL_TARGETING_CAST = 0x00D3F4E4,
     VAR_SPELL_NEED_TARGETS = 0x00D3F4E0,
     OFF_PENDING_CAST_SPELL_ID = 0x20,
+    // CGInputControl::UpdateMouseMode — `void __thiscall(input, BOOL force)`.
+    // Spell_C_CastSpell (0x0080CCE0) sets VAR_SPELL_TARGETING_CAST, adds the
+    // spell-targeting mouse mode (0x10) and calls it. Every clear of the cast
+    // drops that mode and calls it at once: the send once the target is
+    // chosen (Spell_C::SendPendingCast 0x0080AC90, two sites) and the
+    // failed-or-go path a cancel and a failure take (0x007FECC0). Only
+    // Spell_C_Initialize clears it without the call.
+    FUN_INPUT_CONTROL_UPDATE_MOUSE_MODE = 0x005FA890,
+    // The effects of an enchant, oil or stone: ENCHANT_ITEM,
+    // ENCHANT_ITEM_TEMPORARY and ENCHANT_ITEM_PRISMATIC.
+    SPELL_EFFECT_ENCHANT_ITEM = 53,
+    SPELL_EFFECT_ENCHANT_ITEM_TEMPORARY = 54,
+    SPELL_EFFECT_ENCHANT_ITEM_PRISMATIC = 156,
     SPELL_NEED_TARGETS_GROUND = 0x60,
     // Spell_C_HandleTerrainClick — `bool __cdecl(const CTerrainClickEvent *)`
     // (AL): binds the event's point {WOWGUID transport, C3Vector point, int
