@@ -521,6 +521,40 @@ refund: you bought it with a refund, it has no enchant, and less than two hours
 of play time have passed since you bought it. An empty or invalid location
 raises a usage error.
 
+## `C_Item.DoesItemMatchTargetEnchantingSpell(itemLoc)`
+
+Returns `true` when the spell that waits for you to choose a target can go
+on the item at `itemLoc`. These rules apply:
+
+- A guild charter or an arena charter never matches.
+- When the spell can go only on some classes, subclasses or equipment
+  slots of item, the item must be one of them. An enchanting vellum of the
+  kind that the enchant names also matches.
+- When the spell has a minimum or a maximum item level, the level of the
+  item must agree with it.
+
+The function returns `false` when no spell waits. It does not check that
+the spell is an enchant, so call
+[`C_Spell.TargetSpellIsEnchanting`](Spell.md#c_spellgettargetspellid--c_spelltargetspellisenchanting)
+first. If `itemLoc` is not an item location, or if no item is at that
+location, the function raises the error
+`Usage: local matchesTargetEnchantingSpell = C_Item.DoesItemMatchTargetEnchantingSpell(itemLoc)`.
+
+A `true` result does not make sure that the enchantment goes on the item.
+The server makes its own checks, and it can refuse.
+
+```lua
+-- Dim each backpack slot that the oil cannot go on:
+if C_Spell.TargetSpellIsEnchanting() then
+    for slot = 1, C_Container.GetContainerNumSlots(0) do
+        local loc = ItemLocation:CreateFromBagAndSlot(0, slot)
+        if C_Item.DoesItemExist(loc) and not C_Item.DoesItemMatchTargetEnchantingSpell(loc) then
+            -- dim this button
+        end
+    end
+end
+```
+
 ## `GetInventoryItemRepairCost(invSlot)`
 
 Returns the copper it costs to repair the item you have equipped in

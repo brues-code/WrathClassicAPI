@@ -267,6 +267,7 @@ installation and build instructions.
   - [`C_Item.LockItem(itemLocation)` / `UnlockItem(itemLocation)` / `LockItemByGUID(itemGUID)` / `UnlockItemByGUID(itemGUID)`](Item.md#c_itemlockitemitemlocation--unlockitemitemlocation--lockitembyguiditemguid--unlockitembyguiditemguid)
   - [Item confirmations](Item.md#item-confirmations)
   - [`C_Item.CanBeRefunded(itemLocation)`](Item.md#c_itemcanberefundeditemlocation)
+  - [`C_Item.DoesItemMatchTargetEnchantingSpell(itemLoc)`](Item.md#c_itemdoesitemmatchtargetenchantingspellitemloc)
   - [`GetInventoryItemRepairCost(invSlot)`](Item.md#getinventoryitemrepaircostinvslot)
   - [`GetItemInfo(item)` cache misses](Item.md#getiteminfoitem-cache-misses)
 
@@ -467,6 +468,7 @@ installation and build instructions.
   - [`CanDualWield()`](Spell.md#candualwield)
   - [`GetSpellBaseCooldown(spell)`](Spell.md#getspellbasecooldownspell)
   - [`C_Spell.GetSpellCooldown(spellIdentifier)` / `GetSpellCooldownDuration(spellIdentifier [, ignoreGCD])`](Spell.md#c_spellgetspellcooldownspellidentifier--getspellcooldowndurationspellidentifier--ignoregcd)
+  - [`C_Spell.GetTargetSpellID()` / `C_Spell.TargetSpellIsEnchanting()`](Spell.md#c_spellgettargetspellid--c_spelltargetspellisenchanting)
   - [Ground spells at a unit or the cursor](Spell.md#ground-spells-at-a-unit-or-the-cursor)
 
 - [StatusBar](StatusBar.md)

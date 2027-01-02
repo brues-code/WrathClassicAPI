@@ -6202,6 +6202,29 @@ enum Offsets {
     SPELL_EFFECT_ENCHANT_ITEM = 53,
     SPELL_EFFECT_ENCHANT_ITEM_TEMPORARY = 54,
     SPELL_EFFECT_ENCHANT_ITEM_PRISMATIC = 156,
+    // What an item must be to take the enchant, as the item click
+    // (CGGameUI::CastItemSpell 0x005210D0) reads them from the spell's
+    // record: EquippedItemClass, EquippedItemSubClassMask (bit per subclass;
+    // 0 = any), EquippedItemInventoryTypeMask (bit per INVTYPE; 0 = any), and
+    // each effect's EffectMiscValueB. For an enchant effect a non-zero misc B
+    // names an ITEM_CLASS_TRADE_GOODS subclass (a vellum) that takes the
+    // enchant whatever the masks say. A charter (ITEM_FLAG_PETITION, in
+    // OFF_ITEMSTATS_FLAGS) takes none.
+    OFF_SPELL_EQUIPPED_ITEM_CLASS = 0x110,
+    OFF_SPELL_EQUIPPED_ITEM_SUBCLASS_MASK = 0x114,
+    OFF_SPELL_EQUIPPED_ITEM_INV_TYPE_MASK = 0x118,
+    OFF_SPELL_EFFECT_MISC_VALUE_B = 0x1C4,
+    ITEM_CLASS_TRADE_GOODS = 7,
+    ITEM_FLAG_PETITION = 0x2000,
+    // The level test the cast makes before it sends an item target —
+    // `bool __cdecl(const PendingSpellCast *, const SpellRec *, uint32 guidLo,
+    // uint32 guidHi, int32 *reason)` (AL). For each enchant effect: the
+    // item's required level, else its item level, must reach the spell's
+    // BaseLevel (unless the spell allows a low-level target), and the item
+    // level must not exceed the spell's MaxLevel where the cast applies one
+    // (0x007FFAC0). True when the item's stats are not cached. Writes only
+    // `reason`.
+    FUN_SPELL_CHECK_ITEM_REQUIREMENT = 0x007FFB60,
     SPELL_NEED_TARGETS_GROUND = 0x60,
     // Spell_C_HandleTerrainClick — `bool __cdecl(const CTerrainClickEvent *)`
     // (AL): binds the event's point {WOWGUID transport, C3Vector point, int

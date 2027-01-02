@@ -312,6 +312,30 @@ end
 cooldownFrame:SetCooldownDuration(C_Spell.GetSpellCooldownDuration(1953, true))
 ```
 
+## `C_Spell.GetTargetSpellID()` / `C_Spell.TargetSpellIsEnchanting()`
+
+`C_Spell.GetTargetSpellID()` returns the spell ID of the spell that waits
+for you to choose a target. The target can be of any kind: an item, a unit
+or a place on the ground. When no spell waits, it returns `0`.
+
+`C_Spell.TargetSpellIsEnchanting()` returns `true` when the spell that
+waits puts an enchantment on an item: an enchant, a weapon oil, a
+sharpening stone, a poison, or a spell that adds a socket. It returns
+`false` when no spell waits, and when the spell that waits is of a
+different kind, for example Disenchant or Pick Lock.
+
+Use them with
+[`C_Item.DoesItemMatchTargetEnchantingSpell`](Item.md#c_itemdoesitemmatchtargetenchantingspellitemloc)
+and the [`ENCHANT_SPELL_SELECTED`](Events.md#enchant_spell_selected-event)
+and [`UPDATE_SPELL_TARGET_ITEM_CONTEXT`](Events.md#update_spell_target_item_context-event)
+events to show which items the enchantment can go on.
+
+```lua
+-- After you use a Brilliant Mana Oil:
+C_Spell.GetTargetSpellID()          -- 25123
+C_Spell.TargetSpellIsEnchanting()   -- true
+```
+
 ## Ground spells at a unit or the cursor
 
 `CastSpellByName`, `CastSpellByID`, `UseItemByName` and `UseInventoryItem`

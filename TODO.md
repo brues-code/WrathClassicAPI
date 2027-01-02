@@ -148,7 +148,7 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
 - [ ] ★ **`C_Spell`**: `IsSpellUsable`, `IsCurrentSpell`,
       `SpellHasRange`, `IsSpellInRange`, `IsSpellPassive`, `GetSchoolString`,
       `GetSpellCastCount`, `IsAutoAttackSpell`, `IsRangedAutoAttackSpell`,
-      `TargetSpellIsEnchanting`, `GetSpellCharges` (nil; 3.3.5 has no charges),
+      `GetSpellCharges` (nil; 3.3.5 has no charges),
       `GetSpellIDForSpellIdentifier`, `GetSpellLevelLearned`,
       `IsSpellDataCached`/`RequestLoadSpellData` +
       `SPELL_DATA_LOAD_RESULT` (spell data is local, so this is trivial), the
@@ -234,6 +234,8 @@ gain payload fields, `GROUP_*` gain `partyGUID` (always nil).
       `[C]` paths in ClassicAPI `docs/api/Events.md`. S each.
 - [x] `ENCHANT_SPELL_SELECTED`, `UPDATE_SPELL_TARGET_ITEM_CONTEXT`, as the
       Forever client fires them (3.80 never does). `src/spell/ItemContext.cpp`.
+      With them, as Forever has them: `C_Spell.TargetSpellIsEnchanting`,
+      `C_Spell.GetTargetSpellID`, `C_Item.DoesItemMatchTargetEnchantingSpell`.
       Not ported: `WEAPON_ENCHANT_CHANGED`. Neither 3.80 nor Forever fires it.
 - [ ] ★ `UNIT_IN_RANGE_UPDATE`, `UNIT_DISTANCE_CHECK_UPDATE` (raid frames).
       `[C]` `unit/InRangeEvent.cpp`, `DistanceCheck.cpp`. M.

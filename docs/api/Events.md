@@ -170,7 +170,9 @@ Payload: *(none)*
 Fires when you use an enchant, a weapon oil, a sharpening stone, a poison
 or a similar spell or item, and it waits for you to choose the item. It
 fires one time each time such a spell starts to wait, at the end of the
-frame. When it fires, `SpellCanTargetItem()` returns 1.
+frame. When it fires, `C_Spell.TargetSpellIsEnchanting()` returns `true`,
+and `C_Item.DoesItemMatchTargetEnchantingSpell(itemLoc)` tells which items
+the spell can go on.
 
 `UPDATE_SPELL_TARGET_ITEM_CONTEXT` fires when the spell stops waiting.
 
